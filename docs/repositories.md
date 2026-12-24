@@ -172,6 +172,8 @@ What the Store refuses, and `add`, `check` and `test` therefore refuse too:
 
 ## Releasing an update
 
+Step by step, for app makers: [Release an update of your app](https://github.com/aaayd/SPAppstore-SampleRepo/blob/main/docs/updating-an-app.md).
+
 Raise `Version` in the app's `app.conf` (the manifest's `ApplicationVersion`),
 rebuild the app, and add it again:
 

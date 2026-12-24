@@ -140,7 +140,7 @@ steps on the unit and what is still unknown there.
 
 | | |
 |---|---|
-| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 243 checks |
+| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 262 checks |
 | Service HTTPS against real sites, including expired, wrong-host and self-signed certificates | tested on a PC |
 | Deployment VBF writer | rebuilds VBFs that a car has installed **byte for byte**; its own output is read back by two independent readers |
 | Repository tool: `add`, `remove`, `check` of a folder and of a published repository, `test` | tested on a PC, in the same self-test |

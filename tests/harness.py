@@ -20,7 +20,7 @@ SDK = os.path.join(APP, "sdk")
 REPO_TOOL = [sys.executable, os.path.join(APP, "tools", "repo-tool.py")]
 QUIET = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SVC = os.path.join(APP, "build", "host", "storesvc.exe")
-PARTS = ("store", "network", "selfupdate", "ihu", "arbiter", "handover", "branches", "versions", "pictures", "autostart")          # independent of each other: each has its own folder and ports, all run at once
+PARTS = ("store", "network", "selfupdate", "ihu", "arbiter", "handover", "branches", "versions", "pictures", "autostart", "updates")          # independent of each other: each has its own folder and ports, all run at once
 PART = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in PARTS else ""
 WORK = os.path.join(APP, "build", "selftest", PART)
 FIRST = 47211 + 20 * (PARTS.index(PART) if PART else 0)

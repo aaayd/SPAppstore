@@ -69,9 +69,9 @@ class Service(http.server.BaseHTTPRequestHandler):
         self.answer({
             "version": svc["version"], "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": False, "allowed": True,
             "job": {"running": time.time() < svc["until"], "live": False, "done": 0, "total": 0, "kind": svc["kind"], "phase": "x", "app": "A", "error": ""},
-            "update": {"source": True, "available": not bad, "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", [])},
+            "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", [])},
             "repos": [{"index": 0, "on": svc.get("on", True), "apps": 1, "loaded": not bad, "url": "u", "label": "a/b", "name": "n", "branch": svc["branch"], "defaultBranch": "main", "noBranches": False, "branches": svc.get("branches", ["main"]), "error": "Cannot reach x" if bad else ""}],
-            "apps": [{"repo": 0, "id": "0x%x" % (i + 1), "size": 1, "versionCode": 1, "state": "available", "name": "A", "version": "1", "summary": "", "author": "",
+            "apps": [{"repo": 0, "id": "0x%x" % (i + 1), "size": 1, "versionCode": 1, "state": svc.get("state", "available"), "name": "A", "version": "1", "summary": "", "author": "",
                       "installedVersion": "", "supported": True, "madeFor": not svc["any"], "ihu": "", "icon": svc.get("icon", ""), "versions": svc.get("versions", [])} for i in range(svc.get("many", 1))],
             "installed": [{"id": "0x1", "name": "A", "version": "1", "versionCode": 1, "icon": svc.get("icon", ""), "repo": "u", "repoLabel": "a/b"}] if svc["installed"] else []})
 
@@ -369,6 +369,32 @@ def main():
     wait(2.5)
     check("choosing one asks for it and reads the repository again", "/api/repo/branch?index=0&name=try%2F1" in svc["posts"] and looks() == n + 1, (svc["posts"][-3:], looks()))
     svc.update(branch="main", branches=["main", "dev"])
+    wait(2)
+
+    # ---- an app whose repository has a newer version
+    def buttons(item, label):
+        out = [item] if item.property("label") == label and item.property("active") is not None else []
+        for c in item.childItems():
+            out += buttons(c, label) if c.isVisible() else []
+        return out
+    svc.update(state="installed", newest=True)
+    tap("Apps")
+    wait(2)
+    b = buttons(plane, "Installed")
+    check("an app that is up to date has a grey button that does nothing", any(x.property("active") is False for x in b) and not buttons(plane, "Update"), len(b))
+    svc["state"] = "update"
+    wait(2)
+    b = buttons(plane, "Update")
+    check("one with a newer version has a green Update button", len(b) == 1 and b[0].property("active") and b[0].property("kind") == "good", len(b))
+    picture("app-update")
+    tap("Update")
+    check("it asks first", "Update A 1?" in texts(plane), texts(plane))
+    tap("Yes")
+    check("and then updates the app", "/api/install?repo=0&id=0x1" in svc["posts"], svc["posts"][-3:])
+    wait(2)
+    [c for c in store.childItems() if c.property("selfUpdate") is not None][0].setProperty("visible", False)
+    svc.update(state="available", newest=False)
+    tap("Repositories")
     wait(2)
 
     # ---- a repository that is switched off
