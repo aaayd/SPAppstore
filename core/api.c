@@ -1,0 +1,193 @@
+/* api.c - the service's local HTTP API, used by the QML view.
+ *
+ * Listens on 127.0.0.1 only. One request per connection, answered with JSON:
+ *   GET  /api/icon?repo=N&id=0x...       an app's picture (PNG); without repo: that of an installed app
+ *   GET  /api/state                      everything the view shows
+ *   POST /api/refresh                    reload every repository index
+ *   POST /api/repo/add?url=...           add a repository
+ *   POST /api/repo/remove?index=N        remove one
+ *   POST /api/repo/switch?index=N&on=1|0 use a repository, or keep it in the list without reading it
+ *   POST /api/repo/branch?index=N&name=B look at another branch of a GitHub repository
+ *   POST /api/install?repo=N&id=0x...    install or update an app; &version=V: the older version with this number
+ *   POST /api/uninstall?id=0x...         remove an app the Store installed
+ *   POST /api/allow?on=1|0               permit outgoing web connections in the unit's firewall, or stop
+ *   POST /api/ihu?version=3.2            which IHU it is, where the hardware leaves two open
+ *   POST /api/ihu-any?on=1|0             let apps for other IHU versions in, or not
+ *   POST /api/logs/save                  copy the logs to a USB stick; the answer's "said" says where
+ *   POST /api/autostart?id=0x...         the app that is opened after the unit starts; 0: none
+ *   POST /api/reboot                     restart the unit (not while a job runs)
+ *   POST /api/selfupdate                 install the newer Store its update source offers; ?version=V: an older one */
+#include "util/util.h"
+#include "platform/platform.h"
+#include "net/net.h"
+#include "store/store.h"
+
+static int hexv(char c)
+{
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+/* value of one query parameter, percent-decoded; 0 if absent */
+static int query(const char *q, const char *key, char *out, u32 cap)
+{
+  u32 klen = st_len(key);
+  while (q && *q) {
+    if (st_starts(q, key) && q[klen] == '=') {
+      u32 n = 0;
+      for (q += klen + 1; *q && *q != '&' && n + 1 < cap; q++) {
+        if (*q == '%' && hexv(q[1]) >= 0 && hexv(q[2]) >= 0) { out[n++] = (char)(hexv(q[1]) * 16 + hexv(q[2])); q += 2; }
+        else if (*q == '+') out[n++] = ' ';
+        else out[n++] = *q;
+      }
+      out[n] = 0;
+      return 1;
+    }
+    while (*q && *q != '&') q++;
+    if (*q) q++;
+  }
+  return 0;
+}
+
+static void reply(int s, int status, const char *type, st_buf *body)
+{
+  char head[200];
+  int n = st_fmt(head, sizeof head,
+                 "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %u\r\n"
+                 "Cache-Control: no-store\r\nConnection: close\r\n\r\n",
+                 status, status == 200 ? "OK" : "Error", type, body->len);
+  if (pl_send(s, head, (u32)n) == 0 && body->len) pl_send(s, body->p, body->len);
+}
+
+static void result(st_buf *b, const char *error)
+{
+  if (!error) { sb_str(b, "{\"ok\":true}"); return; }
+  sb_str(b, "{\"ok\":false,\"error\":");
+  sb_json(b, error);
+  sb_str(b, "}");
+}
+
+static void reboot_thread(void *arg)
+{
+  (void)arg;
+  pl_sleep(1000);                                     /* time for the answer to reach the screen */
+  pl_reboot();
+}
+
+/* 0, or why not */
+static const char *start_reboot(void)
+{
+  int busy;
+  pl_lock(); busy = g_st.job.running; pl_unlock();
+  if (busy) return "Wait for the current job to finish.";
+  pl_log("restart of the unit asked for");
+  return pl_thread(reboot_thread, 0) ? "Could not start the restart." : 0;
+}
+
+static void handle(int s)
+{
+  char req[2048], arg[400], err[200];
+  char *path, *q, *end;
+  u32 n = 0, v = 0, id = 0;
+  st_buf out;
+  int post, status = 200;
+  const char *type = "application/json; charset=utf-8";
+
+  for (;;) {                                         /* read up to the end of the headers */
+    int r = pl_recv(s, req + n, (u32)(sizeof req - 1 - n), 5000);
+    if (r <= 0) return;
+    n += (u32)r;
+    req[n] = 0;
+    if (st_find(req, "\r\n\r\n") || st_find(req, "\n\n")) break;
+    if (n >= sizeof req - 1) return;
+  }
+  post = st_starts(req, "POST ");
+  if (!post && !st_starts(req, "GET ")) return;
+  path = req + (post ? 5 : 4);
+  for (end = path; *end && *end != ' ' && *end != '\r' && *end != '\n'; end++) {}
+  *end = 0;
+  for (q = path; *q && *q != '?'; q++) {}
+  if (*q) *q++ = 0;
+
+  sb_init(&out);
+  err[0] = 0;
+  if (st_eq(path, "/api/state")) store_state_json(&out);
+  else if (st_eq(path, "/api/icon")) {
+    u8 *pic;
+    if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) id = 0;
+    if (!query(q, "repo", arg, sizeof arg) || !st_parse_u32(arg, &v)) v = ST_REPO_SELF;
+    pic = icon_bytes(v, id, &n);
+    if (pic && n) { sb_add(&out, pic, n); type = "image/png"; }
+    else { status = 404; result(&out, "No picture."); }
+    pl_free(pic);
+  }
+  else if (!post) { status = 404; result(&out, "Unknown address."); }
+  else if (st_eq(path, "/api/refresh")) result(&out, store_start_refresh() ? "Another job is running." : 0);
+  else if (st_eq(path, "/api/repo/add")) {
+    if (!query(q, "url", arg, sizeof arg)) result(&out, "No address given.");
+    else result(&out, store_repo_add(arg, err, sizeof err) ? err : 0);
+  } else if (st_eq(path, "/api/repo/remove")) {
+    if (!query(q, "index", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "No repository given.");
+    else result(&out, store_repo_remove(v) ? "That repository cannot be removed right now." : 0);
+  } else if (st_eq(path, "/api/repo/switch")) {
+    u32 on = 0;
+    if (!query(q, "index", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "No repository given.");
+    else if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &on)) result(&out, "On or off?");
+    else result(&out, store_repo_switch(v, on != 0));
+  } else if (st_eq(path, "/api/repo/branch")) {
+    if (!query(q, "index", arg, sizeof arg) || !st_parse_u32(arg, &v) || !query(q, "name", arg, sizeof arg)) result(&out, "No branch given.");
+    else result(&out, store_repo_branch(v, arg));
+  } else if (st_eq(path, "/api/install")) {
+    if (!query(q, "repo", arg, sizeof arg) || !st_parse_u32(arg, &v) ||
+        !query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");
+    else {
+      if (!query(q, "version", arg, sizeof arg) || !st_parse_u32(arg, &n)) n = 0;
+      result(&out, store_start_install(v, id, n) ? "Another job is running." : 0);
+    }
+  } else if (st_eq(path, "/api/uninstall")) {
+    if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");
+    else result(&out, store_start_uninstall(id) ? "Another job is running." : 0);
+  } else if (st_eq(path, "/api/autostart")) {
+    if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");
+    else result(&out, autostart_set(id));
+  } else if (st_eq(path, "/api/allow")) {
+    if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "On or off?");
+    else result(&out, allow_set(v != 0));
+  } else if (st_eq(path, "/api/ihu")) {
+    if (!query(q, "version", arg, sizeof arg)) result(&out, "No version given.");
+    else result(&out, store_set_ihu(arg));
+  } else if (st_eq(path, "/api/ihu-any")) {
+    if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "On or off?");
+    else result(&out, store_ihu_any(v != 0));
+  } else if (st_eq(path, "/api/logs/save")) {
+    if (store_save_logs(err, sizeof err)) result(&out, err);
+    else { sb_str(&out, "{\"ok\":true,\"said\":"); sb_json(&out, err); sb_str(&out, "}"); }
+  } else if (st_eq(path, "/api/reboot")) result(&out, start_reboot());
+  else if (st_eq(path, "/api/selfupdate")) {
+    if (!query(q, "version", arg, sizeof arg) || !st_parse_u32(arg, &v)) v = 0;
+    result(&out, store_start_selfupdate(v) ? "Another job is running." : 0);
+  }
+  else { status = 404; result(&out, "Unknown address."); }
+  if (out.failed) { sb_free(&out); sb_init(&out); status = 500; sb_str(&out, "{\"ok\":false,\"error\":\"Out of memory.\"}"); }
+  reply(s, status, type, &out);
+  sb_free(&out);
+}
+
+int api_serve(u16 port)
+{
+  int ls = pl_listen_loopback(port);
+  if (ls < 0) { pl_log("cannot listen on 127.0.0.1:%u", (u32)port); return -1; }
+  pl_log("listening on 127.0.0.1:%u", (u32)port);
+  while (!g_st.quit) {
+    int s = pl_accept(ls, 1000);
+    autostart_tick();
+    if (s == -2) { update_tick(); continue; }
+    if (s < 0) { pl_sleep(200); continue; }
+    handle(s);
+    pl_closesock(s);
+  }
+  pl_closesock(ls);
+  return 0;
+}

@@ -1,0 +1,350 @@
+/* http.c - a small HTTPS client on BearSSL.
+ *
+ * GET only, HTTP/1.1 with "Connection: close", follows redirects, understands
+ * Content-Length and chunked bodies, and hands the body to a sink as it
+ * arrives so a package never has to fit in memory. Server certificates are
+ * checked against the roots in cacert.pem (shipped next to the service) and
+ * against the host name. Plain http:// is refused on the unit. */
+#include "util/util.h"
+#include "platform/platform.h"
+#include "net/net.h"
+#include "net/roots.h"
+
+static int g_allow_plain;
+
+static u16 g_test_web;
+
+void http_allow_plain(int on) { g_allow_plain = on; }
+void http_test_web(u16 port) { g_test_web = port; }
+
+/* ---- connection ---------------------------------------------------------------- */
+
+#define IO_TIMEOUT 30000u
+
+typedef struct {
+  int sock, tls;
+  br_ssl_client_context *sc;
+  br_x509_minimal_context *xc;
+  br_sslio_context io;
+  u8 *iobuf;
+} conn;
+
+static int low_read(void *ctx, unsigned char *buf, size_t len)
+{
+  int r = pl_recv(*(int *)ctx, buf, (u32)len, IO_TIMEOUT);
+  return r > 0 ? r : -1;
+}
+
+static int low_write(void *ctx, const unsigned char *buf, size_t len)
+{
+  return pl_send(*(int *)ctx, buf, (u32)len) ? -1 : (int)len;
+}
+
+static void conn_close(conn *c)
+{
+  if (c->sock >= 0) pl_closesock(c->sock);
+  pl_free(c->sc); pl_free(c->xc); pl_free(c->iobuf);
+  memset(c, 0, sizeof *c);
+  c->sock = -1;
+}
+
+static const char *tls_error(int e)
+{
+  switch (e) {
+  case BR_ERR_X509_EXPIRED: return "The server certificate is expired or not yet valid (check the unit's clock)";
+  case BR_ERR_X509_NOT_TRUSTED: return "The server certificate is not from a trusted authority";
+  case BR_ERR_X509_BAD_SERVER_NAME: return "The server certificate is for a different host";
+  case BR_ERR_IO: return "The connection was lost";
+  default: return "The secure connection failed";
+  }
+}
+
+static int is_local(const char *host);
+
+static int conn_open(conn *c, const char *host, u16 port, int tls, char *err, u32 errcap)
+{
+  u8 seed[32];
+  u32 days, secs;
+  char why[120] = "", permit[160] = "";
+  int refused;
+  memset(c, 0, sizeof *c);
+  c->tls = tls;
+  refused = permit_acquire(host, permit, sizeof permit);     /* refused: try all the same, the firewall rules may do */
+  if (g_test_web && !is_local(host)) c->sock = pl_connect("127.0.0.1", g_test_web, 20000, why, sizeof why);
+  else c->sock = pl_connect(host, port, 20000, why, sizeof why);
+  if (c->sock < 0) {
+    if (refused) st_fmt(err, errcap, "Cannot reach %s (%s; network permit: %s).", host, why, permit);
+    else st_fmt(err, errcap, "Cannot reach %s (%s).", host, why);
+    return -1;
+  }
+  if (!tls) return 0;
+  if (!g_ntas) { st_copy(err, errcap, "No trusted certificate roots are loaded (cacert.pem is missing)."); conn_close(c); return -1; }
+  c->sc = pl_alloc(sizeof *c->sc);
+  c->xc = pl_alloc(sizeof *c->xc);
+  c->iobuf = pl_alloc(BR_SSL_BUFSIZE_BIDI);
+  if (!c->sc || !c->xc || !c->iobuf) { st_copy(err, errcap, "Out of memory."); conn_close(c); return -1; }
+  br_ssl_client_init_full(c->sc, c->xc, g_tas, g_ntas);
+  pl_now(&days, &secs);
+  br_x509_minimal_set_time(c->xc, days, secs);
+  br_ssl_engine_set_buffer(&c->sc->eng, c->iobuf, BR_SSL_BUFSIZE_BIDI, 1);
+  pl_random(seed, sizeof seed);
+  br_ssl_engine_inject_entropy(&c->sc->eng, seed, sizeof seed);
+  if (!br_ssl_client_reset(c->sc, host, 0)) { st_copy(err, errcap, "TLS could not start."); conn_close(c); return -1; }
+  br_sslio_init(&c->io, &c->sc->eng, low_read, &c->sock, low_write, &c->sock);
+  return 0;
+}
+
+static int conn_fail(conn *c, char *err, u32 errcap)
+{
+  if (c->tls) {
+    int e = br_ssl_engine_last_error(&c->sc->eng);
+    st_fmt(err, errcap, "%s (TLS %d).", tls_error(e), e);
+  } else st_copy(err, errcap, "The connection was lost.");
+  return -1;
+}
+
+static int conn_write(conn *c, const char *p, u32 n)
+{
+  if (!c->tls) return pl_send(c->sock, p, n);
+  if (br_sslio_write_all(&c->io, p, n) < 0) return -1;
+  return br_sslio_flush(&c->io) < 0 ? -1 : 0;
+}
+
+/* bytes, 0 at a clean end, -1 on error */
+static int conn_read(conn *c, u8 *buf, u32 n)
+{
+  int r;
+  if (!c->tls) { r = pl_recv(c->sock, buf, n, IO_TIMEOUT); return r < 0 ? -1 : r; }
+  r = br_sslio_read(&c->io, buf, n);
+  if (r > 0) return r;
+  /* closed: clean (close_notify) or the transport just went away after the data */
+  r = br_ssl_engine_last_error(&c->sc->eng);
+  return (r == 0 || r == BR_ERR_IO) ? 0 : -1;
+}
+
+/* ---- URLs ---------------------------------------------------------------------- */
+
+typedef struct { int tls; char host[128]; u16 port; char path[600]; } url_t;
+
+static int url_parse(const char *u, url_t *o)
+{
+  u32 i = 0, port = 0;
+  const char *p;
+  if (st_istarts(u, "https://")) { o->tls = 1; p = u + 8; o->port = 443; }
+  else if (st_istarts(u, "http://")) { o->tls = 0; p = u + 7; o->port = 80; }
+  else return 0;
+  while (*p && *p != '/' && *p != ':' && *p != '?' && *p != '#') {
+    if (i + 1 >= sizeof o->host || (u8)*p <= ' ' || *p == '@') return 0;
+    o->host[i++] = *p++;
+  }
+  o->host[i] = 0;
+  if (!i) return 0;
+  if (*p == ':') {
+    for (p++; *p >= '0' && *p <= '9'; p++) { port = port * 10 + (u32)(*p - '0'); if (port > 65535) return 0; }
+    if (!port) return 0;
+    o->port = (u16)port;
+  }
+  for (i = 0; *p && *p != '#'; p++) {
+    if (i + 2 >= sizeof o->path || (u8)*p <= ' ') return 0;
+    if (i == 0 && *p != '/') o->path[i++] = '/';
+    o->path[i++] = *p;
+  }
+  if (!i) o->path[i++] = '/';
+  o->path[i] = 0;
+  return 1;
+}
+
+static int is_local(const char *host) { return st_eq(host, "127.0.0.1") || st_ieq(host, "localhost"); }
+
+int http_url_ok(const char *url)
+{
+  url_t u;
+  if (!url_parse(url, &u)) return 0;
+  return u.tls || (g_allow_plain && is_local(u.host));
+}
+
+/* resolves a link found at "base": absolute, host-relative ("/x") or relative */
+void http_resolve(const char *base, const char *ref, char *out, u32 cap)
+{
+  u32 n, slash = 0, i, scheme_end = 0;
+  if (st_istarts(ref, "https://") || st_istarts(ref, "http://")) { st_copy(out, cap, ref); return; }
+  for (i = 0; base[i]; i++) if (base[i] == ':' && base[i + 1] == '/' && base[i + 2] == '/') { scheme_end = i + 3; break; }
+  n = scheme_end;
+  while (base[n] && base[n] != '/' && base[n] != '?' && base[n] != '#') n++;      /* end of host */
+  if (ref[0] == '/') {
+    st_copy(out, cap < n + 1 ? cap : n + 1, base);
+    st_cat(out, cap, ref);
+    return;
+  }
+  slash = n;
+  for (i = n; base[i] && base[i] != '?' && base[i] != '#'; i++) if (base[i] == '/') slash = i;
+  st_copy(out, cap < slash + 1 ? cap : slash + 1, base);
+  st_cat(out, cap, "/");
+  st_cat(out, cap, ref);
+}
+
+/* ---- response ------------------------------------------------------------------ */
+
+typedef struct { conn *c; u8 *buf; u32 pos, len; int eof, err; } rd_t;
+
+static int rd_fill(rd_t *r)
+{
+  int n;
+  if (r->eof || r->err) return 0;
+  n = conn_read(r->c, r->buf, 8192);
+  if (n < 0) { r->err = 1; return 0; }
+  if (n == 0) { r->eof = 1; return 0; }
+  r->pos = 0; r->len = (u32)n;
+  return 1;
+}
+
+static int rd_byte(rd_t *r)
+{
+  if (r->pos >= r->len && !rd_fill(r)) return -1;
+  return r->buf[r->pos++];
+}
+
+/* reads one header line (without CR LF); -1 on error or when it is too long */
+static int rd_line(rd_t *r, char *out, u32 cap)
+{
+  u32 n = 0;
+  for (;;) {
+    int ch = rd_byte(r);
+    if (ch < 0) return -1;
+    if (ch == '\n') break;
+    if (ch == '\r') continue;
+    if (n + 1 >= cap) return -1;
+    out[n++] = (char)ch;
+  }
+  out[n] = 0;
+  return (int)n;
+}
+
+static int deliver(rd_t *r, st_sink *sink, u32 want, int until_close, char *err, u32 errcap)
+{
+  while (until_close || want) {
+    u32 n;
+    if (r->pos >= r->len && !rd_fill(r)) {
+      if (r->err || !until_close) { st_copy(err, errcap, "The download stopped before it was complete."); return -1; }
+      return 0;
+    }
+    n = r->len - r->pos;
+    if (!until_close && n > want) n = want;
+    if (sink->got + n > sink->max) { st_copy(err, errcap, "The file is larger than allowed."); return -1; }
+    if (sink->data(sink->ctx, r->buf + r->pos, n)) { st_copy(err, errcap, "The download was stopped."); return -1; }
+    sink->got += n;
+    r->pos += n;
+    if (!until_close) want -= n;
+  }
+  return 0;
+}
+
+static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap, char *err, u32 errcap)
+{
+  conn c;
+  rd_t r;
+  st_buf req;
+  char line[1024];
+  u32 status = 0, length = 0;
+  int have_length = 0, chunked = 0, rc = -1, n;
+
+  location[0] = 0;
+  if (conn_open(&c, u->host, u->port, u->tls, err, errcap)) return -1;
+  memset(&r, 0, sizeof r);
+  r.c = &c;
+  r.buf = pl_alloc(8192);
+  sb_init(&req);
+  sb_fmt(&req, "GET %s HTTP/1.1\r\nHost: %s", u->path, u->host);
+  if (u->port != (u->tls ? 443 : 80)) sb_fmt(&req, ":%u", (u32)u->port);
+  sb_str(&req, "\r\nUser-Agent: SPAppstore/" ST_VERSION "\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n");
+  if (sink->count) sb_fmt(&req, "Range: bytes=%u-%u\r\n", sink->from, sink->from + sink->count - 1);
+  sb_str(&req, "\r\n");
+  if (!r.buf || req.failed) { st_copy(err, errcap, "Out of memory."); goto out; }
+  if (conn_write(&c, req.p, req.len)) { conn_fail(&c, err, errcap); goto out; }
+
+  n = rd_line(&r, line, sizeof line);
+  if (n < 12 || !st_starts(line, "HTTP/1.")) {
+    if (r.err || r.eof) conn_fail(&c, err, errcap);
+    else st_copy(err, errcap, "The server did not answer with HTTP.");
+    goto out;
+  }
+  status = (u32)(line[9] - '0') * 100u + (u32)(line[10] - '0') * 10u + (u32)(line[11] - '0');
+  sink->status = status;
+  for (;;) {
+    char *v;
+    n = rd_line(&r, line, sizeof line);
+    if (n < 0) { st_copy(err, errcap, "The server's reply headers could not be read."); goto out; }
+    if (n == 0) break;
+    v = line;
+    while (*v && *v != ':') v++;
+    if (!*v) continue;
+    *v++ = 0;
+    while (*v == ' ' || *v == '\t') v++;
+    if (st_ieq(line, "Content-Length")) have_length = st_parse_u32(v, &length);
+    else if (st_ieq(line, "Transfer-Encoding")) chunked = st_find(v, "chunked") != 0;
+    else if (st_ieq(line, "Location")) st_copy(location, loccap, v);
+  }
+  if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+    if (location[0]) rc = 1;
+    else st_copy(err, errcap, "The server redirected without saying where to.");
+    goto out;
+  }
+  if (sink->count && status == 200) {                 /* it sends everything: what comes before is passed over */
+    if (sink->from > sink->skip_max) { st_copy(err, errcap, "The server cannot send parts of a file."); goto out; }
+    *sink->skip = sink->from;
+  } else if (sink->count && status == 206) *sink->skip = 0;
+  else if (status != 200) { st_fmt(err, errcap, "The server answered %u for %s.", status, u->path); goto out; }
+
+  sink->total = (have_length && !chunked) ? length : 0;
+  if (sink->total > sink->max) { st_copy(err, errcap, "The file is larger than allowed."); goto out; }
+  if (chunked) {
+    for (;;) {
+      u32 size = 0, digits = 0;
+      const char *p;
+      if (rd_line(&r, line, sizeof line) < 0) { st_copy(err, errcap, "The download stopped before it was complete."); goto out; }
+      for (p = line; ; p++, digits++) {
+        char ch = *p;
+        u32 d;
+        if (ch >= '0' && ch <= '9') d = (u32)(ch - '0');
+        else if (ch >= 'a' && ch <= 'f') d = (u32)(ch - 'a' + 10);
+        else if (ch >= 'A' && ch <= 'F') d = (u32)(ch - 'A' + 10);
+        else break;
+        if (size >> 28) { digits = 0; break; }
+        size = size * 16 + d;
+      }
+      if (!digits) { st_copy(err, errcap, "The server sent a malformed reply."); goto out; }
+      if (size == 0) break;
+      if (deliver(&r, sink, size, 0, err, errcap)) goto out;
+      if (rd_line(&r, line, sizeof line) != 0) { st_copy(err, errcap, "The server sent a malformed reply."); goto out; }
+    }
+  } else if (deliver(&r, sink, length, !have_length, err, errcap)) goto out;
+  rc = 0;
+out:
+  sb_free(&req);
+  pl_free(r.buf);
+  conn_close(&c);
+  return rc;
+}
+
+int http_get(const char *url, st_sink *sink, char *err, u32 errcap)
+{
+  char cur[600], loc[600], next[600];
+  int hop;
+  st_copy(cur, sizeof cur, url);
+  sink->got = sink->total = sink->status = 0;
+  for (hop = 0; hop < 6; hop++) {
+    url_t u;
+    int rc;
+    if (!url_parse(cur, &u)) { st_copy(err, errcap, "That is not a valid web address."); return -1; }
+    if (!u.tls && !(g_allow_plain && is_local(u.host))) {
+      st_copy(err, errcap, "Only https:// addresses are allowed.");
+      return -1;
+    }
+    rc = one_request(&u, sink, loc, sizeof loc, err, errcap);
+    if (rc <= 0) return rc;
+    http_resolve(cur, loc, next, sizeof next);
+    st_copy(cur, sizeof cur, next);
+  }
+  st_copy(err, errcap, "Too many redirects.");
+  return -1;
+}

@@ -1,0 +1,136 @@
+/* store.h - the Store itself: its state and what can be asked of it */
+#pragma once
+#include "util/util.h"
+
+#ifndef ST_VERSION                 /* the build passes both, read from app.conf (see build.py) */
+#define ST_VERSION "0.1.0"
+#define ST_VERSION_CODE 100
+#endif
+#define ST_SVC_EXE "SPAppstoreService.exe"   /* this program's name in the app folder */
+#define ST_PORT 47110              /* loopback only: the QML view talks to the service here */
+#define ST_STORE_ID 0x000000C1u    /* the Store's own PackageID (see app.conf) */
+#define ST_MAX_REPOS 16
+#define ST_MAX_APPS 256
+#define ST_MAX_INSTALLED 128
+#define ST_MAX_OLD 160             /* older versions, of all apps together */
+#define ST_MAX_OLD_EACH 12         /* and of one app */
+#define ST_REPO_SELF 0xFFFFFFFFu   /* "repo" of the Store's own older versions, from its update source */
+#define ST_INDEX_MAX (512u * 1024u)        /* largest repository index accepted */
+#define ST_PKG_MAX (400u * 1024u * 1024u)  /* largest package accepted */
+
+/* ---- store logic ---------------------------------------------- */
+typedef struct {
+  char url[300];
+  char name[80];
+  char error[160];
+  u32 apps;
+  int loaded;
+  char branches[1500];        /* GitHub: the branches it has, one per line, the default one first (branches.c) */
+  char default_branch[104];
+  int no_branches;            /* they could not be read the last time */
+  int picked;                 /* the user chose the branch: do not look on another one */
+  int off;                    /* switched off: stays in the list, but is not read and offers no apps */
+} st_repo;
+typedef struct {
+  u32 repo;                   /* index into the repo table */
+  u32 id;
+  char name[64], version[24], summary[200], author[48], url[300], sha256[65];
+  u32 version_code, size;
+  char icon[300];             /* the picture the index names, or "" */
+  int has_icon;               /* a picture of it is there (icons.c) */
+  u32 ihu;                    /* IHU_* bits of the unit versions it is made for; IHU_ALL when the index names none */
+} st_app;
+#define IHU_30 1u
+#define IHU_31 2u
+#define IHU_32 4u
+#define IHU_ALL 7u
+typedef struct {
+  u32 id;
+  char name[64], version[24], repo[300];
+  u32 version_code;
+  int icon;                   /* its folder has a picture: 1 yes, 2 no, 0 not looked yet; not saved */
+} st_inst;
+typedef struct {
+  char kind[16];              /* "", "refresh", "install", "uninstall", "selfupdate" */
+  char phase[24];             /* downloading, verifying, unpacking, installing, done, failed */
+  char app[64];
+  char error[200];
+  u32 done, total;            /* bytes for the current phase */
+  int running;
+  int live;                   /* the unit took the app over at once: no restart needed */
+} st_job;
+
+typedef struct {
+  char app_dir[200], data_dir[200];   /* the Store's own folders */
+  char qt_root[64], icon_root[64];    /* \HDD3\Qt and \SD\Qt on the unit */
+  st_repo repos[ST_MAX_REPOS]; u32 nrepos;
+  st_app apps[ST_MAX_APPS]; u32 napps;
+  st_app old[ST_MAX_OLD]; u32 nold;   /* what the repositories list as "versions": older ones that can be gone back to */
+  st_inst inst[ST_MAX_INSTALLED]; u32 ninst;
+  st_job job;
+  u32 ihu;                            /* what this unit can be (IHU_* bits); 0 = not known */
+  u32 ihu_can;                        /* the same from the hardware alone; the user's choice counts only where this leaves two open */
+  int ihu_any;                        /* the user lets apps for other versions in */
+  char board[48];                     /* the board revision the unit reports, for people to read */
+  int restart_needed;
+  int roots;                          /* trusted TLS roots loaded */
+  /* updating the Store itself (update.c) */
+  char update_url[300];               /* the one repository Store updates are taken from; "" = none */
+  char update_error[160];             /* why the last look for an update failed */
+  st_app update;                      /* the newer Store found there; id 0 = none */
+  int update_pending;                 /* an update is in place except for files that are in use */
+  int update_finish;                  /* it went in the old way: the unit is asked to take it over (selfupdate.c) */
+  int unit_started;                   /* the unit started this service, and can close it */
+  int quit, relaunch;                 /* end the API loop; then start the service again */
+  int slow;                           /* PC preview only: take time over each step so the progress can be watched */
+} st_state;
+extern st_state g_st;
+
+void store_init(void);
+int store_repo_add(const char *url, char *err, u32 errcap);
+int store_repo_remove(u32 idx);
+const char *store_repo_switch(u32 idx, int on);                /* on or off; 0, or why not */
+const char *store_repo_branch(u32 idx, const char *branch);     /* look at another branch; 0, or why not */
+const char *store_set_ihu(const char *version);       /* the user says which one it is; 0, or why not */
+const char *store_ihu_any(int on);                    /* switches the check of apps' IHU versions off or on */
+int store_start_refresh(void);
+int store_start_install(u32 repo, u32 id, u32 version);     /* version: the number of an older one; 0 = the one listed */
+int store_start_uninstall(u32 id);    /* also while a refresh runs, which then goes on unseen */
+void store_finish_update(void);       /* at the start of the service: see selfupdate.c */
+int store_start_selfupdate(u32 version);   /* download the newer Store, or the older one with this number, and hand over to it */
+st_inst *store_installed(u32 id);     /* the record of an app the Store installed, or 0 */
+void store_state_json(st_buf *b);
+int store_save_logs(char *said, u32 cap);             /* to a USB stick (logs.c); 0: saved, and "said" says where */
+u32 store_manifest_version(const char *path);         /* ApplicationVersion of a ManifestFile.ini; 0 = none */
+
+/* ---- the app that starts with the car (autostart.c) ---------------------- */
+void autostart_load(void);
+void autostart_tick(void);
+u32 autostart_id(void);                               /* 0 = none */
+const char *autostart_set(u32 id);
+
+/* ---- pictures of the apps (icons.c) ---------------------------------------- */
+#define ST_ICON_MAX (1024u * 1024u)
+void icons_known(st_app *list, u32 n);                /* sets has_icon */
+void icons_start(void);                               /* fetches the missing ones, in the background */
+void icon_json(st_buf *b, const st_app *a, st_inst *s);
+u8 *icon_bytes(u32 repo, u32 id, u32 *n);
+
+/* ---- installing through the unit's app manager (arbiter.c) --------------- */
+#define ARB_DONE 0                                    /* installed and registered, no restart needed */
+#define ARB_REFUSED 1                                 /* nothing was changed */
+#define ARB_STUCK 2                                   /* started, and no end seen */
+int arbiter_install(u32 id, const char *zip, u32 version);
+int arbiter_remove(u32 id);                           /* ARB_DONE: removed and out of the menu */
+int arbiter_install_self(const char *staged, u32 version);
+void arbiter_restore(void);
+
+/* ---- updating the Store itself (update.c) -------------------------------- */
+int update_on_start(void);            /* puts a staged update into place; 1 = this process must end */
+void update_tick(void);               /* tries again for files that were in use */
+void update_installer(void);          /* what the staged service program does when started as the installer */
+void update_relaunch(void);           /* starts the installed service program again */
+void update_no_rename(int on);        /* test switch */
+
+/* ---- local API for the screen (api.c) ----------------------------------------- */
+int api_serve(u16 port);              /* runs until g_st.quit is set */

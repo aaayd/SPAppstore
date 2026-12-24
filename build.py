@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Build the SPAppstore.
+
+  python build.py host      the service as a Windows program, for testing on a PC
+                            (and build/host-next: the same with a higher version, for the self-update test)
+  python build.py ihu       SPAppstoreService.exe and SPAppstore.exe for the head unit
+  python build.py package   build/pkg: the app folder as it sits on the unit
+  python build.py car <XX>  build/car: the one VBF for a USB stick; XX = new version
+                            letters every time, higher than the last ones used
+  python build.py release <repo>   publish this version in the Store's update repository (docs/updating.md)
+  python build.py all       host + package
+
+Needs only Python and `pip install ziglang` (zig is used as the C/C++ compiler,
+linker and archiver, so no clang, make or Visual Studio is needed). BearSSL is
+fetched into third_party/ on the first run."""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SDK = os.path.join(HERE, "sdk")     # start-up code, CE declarations and post-link tools (see sdk/README.md)
+OUT = os.path.join(HERE, "build")
+BUILD = "dev"                       # the car set's version letters, set by car()
+BEARSSL_GIT = "https://www.bearssl.org/git/BearSSL"
+CONF = os.path.join(HERE, "app.conf")
+CORE = sorted(glob.glob(os.path.join(HERE, "core", "**", "*.c"), recursive=True))
+CORE_H = glob.glob(os.path.join(HERE, "core", "**", "*.h"), recursive=True)
+CORE_INC = ["-I", os.path.join(HERE, "core")]
+VIEW = [os.path.join(HERE, "view", f) for f in ("main.cpp", "shell.cpp", "network.cpp", "self_install.cpp", "stick_logs.cpp")]
+
+sys.path.insert(0, os.path.join(HERE, "ihu"))
+import manifest  # noqa: E402
+import toolchain  # noqa: E402
+
+
+def bearssl():
+    cand = os.path.join(HERE, "third_party", "bearssl")
+    if not os.path.isdir(os.path.join(cand, "src")):
+        subprocess.check_call(["git", "clone", "--depth", "1", BEARSSL_GIT, cand])
+    return cand
+
+
+def version():
+    """(name, number) from app.conf: the one place the Store's version is set"""
+    conf = manifest.read_conf(CONF)
+    code = int(conf.get("Version", "0"))
+    if code <= 0 or not conf.get("VersionName"):
+        sys.exit("app.conf needs Version (a number above 0) and VersionName")
+    return conf["VersionName"], code
+
+
+def version_flags(name, code):
+    return ['-DST_VERSION="%s"' % name, "-DST_VERSION_CODE=%d" % code]
+
+
+def compile_all(cc, flags, srcs, objdir, label, also=()):
+    """compiles each source that is newer than its object (or older than a file in "also"); returns the objects"""
+    os.makedirs(objdir, exist_ok=True)
+    todo, objs = [], []
+    for src in srcs:
+        obj = os.path.join(objdir, os.path.splitext(os.path.basename(src))[0] + ".o")
+        objs.append(obj)
+        deps = [src] + glob.glob(os.path.join(os.path.dirname(src), "*.h")) + list(also)
+        if not os.path.isfile(obj) or any(os.path.getmtime(d) > os.path.getmtime(obj) for d in deps):
+            todo.append((src, obj))
+    if todo:
+        print("compiling %d file(s) for %s" % (len(todo), label))
+    failed = []
+
+    def one(job):
+        src, obj = job
+        r = subprocess.run(cc + flags + ["-c", "-o", obj, src], capture_output=True, text=True)
+        if r.returncode != 0:
+            failed.append(os.path.basename(src) + "\n" + r.stderr.strip())
+        elif r.stderr.strip():
+            print(r.stderr.strip())
+    with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        list(pool.map(one, todo))
+    if failed:
+        sys.exit("FAILED:\n" + "\n".join(failed))
+    return objs
+
+
+def host():
+    br = bearssl()
+    out = os.path.join(OUT, "host")
+    cc = toolchain.zig("cc")
+    inc = ["-I", os.path.join(br, "inc"), "-I", os.path.join(br, "src")]
+    br_objs = compile_all(cc, ["-O2", "-w"] + inc, sorted(glob.glob(os.path.join(br, "src", "**", "*.c"), recursive=True)),
+                          os.path.join(out, "bearssl"), "the PC (BearSSL)")
+    name, code = version()
+    # "next" is this very service calling itself a later version: what the self-update test updates to
+    for sub, ver in (("host", (name, code)), ("host-next", (name + "-next", code + 1000))):
+        d = os.path.join(OUT, sub)
+        objs = compile_all(cc, ["-O2", "-Wall", "-Wextra"] + CORE_INC + inc + version_flags(*ver), CORE,
+                           os.path.join(d, "core"), "the PC (%s)" % ver[0], CORE_H + [CONF])
+        exe = os.path.join(d, "storesvc.exe")
+        toolchain.run_rsp(cc, ["-o", exe] + objs + br_objs + ["-lws2_32"], d)
+        print("built", exe)
+    pt = os.path.join(out, "permit-test.exe")
+    toolchain.run_rsp(toolchain.zig("c++"), ["-O1", "-Wall", "-o", pt, os.path.join(HERE, "tests", "permit-test.cpp")], out)
+    print("built", pt)
+    return os.path.join(out, "storesvc.exe")
+
+
+def build_tag(out):
+    """a header with the car set's version letters, which both programs write to their logs; only touched when they change"""
+    path, text = os.path.join(out, "build_tag.h"), '#define ST_BUILD "%s"\n#define ST_BUILD_W L"%s"\n' % (BUILD, BUILD)
+    os.makedirs(out, exist_ok=True)
+    if not os.path.isfile(path) or open(path).read() != text:
+        open(path, "w").write(text)
+    return path
+
+
+def ihu():
+    br = bearssl()
+    out = os.path.join(OUT, "ihu")
+    tag = build_tag(out)
+    tc = toolchain.Ihu(SDK, out)
+    tc.imports("coredll", [os.path.join(SDK, "spec", "coredll.spec"), os.path.join(HERE, "ihu", "coredll_store.spec")])
+    tc.imports("ws2", [os.path.join(HERE, "ihu", "ws2.spec")], prelude='#include "ihu_ws2_types.h"')
+    tc.cxx_imports("qt", os.path.join(HERE, "view", "qt.imports"))
+    tc.cxx_imports("qtcore", os.path.join(HERE, "view", "qtcore.imports"))
+
+    # service: C core + BearSSL, no C library
+    br_flags = ["-w", "-DBR_USE_WIN32_RAND=0", "-DBR_USE_WIN32_TIME=0", "-DBR_USE_UNIX_TIME=0", "-DBR_USE_URANDOM=0",
+                "-DBR_USE_GETENTROPY=0", "-DBR_LE_UNALIGNED=0", "-DBR_BE_UNALIGNED=0",
+                "-I", os.path.join(HERE, "ihu", "libc"), "-I", os.path.join(br, "inc"), "-I", os.path.join(br, "src")]
+    br_objs = compile_all(tc.cc, tc.cflags + br_flags,
+                          sorted(glob.glob(os.path.join(br, "src", "**", "*.c"), recursive=True)),
+                          os.path.join(out, "bearssl"), "the IHU (BearSSL)")
+    objs = compile_all(tc.cc, tc.cflags + CORE_INC + br_flags[1:] + ["-Wall", "-DST_IHU", "-include", tag, "-I", os.path.join(HERE, "ihu")] + version_flags(*version()),
+                       CORE, os.path.join(out, "core"), "the IHU",
+                       CORE_H + [CONF, tag])
+    objs += compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-I", os.path.join(HERE, "view")],
+                        [os.path.join(HERE, "view", "svc_qt.cpp")], os.path.join(out, "view"), "the IHU (service registration)")
+    svc = tc.link("SPAppstoreService.exe", objs + br_objs, ["coredll", "ws2", "qtcore"])
+
+    # view: the QML host, C++ against the unit's own Qt
+    vobjs = compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-include", tag, "-I", os.path.join(HERE, "view")] + version_flags(*version()),
+                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, CONF])
+    view = tc.link("SPAppstore.exe", vobjs, ["coredll", "qt"])
+    return svc, view
+
+
+def cacert():
+    """a public root list: the one that ships with Git for Windows, or with certifi"""
+    cands = []
+    git = shutil.which("git")
+    if git:
+        base = os.path.dirname(os.path.dirname(git))
+        cands += [os.path.join(base, "mingw64", "etc", "ssl", "certs", "ca-bundle.crt"),
+                  os.path.join(base, "mingw64", "ssl", "certs", "ca-bundle.crt"),
+                  os.path.join(os.path.dirname(base), "mingw64", "etc", "ssl", "certs", "ca-bundle.crt")]
+    try:
+        import certifi
+        cands.insert(0, certifi.where())
+    except ImportError:
+        pass
+    cands += ["/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem"]
+    for c in cands:
+        if os.path.isfile(c):
+            return c
+    sys.exit("no CA bundle found: pip install certifi")
+
+
+def package():
+    svc, view = ihu()
+    pkg = os.path.join(OUT, "pkg")
+    shutil.rmtree(pkg, ignore_errors=True)
+    shutil.copytree(os.path.join(HERE, "qml"), os.path.join(pkg, "qml"))
+    for f in glob.glob(os.path.join(HERE, "assets", "*.png")):
+        shutil.copy(f, pkg)
+    shutil.copy(svc, os.path.join(pkg, "SPAppstoreService.exe"))
+    shutil.copy(view, os.path.join(pkg, "SPAppstore.exe"))
+    shutil.copy(cacert(), os.path.join(pkg, "cacert.pem"))
+    shutil.copy(os.path.join(HERE, "default-repos.txt"), pkg)
+    shutil.copy(os.path.join(HERE, "update-repo.txt"), pkg)
+    for f in ("LICENSE.md", "THIRD-PARTY.md"):               # both must go with every copy
+        shutil.copy(os.path.join(HERE, f), pkg)
+    manifest.write_manifest(manifest.read_conf(CONF), os.path.join(pkg, "ManifestFile.ini"))
+    size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(pkg) for f in fs)
+    print("package folder %s (%d kB)" % (pkg, size // 1024))
+    return pkg
+
+
+def car(sw_version):
+    """build/car: the VBF for a USB stick, with the app and its launcher icons"""
+    global BUILD
+    BUILD = sw_version
+    pkg = package()
+    out = os.path.join(OUT, "car")
+    shutil.rmtree(out, ignore_errors=True)
+    subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "pack", pkg, out,
+                           "--sw-version", sw_version, "--app-version", version()[0]])
+
+
+def release(repo):
+    """adds this version to the Store's update repository: the app folder as the car install lays it out
+    (qml\\ and all: the view looks there first), pictures too"""
+    global BUILD
+    BUILD = "update"
+    name, code = version()
+    if not os.path.isfile(os.path.join(repo, "spappstore.json")):
+        sys.exit("%s is not a repository: make it with  python tools/repo-tool.py init %s --name \"SPAppstore updates\"" % (repo, repo))
+    tree = os.path.join(OUT, "release")
+    shutil.rmtree(tree, ignore_errors=True)
+    shutil.copytree(package(), tree)
+    subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "repo-tool.py"), "add", repo, tree, "--version", name,
+                           "--name", "Homebrew", "--summary", "The app installer itself."])
+    print("SPAppstore %s (number %d) is in %s: publish that folder, and units whose update-repo.txt names it are offered the update"
+          % (name, code, repo))
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if cmd == "host": host()
+    elif cmd == "ihu": ihu()
+    elif cmd == "package": package()
+    elif cmd == "car" and len(sys.argv) > 2: car(sys.argv[2])
+    elif cmd == "release" and len(sys.argv) > 2: release(sys.argv[2])
+    elif cmd == "all": host(); package()
+    else: sys.exit(__doc__)

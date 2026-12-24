@@ -1,0 +1,103 @@
+/* state.c - everything the screen shows, as JSON. */
+#include "util/util.h"
+#include "platform/platform.h"
+#include "net/net.h"
+#include "store/store.h"
+#include "store/internal.h"
+
+/* the older versions that can be installed; repo ST_REPO_SELF: of the Store itself */
+static void versions_json(st_buf *b, const char *key, u32 repo, u32 id)
+{
+  u32 i, n = 0;
+  sb_fmt(b, ",\"%s\":[", key);
+  for (i = 0; i < g_st.nold; i++) {
+    st_app *o = &g_st.old[i];
+    if (o->repo != repo || o->id != id) continue;
+    sb_fmt(b, "%s{\"versionCode\":%u,\"size\":%u,\"supported\":%s,\"version\":", n++ ? "," : "", o->version_code, o->size,
+           (repo == ST_REPO_SELF ? ihu_made_for(o) : ihu_ok(o)) ? "true" : "false");
+    sb_json(b, o->version);
+    sb_str(b, "}");
+  }
+  sb_str(b, "]");
+}
+
+void store_state_json(st_buf *b)
+{
+  char root[300];
+  char label[300];
+  const char *p, *sep;
+  u32 i;
+  pl_lock();
+  sb_fmt(b, "{\"version\":\"%s\",\"storeId\":\"0x%08X\",\"roots\":%u,\"restartNeeded\":%s,\"freeMb\":%d,",
+         ST_VERSION, ST_STORE_ID, (u32)g_st.roots, g_st.restart_needed ? "true" : "false", pl_free_mb(g_st.qt_root));
+  sb_fmt(b, "\"job\":{\"running\":%s,\"live\":%s,\"done\":%u,\"total\":%u,\"kind\":", g_st.job.running ? "true" : "false", g_st.job.live ? "true" : "false",
+         g_st.job.done, g_st.job.total);
+  sb_json(b, g_st.job.kind);
+  sb_str(b, ",\"phase\":"); sb_json(b, g_st.job.phase);
+  sb_str(b, ",\"app\":"); sb_json(b, g_st.job.app);
+  sb_str(b, ",\"error\":"); sb_json(b, g_st.job.error);
+  ihu_text(g_st.ihu, label, sizeof label);
+  sb_fmt(b, "},\"ihu\":\"%s\"", label);
+  ihu_text(g_st.ihu_can, label, sizeof label);
+  sb_fmt(b, ",\"ihuCan\":\"%s\",\"board\":\"%s\",\"ihuAny\":%s", label, g_st.board, g_st.ihu_any ? "true" : "false");
+  sb_fmt(b, ",\"autostart\":\"0x%08X\"", autostart_id());
+  sb_fmt(b, ",\"allowed\":%s", allow_active() ? "true" : "false");
+  sb_fmt(b, ",\"update\":{\"source\":%s,\"available\":%s,\"pending\":%s,\"size\":%u,\"version\":",
+         g_st.update_url[0] ? "true" : "false", g_st.update.id ? "true" : "false", g_st.update_pending ? "true" : "false",
+         g_st.update.size);
+  sb_json(b, g_st.update.version);
+  sb_str(b, ",\"error\":"); sb_json(b, g_st.update_error);
+  versions_json(b, "older", ST_REPO_SELF, ST_STORE_ID);
+  sb_str(b, "},\"repos\":[");
+  for (i = 0; i < g_st.nrepos; i++) {
+    st_repo *r = &g_st.repos[i];
+    sb_fmt(b, "%s{\"index\":%u,\"apps\":%u,\"loaded\":%s,\"on\":%s,\"url\":", i ? "," : "", i, r->apps, r->loaded ? "true" : "false", r->off ? "false" : "true");
+    sb_json(b, r->url);
+    repo_label(r->url, label, sizeof label);
+    sb_str(b, ",\"label\":"); sb_json(b, label);
+    sb_str(b, ",\"name\":"); sb_json(b, r->name);
+    sb_str(b, ",\"error\":"); sb_json(b, r->error);
+    branch_of(r, label, sizeof label);
+    sb_str(b, ",\"branch\":"); sb_json(b, label);
+    sb_str(b, ",\"defaultBranch\":"); sb_json(b, r->default_branch);
+    sb_fmt(b, ",\"noBranches\":%s,\"branches\":[", r->no_branches ? "true" : "false");
+    for (p = r->branches, sep = ""; branch_next(&p, label, sizeof label); sep = ",") { sb_str(b, sep); sb_json(b, label); }
+    sb_str(b, "]}");
+  }
+  sb_str(b, "],\"apps\":[");
+  for (i = 0; i < g_st.napps; i++) {
+    st_app *a = &g_st.apps[i];
+    st_inst *s = store_installed(a->id);
+    const char *state = "available";
+    app_root(root, sizeof root, a->id);
+    if (a->id == ST_STORE_ID) state = "self";
+    else if (s) state = (a->version_code > s->version_code) ? "update" : "installed";
+    else if (pl_exists(root)) state = "foreign";
+    sb_fmt(b, "%s{\"repo\":%u,\"id\":\"0x%08X\",\"size\":%u,\"versionCode\":%u,\"state\":\"%s\",\"name\":",
+           i ? "," : "", a->repo, a->id, a->size, a->version_code, state);
+    sb_json(b, a->name);
+    sb_str(b, ",\"version\":"); sb_json(b, a->version);
+    sb_str(b, ",\"summary\":"); sb_json(b, a->summary);
+    sb_str(b, ",\"author\":"); sb_json(b, a->author);
+    ihu_text(a->ihu, label, sizeof label);
+    sb_fmt(b, ",\"supported\":%s,\"madeFor\":%s,\"ihu\":\"%s\"", ihu_ok(a) ? "true" : "false", ihu_made_for(a) ? "true" : "false", a->ihu == IHU_ALL ? "" : label);
+    sb_str(b, ",\"installedVersion\":"); sb_json(b, s ? s->version : "");
+    versions_json(b, "versions", a->repo, a->id);
+    icon_json(b, a, s);
+    sb_str(b, "}");
+  }
+  sb_str(b, "],\"installed\":[");
+  for (i = 0; i < g_st.ninst; i++) {
+    st_inst *s = &g_st.inst[i];
+    sb_fmt(b, "%s{\"id\":\"0x%08X\",\"versionCode\":%u,\"name\":", i ? "," : "", s->id, s->version_code);
+    sb_json(b, s->name);
+    sb_str(b, ",\"version\":"); sb_json(b, s->version);
+    sb_str(b, ",\"repo\":"); sb_json(b, s->repo);
+    repo_label(s->repo, label, sizeof label);
+    sb_str(b, ",\"repoLabel\":"); sb_json(b, label);
+    icon_json(b, 0, s);
+    sb_str(b, "}");
+  }
+  sb_str(b, "]}");
+  pl_unlock();
+}

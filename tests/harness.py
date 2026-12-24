@@ -1,0 +1,245 @@
+"""What the parts of the self-test share: the stand-in unit, its web server and certificates, test
+packages, and the service's API. Each part has its own work folder and ports, taken from sys.argv."""
+import hashlib
+import http.server
+import json
+import os
+import re
+import shutil
+import ssl
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = os.path.dirname(HERE)
+SDK = os.path.join(APP, "sdk")
+REPO_TOOL = [sys.executable, os.path.join(APP, "tools", "repo-tool.py")]
+QUIET = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+SVC = os.path.join(APP, "build", "host", "storesvc.exe")
+PARTS = ("store", "network", "selfupdate", "ihu", "arbiter", "handover", "branches", "versions", "pictures", "autostart")          # independent of each other: each has its own folder and ports, all run at once
+PART = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in PARTS else ""
+WORK = os.path.join(APP, "build", "selftest", PART)
+FIRST = 47211 + 20 * (PARTS.index(PART) if PART else 0)
+API_PORT, WEB_PORT, BAD_PORT, CLEAN_PORT, UPDATE_PORT = range(FIRST, FIRST + 5)
+SILENT_PORT = FIRST + 5
+PERMIT = os.path.join(APP, "build", "host", "permit-test.exe")
+SVC_NEXT = os.path.join(APP, "build", "host-next", "storesvc.exe")
+STORE_APP = os.path.join("HDD3", "Qt", "0x000000C1", "app")
+results = []
+clock = [time.time()]
+
+
+def check(name, ok, detail=""):
+    results.append(ok)
+    now = time.time()
+    if now - clock[0] > 3:
+        print("      (%.0f s for the next one)" % (now - clock[0]))
+    clock[0] = now
+    print("%s  %s%s" % ("ok  " if ok else "FAIL", name, ("  -> " + str(detail)) if (detail and not ok) else ""))
+
+
+def openssl():
+    exe = shutil.which("openssl")
+    if not exe and shutil.which("git"):
+        base = os.path.dirname(os.path.dirname(shutil.which("git")))
+        for c in (os.path.join(base, "usr", "bin", "openssl.exe"), os.path.join(base, "mingw64", "bin", "openssl.exe")):
+            if os.path.isfile(c):
+                exe = c
+    if not exe:
+        sys.exit("the openssl command is needed for the test certificates")
+    return exe
+
+
+def make_certs(d):
+    """two authorities; the server certificate of each is for 'localhost'"""
+    ssl_exe = openssl()
+    os.makedirs(d, exist_ok=True)
+    env = dict(os.environ, MSYS_NO_PATHCONV="1")
+    ext = os.path.join(d, "san.cnf")
+    open(ext, "w").write("subjectAltName=DNS:localhost,DNS:github.com,DNS:raw.githubusercontent.com\nbasicConstraints=CA:FALSE\n")
+    for ca in ("good", "other"):
+        def run(*a):
+            subprocess.check_call([ssl_exe] + list(a), cwd=d, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", ca + "-ca.key", "-out", ca + "-ca.pem",
+            "-subj", "/CN=SPAppstore test authority " + ca, "-days", "3",
+            "-addext", "basicConstraints=critical,CA:TRUE")
+        run("req", "-newkey", "rsa:2048", "-nodes", "-keyout", ca + "-srv.key", "-out", ca + "-srv.csr", "-subj", "/CN=localhost")
+        run("x509", "-req", "-in", ca + "-srv.csr", "-CA", ca + "-ca.pem", "-CAkey", ca + "-ca.key", "-CAcreateserial",
+            "-out", ca + "-srv.pem", "-days", "3", "-extfile", "san.cnf")
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path.startswith("/redirect/"):          # exercises the redirect path
+            self.send_response(302)
+            self.send_header("Location", "/" + self.path[len("/redirect/"):])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path.startswith("/chunked/"):           # exercises chunked bodies
+            path = os.path.join(self.directory, self.path[len("/chunked/"):].replace("/", os.sep))
+            data = open(path, "rb").read()
+            self.send_response(200)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            for i in range(0, len(data), 7001):
+                part = data[i:i + 7001]
+                self.wfile.write(b"%x\r\n" % len(part) + part + b"\r\n")
+            self.wfile.write(b"0\r\n\r\n")
+            return
+        part = re.fullmatch(r"bytes=(\d+)-(\d+)", self.headers.get("Range", ""))
+        path = self.translate_path(self.path)
+        if part and os.path.getsize(path) > 1000000:        # parts of large files, as GitHub sends them; of others all comes
+            data = open(path, "rb").read()[int(part.group(1)):int(part.group(2)) + 1]
+            self.send_response(206)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        self.close_connection = True
+        super().do_GET()
+
+
+def serve(folder, port, cert, key):
+    handler = lambda *a, **k: Handler(*a, directory=folder, **k)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(cert, key)
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    srv.handle_error = lambda *a: None                      # the Store hangs up when it has what it needs
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def api(path, post=False):
+    req = urllib.request.Request("http://127.0.0.1:%d%s" % (API_PORT, path), method="POST" if post else "GET",
+                                 data=b"" if post else None)
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def state(limit=40):
+    """the service's state; waits for a service that is still starting"""
+    end = time.time() + limit
+    while True:
+        try:
+            return api("/api/state")
+        except OSError:
+            if time.time() > end:
+                raise
+            time.sleep(0.1)
+
+
+def wait_job(limit=60):
+    end = time.time() + limit
+    while time.time() < end:
+        s = api("/api/state")
+        if not s["job"]["running"]:
+            return s
+        time.sleep(0.1)
+    raise RuntimeError("the job did not finish")
+
+
+def job(path):
+    """starts a job, and gives the state when it is over"""
+    api(path, post=True)
+    return wait_job()
+
+
+def add_repo(address):
+    return api("/api/repo/add?url=" + urllib.parse.quote(address), post=True)
+
+
+def start_service(root, *options):
+    """the PC service on a stand-in unit; its output goes to service.out"""
+    log = open(os.path.join(WORK, "service.out"), "ab")
+    return subprocess.Popen([SVC, "--root", root, "--port", str(API_PORT)] + list(options), stdout=log, stderr=log)
+
+
+def make_unit(name, certs):
+    """an empty stand-in unit whose Store trusts the test authority: (root, the Store's app folder)"""
+    root = os.path.join(WORK, name)
+    app = os.path.join(root, STORE_APP)
+    os.makedirs(app)
+    os.makedirs(os.path.join(root, "SD"))
+    shutil.copy(os.path.join(certs, "good-ca.pem"), os.path.join(app, "cacert.pem"))
+    return root, app
+
+
+def store_version():
+    """the Store's version number in app.conf"""
+    return int([l.split("=")[1].split(";")[0] for l in open(os.path.join(APP, "app.conf")) if l.split("=")[0].strip() == "Version"][0])
+
+
+def make_pkg(folder, pid, name, version, extra=None):
+    """an app folder with a manifest from sdk/tools/ihu-manifest.py"""
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(os.path.join(folder, "qml", "parts"))
+    conf = os.path.join(folder, "app.conf")
+    open(conf, "w").write("PackageID = 0x%08X\nPartNumber = 49000099AA\nApplicationName = %s\nViewProcess = Hello.exe\n"
+                          "Version = %d\n" % (pid, name, version))
+    subprocess.check_call([sys.executable, os.path.join(SDK, "tools", "ihu-manifest.py"), conf,
+                           os.path.join(folder, "ManifestFile.ini")], stdout=subprocess.DEVNULL)
+    os.remove(conf)
+    open(os.path.join(folder, "Hello.exe"), "wb").write(os.urandom(300000) + b"version %d" % version)
+    open(os.path.join(folder, "qml", "main.qml"), "w").write("import QtQuick 2.0\n" + "".join(
+        "Rectangle { width: %d; height: %d; color: \"#%06x\" }\n" % (i, i * 3, i * 7919 % 0xFFFFFF) for i in range(9000)))
+    open(os.path.join(folder, "qml", "parts", "empty.txt"), "w").close()
+    for icon in ("app_pane.png", "icon.png", "mini.png", "tile_icon.png"):
+        open(os.path.join(folder, icon), "wb").write(b"\x89PNG " + icon.encode() + os.urandom(500))
+    for rel, data in (extra or {}).items():
+        open(os.path.join(folder, rel), "wb").write(data)
+    return folder
+
+
+def file_hash(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def stop_services():
+    """ends the Store services started from this part's own folder: they start each other, so no handle is held"""
+    subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process SPAppstoreService -ErrorAction SilentlyContinue | "
+                    "Where-Object { $_.Path -and $_.Path.StartsWith($env:PART_FOLDER) } | Stop-Process -Force"],
+                   env=dict(os.environ, PART_FOLDER=os.path.abspath(WORK) + os.sep), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def store_package(folder, service, code, mark, certs):
+    """the Store's own app folder, as `build.py release` publishes it, with this service program"""
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(os.path.join(folder, "qml"))
+    conf = os.path.join(folder, "app.conf")
+    open(conf, "w").write("PackageID = 0x000000C1\nPartNumber = 99535041AA\nApplicationName = SPAppstore\n"
+                          "ViewProcess = SPAppstore.exe\nServiceProcess1 = SPAppstoreService.exe\nVersion = %d\n" % code)
+    subprocess.check_call([sys.executable, os.path.join(SDK, "tools", "ihu-manifest.py"), conf,
+                           os.path.join(folder, "ManifestFile.ini")], stdout=subprocess.DEVNULL)
+    os.remove(conf)
+    shutil.copy(service, os.path.join(folder, "SPAppstoreService.exe"))
+    shutil.copy(os.path.join(certs, "good-ca.pem"), os.path.join(folder, "cacert.pem"))
+    open(os.path.join(folder, "SPAppstore.exe"), "wb").write(b"view program, " + mark)
+    open(os.path.join(folder, "qml", "main.qml"), "wb").write(b"// screen, " + mark)
+    open(os.path.join(folder, "update-repo.txt"), "w").write("# where this Store looks for its own updates\nlocalhost:%d\n" % UPDATE_PORT)
+    for icon in ("app_pane.png", "icon.png", "mini.png", "tile_icon.png"):
+        open(os.path.join(folder, icon), "wb").write(b"\x89PNG " + icon.encode())
+    return folder
+
+
+def tree_hash(folder):
+    out = {}
+    for root, _, files in os.walk(folder):
+        for f in files:
+            p = os.path.join(root, f)
+            out[os.path.relpath(p, folder).replace(os.sep, "/")] = hashlib.sha256(open(p, "rb").read()).hexdigest()
+    return out
+
+
+def serve_repo(folder, port, certs, authority="good"):
+    return serve(folder, port, os.path.join(certs, authority + "-srv.pem"), os.path.join(certs, authority + "-srv.key"))

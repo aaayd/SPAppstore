@@ -1,0 +1,6 @@
+# The one repository this build of the Store takes its own updates from.
+# One address, written as it would be typed in the Store: a GitHub repository as
+# user/repo, or a web address such as example.org/spappstore (see docs/updating.md).
+# Publish a new version there with:  python build.py release <folder of that repository>
+# With no address here, the Store does not look for updates of itself.
+aaayd/SPAppstore-Updates

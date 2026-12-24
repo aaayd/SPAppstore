@@ -1,0 +1,4 @@
+# What the Store's service takes from the unit's Qt: only what registers it with the unit (view/svc_qt.cpp).
+@dll Qt5Core.dll
+??0QCoreApplication@@QAA@AAHPAPADH@Z
+?exec@QCoreApplication@@SAHXZ

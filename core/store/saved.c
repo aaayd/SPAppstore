@@ -1,0 +1,198 @@
+/* saved.c - what the Store keeps on the unit: its repositories and the apps it installed. */
+#include "util/util.h"
+#include "platform/platform.h"
+#include "net/net.h"
+#include "store/store.h"
+#include "store/internal.h"
+
+st_state g_st;
+
+void data_path(char *out, u32 cap, const char *name) { st_fmt(out, cap, "%s\\%s", g_st.data_dir, name); }
+void app_root(char *out, u32 cap, u32 id) { st_fmt(out, cap, "%s\\0x%08X", g_st.qt_root, id); }
+void icon_path(char *out, u32 cap, const char *kind, u32 id)
+{
+  st_fmt(out, cap, "%s\\%s\\0x%08X001.png", g_st.icon_root, kind, id);
+}
+
+st_inst *store_installed(u32 id)
+{
+  u32 i;
+  for (i = 0; i < g_st.ninst; i++) if (g_st.inst[i].id == id) return &g_st.inst[i];
+  return 0;
+}
+
+/* In repos.txt and default-repos.txt a line that starts with this is a repository that is switched off. Versions
+ * before 1.0.0 take it for a comment. LIST_MARK is in every repos.txt written since then: see load_repos. */
+#define OFF_MARK "#off "
+#define LIST_MARK "#list 2"
+
+void save_repos(void)
+{
+  st_buf b;
+  char path[300];
+  u32 i;
+  sb_init(&b);
+  sb_str(&b, LIST_MARK "\r\n");
+  for (i = 0; i < g_st.nrepos; i++) { if (g_st.repos[i].off) sb_str(&b, OFF_MARK); sb_str(&b, g_st.repos[i].url); sb_str(&b, "\r\n"); }
+  data_path(path, sizeof path, "repos.txt");
+  if (!b.failed) pl_write_all(path, b.p ? b.p : "", b.len);
+  sb_free(&b);
+}
+
+/* one line of repos.txt or default-repos.txt, written any way a user may type it */
+static void add_repo_line(const char *line)
+{
+  char typed[300], url[300];
+  u32 n = 0, i;
+  int off;
+  while (*line == ' ' || *line == '\t') line++;
+  off = st_starts(line, OFF_MARK);
+  if (off) line += sizeof OFF_MARK - 1;
+  while (*line == ' ' || *line == '\t') line++;
+  while (line[n] && line[n] != '\r' && line[n] != '\n' && n + 1 < sizeof typed) { typed[n] = line[n]; n++; }
+  typed[n] = 0;
+  if (!n || typed[0] == '#') return;
+  expand_repo(typed, url, sizeof url);
+  if (!http_url_ok(url) || g_st.nrepos >= ST_MAX_REPOS) return;
+  for (i = 0; i < g_st.nrepos; i++) if (st_ieq(g_st.repos[i].url, url)) { if (off) g_st.repos[i].off = 1; return; }
+  memset(&g_st.repos[g_st.nrepos], 0, sizeof(st_repo));
+  st_copy(g_st.repos[g_st.nrepos].url, sizeof g_st.repos[0].url, url);
+  g_st.repos[g_st.nrepos].off = off;
+  g_st.nrepos++;
+}
+
+/* adds the repositories of one file; 0 = there is none, 1 = read, 2 = and it has LIST_MARK */
+static int read_repo_file(const char *path)
+{
+  u32 size = 0;
+  int rc;
+  char *text = pl_read_all(path, &size, 64u * 1024u), *p;
+  if (!text) return 0;
+  rc = st_find(text, LIST_MARK) ? 2 : 1;
+  for (p = text; *p; ) {
+    add_repo_line(p);
+    while (*p && *p != '\n') p++;
+    if (*p) p++;
+  }
+  pl_free(text);
+  return rc;
+}
+
+/* The user's list, or the one shipped with the Store on the first run. A list saved before 1.0.0 gets the shipped
+ * repositories once, and those that are shipped switched off are switched off in it. */
+static void load_repos(void)
+{
+  char own[300], shipped[300];
+  data_path(own, sizeof own, "repos.txt");
+  st_fmt(shipped, sizeof shipped, "%s\\default-repos.txt", g_st.app_dir);
+  if (!pl_exists(own)) read_repo_file(shipped);
+  else if (read_repo_file(own) == 1 && read_repo_file(shipped)) { pl_log("the list of repositories got the shipped ones"); save_repos(); }
+}
+
+/* update-repo.txt, shipped in the app folder: the one repository Store updates
+ * are taken from, written as a user would type it. No line, no updates. */
+static void load_update_source(void)
+{
+  char path[300], line[300];
+  u32 size = 0, n;
+  char *text, *p;
+  st_fmt(path, sizeof path, "%s\\update-repo.txt", g_st.app_dir);
+  text = pl_read_all(path, &size, 16u * 1024u);
+  for (p = text; p && *p && !g_st.update_url[0]; ) {
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    for (n = 0; p[n] && p[n] != '\r' && p[n] != '\n' && n + 1 < sizeof line; n++) line[n] = p[n];
+    line[n] = 0;
+    if (n && line[0] != '#') {
+      expand_repo(line, g_st.update_url, sizeof g_st.update_url);
+      if (!http_url_ok(g_st.update_url)) g_st.update_url[0] = 0;
+    }
+    while (*p && *p != '\n') p++;
+  }
+  pl_free(text);
+  pl_log("Store updates: %s", g_st.update_url[0] ? g_st.update_url : "no update source set");
+}
+
+void save_installed(void)
+{
+  st_buf b;
+  char path[300];
+  u32 i;
+  sb_init(&b);
+  sb_str(&b, "[");
+  for (i = 0; i < g_st.ninst; i++) {
+    st_inst *s = &g_st.inst[i];
+    sb_fmt(&b, "%s\r\n {\"id\":\"0x%08X\",\"versionCode\":%u,\"name\":", i ? "," : "", s->id, s->version_code);
+    sb_json(&b, s->name);
+    sb_str(&b, ",\"version\":"); sb_json(&b, s->version);
+    sb_str(&b, ",\"repo\":"); sb_json(&b, s->repo);
+    sb_str(&b, "}");
+  }
+  sb_str(&b, "\r\n]\r\n");
+  data_path(path, sizeof path, "installed.json");
+  if (b.failed || pl_write_all(path, b.p, b.len)) pl_log("could not save installed.json");
+  sb_free(&b);
+}
+
+static void load_installed(void)
+{
+  char path[300], root[300];
+  u32 size = 0;
+  js_arena a;
+  js_node *n;
+  char *text;
+  data_path(path, sizeof path, "installed.json");
+  text = pl_read_all(path, &size, 256u * 1024u);
+  if (!text) return;
+  n = js_parse(text, size, &a);
+  if (n && n->type == JS_ARR) {
+    for (n = n->child; n && g_st.ninst < ST_MAX_INSTALLED; n = n->next) {
+      st_inst *s = &g_st.inst[g_st.ninst];
+      u32 id;
+      if (!st_parse_u32(js_str(n, "id", ""), &id) || !id || store_installed(id)) continue;
+      app_root(root, sizeof root, id);
+      if (!pl_isdir(root)) continue;                  /* removed behind our back: forget it */
+      memset(s, 0, sizeof *s);
+      s->id = id;
+      s->version_code = js_num(n, "versionCode", 0);
+      st_copy(s->name, sizeof s->name, js_str(n, "name", "?"));
+      st_copy(s->version, sizeof s->version, js_str(n, "version", ""));
+      st_copy(s->repo, sizeof s->repo, js_str(n, "repo", ""));
+      g_st.ninst++;
+    }
+    js_free(&a);
+  } else pl_log("installed.json could not be read; starting with an empty list");
+  pl_free(text);
+}
+
+/* The icons have an install file of their own, which may not have been applied:
+ * the Store puts its own two launcher icons into place, when missing or changed. */
+static void own_icons(void)
+{
+  static const char *const ICON[2][2] = { { "app_pane.png", "APPICON" }, { "icon.png", "OTAICON" } };
+  char path[300], src[300], now[65], own[65];
+  u32 i;
+  for (i = 0; i < 2; i++) {
+    icon_path(path, sizeof path, ICON[i][1], ST_STORE_ID);
+    st_fmt(src, sizeof src, "%s\\%s", g_st.app_dir, ICON[i][0]);
+    sha256_hex_file(path, now);                       /* empty when there is no such file */
+    sha256_hex_file(src, own);
+    if (!st_eq(now, own)) copy_icon(g_st.app_dir, ICON[i][0], ICON[i][1], ST_STORE_ID);
+  }
+}
+
+void store_init(void)
+{
+  char tmp[300];
+  pl_mkdirs(g_st.data_dir);
+  data_path(tmp, sizeof tmp, "tmp");
+  pl_rmtree(tmp);                                     /* leftovers of an interrupted job */
+  pl_mkdirs(tmp);
+  load_repos();
+  load_installed();
+  load_update_source();
+  autostart_load();
+  detect_ihu();
+  ihu_load_any();
+  own_icons();
+  pl_log("store ready: %u repositories, %u apps installed by the Store", g_st.nrepos, g_st.ninst);
+}

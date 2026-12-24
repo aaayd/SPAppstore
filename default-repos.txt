@@ -1,0 +1,6 @@
+# Repositories the Store starts with on a unit that has none yet.
+# One address per line, written as it would be typed in the Store: a GitHub repository as
+# user/repo, or a web address such as example.org/apps (see docs/repositories.md).
+# Other lines starting with # are ignored. One after "#off " is in the list but switched off.
+aaayd/SPAppstore-Repo
+#off aaayd/SPAppstore-SampleRepo

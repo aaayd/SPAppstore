@@ -1,0 +1,32 @@
+/* net.h - getting online: the network permit, HTTPS, the internet switch */
+#pragma once
+#include "util/util.h"
+
+/* ---- the network permit, asked of the view (permit.c) --------------------- */
+void permit_enable(int on);
+int permit_acquire(const char *host, char *why, u32 whycap);   /* 0: connect now */
+void permit_release(void);
+
+/* ---- HTTPS client (http.c) ---------------------------------------------- */
+typedef struct {
+  int (*data)(void *ctx, const u8 *p, u32 n);         /* non-zero stops the download */
+  void *ctx;
+  u32 max;                                            /* refuse bodies larger than this */
+  u32 total;                                          /* out: Content-Length or 0 */
+  u32 got;                                            /* out: bytes delivered */
+  u32 from, count;                                    /* ask for these bytes only; count 0 = everything */
+  u32 *skip, skip_max;                                /* with count: how much of what comes is to be passed over (servers that send
+                                                       * everything all the same); more than skip_max is not done */
+  u32 status;                                         /* out: the server's last HTTP status, 0 if it never answered */
+} st_sink;
+int http_load_roots(const char *pem_path);            /* number of trusted roots, <=0 on failure */
+int http_get(const char *url, st_sink *sink, char *err, u32 errcap);  /* 0 ok */
+int http_url_ok(const char *url);                     /* https://, or http:// when testing on a PC */
+void http_allow_plain(int on);
+void http_test_web(u16 port);                         /* test on a PC: every other host is this port of the PC, by its own name */
+void http_resolve(const char *base, const char *ref, char *out, u32 cap);
+
+/* ---- permission to go online (allow.c) ----------------------------------- */
+void allow_init(void);
+int allow_active(void);
+const char *allow_set(int on);

@@ -1,0 +1,167 @@
+# Technical notes
+
+How SPAppstore works, what has been tested and how to work on it. To install it, see the
+[README](../README.md).
+
+> **Status: runs on one car** (an IHU 3.2). It goes online, installs apps without a
+> restart and updates itself. It cannot restart the unit. See
+> [What is tested](#what-is-tested) before you put it on yours, and keep your stock
+> files so you can go back.
+
+## What it does and does not touch
+
+* It writes an app only to `\HDD3\Qt\0x<PackageID>\` and the app's two icon files
+  in `\SD\Qt\APPICON` and `\SD\Qt\OTAICON`.
+* It installs only to a PackageID that is free, or that the Store itself installed
+  earlier (it keeps a record in its own data folder). Factory apps, and apps put
+  on the unit by other tools, are never replaced or removed.
+* It patches no firmware. It hands an app to the unit's own app manager,
+  QtArbiter, so that it is there without a restart. If QtArbiter does not take
+  it, the Store puts the files into place itself and the app appears after the
+  next restart: see [qtarbiter.md](qtarbiter.md).
+* It can update itself, from one update source set when it is built and from
+  nowhere else, and only when asked to (see [Updating the Store](#updating-the-store)).
+* Repositories are HTTPS only. Server certificates are checked against a public
+  root list and the host name; every package is checked against the size and
+  SHA-256 in the repository index before it is unpacked.
+
+Apps are native programs with full access to the head unit. The Store checks that
+a package is the one its repository published. It cannot check that the
+repository's owner is trustworthy: that is the user's call, and the Store says
+so before each install.
+
+## How it is built
+
+| Part | What | Where |
+|---|---|---|
+| `SPAppstoreService.exe` | Plain C, no C library. HTTPS client on BearSSL, zip reader, installer, and a small JSON API on `127.0.0.1:47110`. | `core/` |
+| `SPAppstore.exe` | The view process QtArbiter starts. Shows `qml/main.qml` with the unit's Qt 5.1, starts the service, and answers the HMI's widget-state messages. | `view/` |
+| `qml/` | The screen. QtQuick 2.0 only. Talks to the service over the loopback API. | `qml/` |
+
+The service is the same source for the unit and for a PC, so the whole install
+path is tested on a PC against a folder that stands in for the unit's drives.
+
+```
+core/util/      strings, JSON, zip, checksums
+core/platform/  what differs between the unit (*_ihu.c) and a PC (*_pc.c): files, sockets, firewall, app manager
+core/net/       HTTPS, the network permit, the internet switch
+core/store/     the Store: repositories, packages, installing, updating itself
+core/           api.c (what the screen talks to), main.c
+view/           main.cpp, shell.cpp (the HMI), network.cpp (the network permit), self_install.cpp, stick_logs.cpp
+qml/            Store.qml (state and requests) and one file for each part of the screen
+ihu/            the unit's compiler set-up, import lists and manifest
+sdk/            third-party files for building for the unit
+tools/          repo-tool.py (for repository makers), deploy-vbf.py, preview.py (the Store in a window on a PC)
+tests/          selftest.py and its parts, screen.py
+samples/        the source of the sample apps
+```
+
+## Build
+
+Needs Python 3.9+ and `pip install ziglang` (zig is the compiler, linker and
+archiver; no clang, make or Visual Studio). BearSSL is
+cloned into `third_party/` on the first run.
+
+```sh
+python build.py all        # PC service, unit executables, package folder
+python tests/selftest.py   # the end-to-end test (needs the openssl command)
+python tests/screen.py     # the screen, against a stand-in service (needs PySide6)
+```
+
+Results:
+
+* `build/host/storesvc.exe`: the service for a PC
+* `build/pkg/`: the app folder as it sits on the unit
+
+## Getting it onto a unit
+
+The Store is installed from a USB stick by the unit's own software download:
+no diagnostic tool and no flashing. **[car-install.md](car-install.md)
+is the real procedure** — it records what one car actually accepted, the
+version-letter rule that bites you, and how to read the unit's logs back.
+[the-unit.md](the-unit.md) covers how the app runs once installed
+(manifest, launch arguments, the window and touch handling); and
+[internet.md](internet.md) covers how the app gets
+online. Read those before changing anything here.
+
+```sh
+python build.py car <XX>   # -> build/car/, one VBF; XX = new, higher version letters each time
+```
+
+`tools/deploy-vbf.py` writes that file, and reads any such file with `info`
+and `unpack`.
+
+## Repositories
+
+Anyone can publish a repository, and you can add any of them: there is no
+central list and no approval.
+
+**Adding one.** On the Repositories tab press *Add repository* and type either
+a GitHub repository as `user/repo`, or a web address such as `example.org/apps`.
+`https://` and the file name `spappstore.json` can be left out. The Store reads
+the repository straight away. An address that fails is listed with the reason
+and an *Edit* button. Only HTTPS is accepted.
+
+**Making one.** A repository is a folder on any HTTPS host: `spappstore.json`
+and one zip or `.vbf` per app.
+
+```sh
+python tools/repo-tool.py init  myrepo --name "My apps"
+python tools/repo-tool.py add   myrepo path/to/app-folder --version 1.0.0 --summary "What it does"
+python tools/repo-tool.py check myrepo        # as the Store judges it
+python tools/repo-tool.py test  myrepo        # the real Store service installs every app, on this PC
+python tools/repo-tool.py check user/repo     # after publishing: what users will get
+```
+
+Push the folder to a public GitHub repository and users add it as `user/repo`.
+[repositories.md](repositories.md) covers the package layout, updates,
+large apps, other hosts and the index format. To ship the Store with
+repositories already listed, put them in `default-repos.txt` before building.
+
+## Updating the Store
+
+The Store looks for a newer version of itself in one repository, named in
+`update-repo.txt` at build time, and offers it with an *Update* button. The
+download is checked like any app, staged, and put into place by a fresh service
+process; repositories and installed apps are kept.
+
+```sh
+# once: make the update repository, put its address in update-repo.txt, install from USB
+python tools/repo-tool.py init ../spappstore-updates --name "SPAppstore updates"
+# per version: raise Version and VersionName in app.conf, then
+python build.py release ../spappstore-updates      # and publish that folder
+```
+
+`update-repo.txt` names this project's own update repository. **Put your own there if you publish a
+changed version**, or empty it: a Store built without an address never looks for updates. [updating.md](updating.md) has the
+steps on the unit and what is still unknown there.
+
+## What is tested
+
+| | |
+|---|---|
+| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 243 checks |
+| Service HTTPS against real sites, including expired, wrong-host and self-signed certificates | tested on a PC |
+| Deployment VBF writer | rebuilds VBFs that a car has installed **byte for byte**; its own output is read back by two independent readers |
+| Repository tool: `add`, `remove`, `check` of a folder and of a published repository, `test` | tested on a PC, in the same self-test |
+| Self-update: refusal of a version that is not newer, replacing the running service both ways, a file in use, power-cut-safe staging | tested on a PC, in the same self-test |
+| Screen (QML) | driven on a PC with Qt 6 (`tests/screen.py`); the unit has Qt 5.1 |
+| `SPAppstoreService.exe`, `SPAppstore.exe` for the unit | **run on one car**: opened from the tile, went online, installed and removed apps without a restart |
+
+## Still open
+
+The first car run answered the big questions: the view starts, the QML reaches
+the service on `127.0.0.1`, and the service gets online
+([network-requirements.md](network-requirements.md) lists what that takes).
+What is left:
+
+1. **Does the PackageID clash with anything?** The Store uses `0x000000C1`.
+   Check it is free on your unit; it is set in `app.conf`, `ST_STORE_ID` in
+   `core/store/store.h` and `STORE_ID` in `tools/repo-tool.py`. (The version is set
+   in `app.conf` only.)
+2. **Rebooting from the app** fails on the unit: see [the-unit.md](the-unit.md).
+
+## Credits
+
+* **madboydwg** for [vbf-usb-pack](https://github.com/madboydwg/vbf-usb-pack)
+* **Saki (sls13n)** for [sensus-sdk](https://github.com/sls13n/sensus-sdk)

@@ -1,0 +1,68 @@
+# SPAppstore
+
+> [!NOTE]
+> Yes, this is almost entirely written by an LLM. Do with that what you will.
+
+An app store for Volvo SPA Sensus head units. It shows up in the car as **Homebrew**. Add community
+repositories, then install, update and remove apps from the centre display.
+
+> [!CAUTION]
+> **Installing unofficial software can permanently damage your car's head unit.** This software is provided as is, with no warranty. You use it entirely at your own risk, and the authors accept no responsibility for any damage. So far it has been run on **one car** (an IHU 3.2).
+>
+> Apps have full access to the head unit. Only add repositories from people you trust.
+
+> [!IMPORTANT]
+> **This project is not affiliated with Volvo in any way**, and **no Volvo VBF files or firmware are included or will be provided.** The VBF on the Releases page contains only this app.
+
+## Install
+
+You need a USB stick formatted as **FAT32**.
+
+1. Download the `.vbf` file from the [latest release](../../releases/latest).
+2. Copy it to the **root** of the USB stick, not into a folder. Remove any other `.vbf` files from the stick.
+3. Plug the stick into the car.
+4. The car offers a **Gracenote** update. That is this app: install it.
+5. When it has finished, lock the car and leave it for **4-5 minutes**.
+6. Unlock the car and turn it back on. **Homebrew** is now among your apps.
+
+If the car says *"a newer version is installed"*, see [Installing onto a real head unit](docs/car-install.md).
+
+## Build it yourself
+
+You need Python 3.9 or newer, Git and an internet connection for the first build.
+
+```sh
+pip install ziglang
+python build.py car <XX>
+```
+
+Replace `<XX>` with two capital letters, such as `BC`. They must be higher than any you have installed
+before, or the car refuses the file.
+
+The finished VBF is in `build/car/`. Install it with the steps above.
+
+## More information
+
+* [Making and adding repositories](docs/repositories.md)
+* [Updating the app](docs/updating.md)
+* [Technical notes](docs/technical.md): how it works, what is tested and what is still open
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): use it, change it and pass it on for any noncommercial purpose. Selling it, or
+copies or changed versions of it, is not allowed. The source can be read by anyone, but this is not an "open source" licence.
+
+It does not cover the apps in anyone's repository: those are separate programs under their authors' own terms. The samples
+and the code by others keep their own licences ([THIRD-PARTY.md](THIRD-PARTY.md)).
+
+## Credits
+
+**Thank you** for your work and for sharing it:
+
+* [OpenIHU](https://github.com/x119/OpenIHU)
+* **Saki** ([sensus-capture](https://github.com/sls13n/sensus-capture))
+* **madboydwg** ([vbf-usb-pack](https://github.com/madboydwg/vbf-usb-pack))
+
+Licences of the code by others: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+SPAppstore is an independent project. It is not part of, affiliated with or endorsed by OpenIHU or Volvo Cars.

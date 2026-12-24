@@ -1,0 +1,127 @@
+# Installing onto a real head unit
+
+This is the hard part, and most of what is here was worked out against one car.
+Read it before changing anything in `tools/deploy-vbf.py` or `build.py car`.
+
+A Volvo SPA Sensus head unit (IHU) runs Windows CE 7 on ARM with Qt 5.1. It has
+no app store of its own that we can reach; the only supported way to put files
+on it is the **software download**, which reads `.vbf` files from a USB stick.
+So an install is: build the app, wrap its files in VBFs of a shape the unit
+accepts, copy them to a stick, and let the unit's download install them.
+
+## The two VBF shapes, and which one works
+
+A `.vbf` is a Volvo firmware container: a text header, then CRC-checked blocks.
+There are two ways to use one here, and they are **not** interchangeable:
+
+| Shape | Built by | What the unit does |
+|---|---|---|
+| **USB pack** (`DATA`, part `32218469`) | madboydwg's [vbf-usb-pack](https://github.com/madboydwg/vbf-usb-pack) | Refused on the test car: *"File could not be read: a newer version is installed."* |
+| **Deployment** (`SPA_PPLICATION`, part `31667039`) | `build.py car`, `tools/deploy-vbf.py` | **Accepted.** This is the one that installs. |
+
+The deployment shape is the one the unit accepts, so that is what we build for
+the car.
+
+## What a deployment VBF actually is
+
+`tools/deploy-vbf.py` builds it and its docstring is the reference; the shape:
+
+* `data_format_identifier = 0x10` — every block is LZSS-compressed (the small
+  window encoder/decoder in that file; it is not zlib, it is Volvo's own).
+* `ecu_address = 0x1201`, `sw_part_type = EXE`.
+* **Block 0 is a text descriptor**, not a file. It is a `SPA_PPLICATION`
+  descriptor listing, for each following block, the file name, where it goes
+  (`P=` base plus `F=` relative path), its offset `a=` and length `l=`. The
+  unit reads this and copies each later block to the named path. **Nothing in
+  the firmware is patched** — this is a glorified file copy that the unit trusts
+  because it is wrapped as a signed-looking software part.
+* The descriptor's `B=` (`CDDB_17_13_300`) and `V=` fields are the values
+  a car has accepted. Do not invent others.
+* Offsets in the descriptor count block 0 at its *unpacked* size; block
+  addresses are the running *unpacked* offset. `deploy-vbf.py check` re-derives
+  all of this and refuses to write a file whose numbers don't agree, so if you
+  change the builder and the self-check passes, the arithmetic is still right.
+
+`deploy-vbf.py info <file>` prints the header and the file list; `unpack` writes
+the tree out as it would land on the unit. Use both to eyeball any build.
+
+## One file, two modules
+
+`build.py car <XX>` (and `deploy-vbf.py pack`) write one file, `<NAME>_v<ver>.vbf`, with part
+`31667039` and version `XX`. Its descriptor lists two modules (`M=02`), each with its own `P=`,
+size and CRC-32:
+
+| Module | Carries | Lands at |
+|---|---|---|
+| 1, `P=HDD3\deploytemp\` | the whole app folder | `\HDD3\Qt\0x<PackageID>\app\...` |
+| 2, `P=SD\deploytemp\` | the two launcher icons | `\SD\Qt\APPICON`, `\SD\Qt\OTAICON` |
+
+Up to 0.1.15 these were two files, plus `Z_appVersion.vbf`, which raised the installed version by one
+letter. That set is proven on the car. **The single file is not car-tested yet**: its paths and fields are those
+of the two files, and several modules in one VBF is how sensus-capture's nine-module package is made.
+If the app installs without its launcher icon, the second module was not taken.
+
+## Version letters — the thing that bites you
+
+> The unit skips a software part whose version it already has.
+
+`sw_version` is two capital letters (`AA`, `AB`, ... `AY`, `BA`, ...). If you
+ship version `AM` and then build `AM` again, the unit looks at the part number,
+sees it already has `AM`, and **refuses** — that is the *"a newer version is
+installed"* message. So:
+
+* **Every car build must use letters higher than any you have installed before.**
+  `build.py car <XX>` makes you pass them so you can't forget.
+* Keep climbing, never reuse. Used so far: up to `BG`.
+
+If the car ever says *"a newer version is installed"*, you reused letters. Pick
+higher ones and rebuild.
+
+## Building and putting it on the stick
+
+```sh
+python build.py car BH          # BH = new, higher-than-last version letters
+```
+
+That produces `build/car/Homebrew_v1.0.0.vbf`.
+
+Copy that file to the root of a FAT32 USB stick, and take older VBFs off it. Nothing else
+needs to be there; leftover `SPAppstore-*.log` files from a previous run are the
+unit's logs (see below) — move them off and keep them, don't ship them back.
+A PowerShell one-liner that copies and then verifies each file's SHA-256 against
+`build/car` is the safe way; a half-written VBF fails the unit's CRC and wastes
+a trip to the car.
+
+On the unit: insert the stick, open the software-download / installation screen,
+and let it install. Expect one prompt. After it finishes, the app
+is at `\HDD3\Qt\0x000000C1\app\` and its launcher icon is on the home screen.
+
+## Reading back what happened
+
+The app writes two logs and copies them to the USB stick on start (into the
+stick's root as `SPAppstore-store.log` and `SPAppstore-view.log`, and also under
+any `\UH*` folder it finds). To see what a unit did:
+
+With the app running there is a button for it (since 0.1.12): the "i", **Logs**, **Save to USB**. Each time goes
+into a new folder on the stick, `SPAppstore-logs\0001` and so on. When the screen does not come up:
+
+1. Put the stick back in the car and let the app run once.
+2. Bring the stick to the PC and read the two logs.
+
+`store.log` is the service: clock, cert roots, repositories, downloads, the
+internet attempts, update checks, reboot attempts. `view.log` is the screen:
+arguments it was launched with, QML load, the layout rectangle the unit granted,
+fullscreen requests, frames. Between them they tell you almost everything; get
+in the habit of pulling them after every car test.
+
+## What is proven, and what isn't
+
+Proven on the car: the deployment VBF installs (as separate files for app and icons); the app registers and launches;
+the manifest layout in `ihu/manifest.py` opens (an earlier layout gave a
+tile that wouldn't open); the app draws in its granted area and holds fullscreen.
+
+Going online works since build BA (see [internet.md](internet.md)).
+
+Not proven / open: the reboot
+button (see [the-unit.md](the-unit.md)); self-update on a unit (see
+[updating.md](updating.md) — only tested on PC).

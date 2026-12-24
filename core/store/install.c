@@ -1,0 +1,186 @@
+/* install.c - installing and removing apps.
+ *
+ * What the Store will and will not touch:
+ *   - it writes an app only to <Qt root>\0x<PackageID>\ and the app's two icon
+ *     files, and only for a PackageID that is free or that the Store itself
+ *     installed earlier (recorded in installed.json);
+ *   - anything else on the unit, including factory apps and apps put there by
+ *     other tools, is never replaced or removed.
+ * An app is handed to the unit's own app manager (arbiter.c). When that does not
+ * take it, its files are moved into place here and it appears after a restart. */
+#include "util/util.h"
+#include "platform/platform.h"
+#include "store/store.h"
+#include "store/internal.h"
+
+static struct { u32 repo, id, version; } g_arg;                 /* what the running job is about */
+
+void copy_icon(const char *appdir, const char *file, const char *kind, u32 id)
+{
+  char src[400], dst[300], dir[300];
+  if (!file[0]) return;
+  st_fmt(src, sizeof src, "%s\\%s", appdir, file);
+  st_fmt(dir, sizeof dir, "%s\\%s", g_st.icon_root, kind);
+  icon_path(dst, sizeof dst, kind, id);
+  if (!pl_exists(src) || pl_mkdirs(dir) || pl_copy(src, dst)) pl_log("icon %s for 0x%08X was not written", kind, id);
+}
+
+static const char *do_install(u32 job, const st_app *app, const char *repo_url, char *err, u32 errcap)
+{
+  char stage_app[320], old[300], target[300], path[600], rel[260], tmp[300];
+  const char *why;
+  pkg_info info;
+  st_inst *rec;
+  int updating, live = 0;
+
+  if (app->id == ST_STORE_ID) return "The Store cannot replace itself. It is updated from its own update source.";
+  if (!ihu_ok(app)) return g_st.ihu ? "Your IHU is not supported for this application. Nothing was installed."
+                                    : "The version of this IHU could not be read, and this application is only for some versions. Nothing was installed.";
+  app_root(target, sizeof target, app->id);
+  updating = store_installed(app->id) != 0;
+  if (pl_exists(target) && !updating)
+    return "An app with this ID is already on the unit and was not installed by the Store. It is left alone.";
+
+  why = get_package(job, app, &info, err, errcap);
+  if (why) return why;
+  data_path(tmp, sizeof tmp, "tmp");
+  st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", tmp);
+  st_fmt(old, sizeof old, "%s\\old", tmp);
+
+  /* 4a. the unit's own app manager does it, and the app is there at once */
+  job_phase(job, "handing over", 0);
+  st_fmt(path, sizeof path, "%s\\package.zip", tmp);
+  switch (arbiter_install(app->id, path, info.version_code)) {
+    case ARB_DONE: live = 1; break;
+    case ARB_STUCK: return "The unit started to install the app and has not finished. Restart the unit, then look again.";
+  }
+  pl_delete(path);
+  st_fmt(path, sizeof path, "%s\\app", target);
+  if (live) { st_fmt(rel, sizeof rel, "%s\\data", target); pl_mkdirs(rel); goto placed; }
+
+  /* 4b. or it is moved into place and appears after a restart; on an update the app's data folder is kept */
+  job_phase(job, "installing", 0);
+  if (updating && pl_exists(target) && pl_rename(target, old))
+    return "The installed version could not be moved aside. If the app is open, restart the unit and try again.";
+  st_fmt(path, sizeof path, "%s\\app", target);
+  if (pl_mkdirs(target) || pl_rename(stage_app, path)) {
+    pl_rmtree(target);
+    if (updating && pl_exists(old)) pl_rename(old, target);
+    return "The app could not be moved into place. Nothing was changed.";
+  }
+  st_fmt(tmp, sizeof tmp, "%s\\data", old);
+  st_fmt(rel, sizeof rel, "%s\\data", target);
+  if (!(pl_isdir(tmp) && pl_rename(tmp, rel) == 0)) pl_mkdirs(rel);
+  pl_rmtree(old);
+placed:
+  copy_icon(path, info.icon, "APPICON", app->id);
+  copy_icon(path, info.icon_ota, "OTAICON", app->id);
+
+  /* 5. remember that this app is ours */
+  pl_lock();
+  rec = store_installed(app->id);
+  if (!rec && g_st.ninst < ST_MAX_INSTALLED) { rec = &g_st.inst[g_st.ninst++]; }
+  if (rec) {
+    memset(rec, 0, sizeof *rec);
+    rec->id = app->id;
+    rec->version_code = app->version_code;
+    st_copy(rec->name, sizeof rec->name, app->name);
+    st_copy(rec->version, sizeof rec->version, app->version);
+    st_copy(rec->repo, sizeof rec->repo, repo_url);
+    save_installed();
+  }
+  g_st.job.live = live;
+  if (!live) g_st.restart_needed = 1;
+  pl_unlock();
+  data_path(tmp, sizeof tmp, "tmp");
+  pl_rmtree(tmp);
+  pl_mkdirs(tmp);
+  pl_log("installed 0x%08X %s %s (%u files, %u bytes), %s", app->id, app->name, app->version, info.files, info.total, live ? "ready now" : "after a restart");
+  return 0;
+}
+
+static void install_thread(void *arg)
+{
+  st_app *app = pl_alloc(sizeof *app);
+  char *err = pl_alloc(256), *repo_url = pl_alloc(300);
+  const char *res = "Out of memory.";
+  u32 job = (u32)(size_t)arg, i;
+  int found = 0;
+  net_begin();
+  if (app && err && repo_url) {
+    pl_lock();
+    for (i = 0; i < g_st.napps; i++) {
+      if (g_st.apps[i].repo == g_arg.repo && g_st.apps[i].id == g_arg.id) { *app = g_st.apps[i]; found = 1; break; }
+    }
+    if (found && g_arg.version && g_arg.version != app->version_code) {     /* going back to an older one */
+      for (i = 0, found = 0; i < g_st.nold && !found; i++)
+        if (g_st.old[i].repo == g_arg.repo && g_st.old[i].id == g_arg.id && g_st.old[i].version_code == g_arg.version) { *app = g_st.old[i]; found = 1; }
+    }
+    if (found) st_copy(repo_url, 300, g_st.repos[app->repo].url);
+    pl_unlock();
+    if (found) job_app(job, app->name);
+    res = found ? do_install(job, app, repo_url, err, 256) : "That app is no longer in the repository list. Refresh and try again.";
+  }
+  net_end();
+  job_end(job, res);
+  pl_free(app); pl_free(err); pl_free(repo_url);
+}
+
+int store_start_install(u32 repo, u32 id, u32 version)
+{
+  int rc;
+  pl_lock();                                          /* the thread reads what it is about after this */
+  rc = job_start("install", install_thread);
+  if (!rc) { g_arg.repo = repo; g_arg.id = id; g_arg.version = version; }
+  pl_unlock();
+  return rc;
+}
+
+/* ---- uninstall ------------------------------------------------------------------------ */
+
+static void uninstall_thread(void *arg)
+{
+  char target[300], path[300];
+  u32 job = (u32)(size_t)arg, id, i;
+  int live;
+  st_inst *rec;
+  pl_lock();
+  id = g_arg.id;
+  rec = store_installed(id);
+  if (rec) job_app(job, rec->name);
+  pl_unlock();
+  if (!rec || id == ST_STORE_ID) { job_end(job, "Only apps installed by the Store can be removed here."); return; }
+  job_phase(job, "removing", 0);
+  app_root(target, sizeof target, id);
+  live = arbiter_remove(id) == ARB_DONE;              /* the unit's app manager first: gone from the menu at once */
+  if (!live && pl_rmtree(target)) {
+    job_end(job, "Some files could not be removed. If the app is open, restart the unit and try again.");
+    return;
+  }
+  icon_path(path, sizeof path, "APPICON", id); pl_delete(path);
+  icon_path(path, sizeof path, "OTAICON", id); pl_delete(path);
+  pl_lock();
+  for (i = 0; i < g_st.ninst; i++) {
+    if (g_st.inst[i].id != id) continue;
+    for (; i + 1 < g_st.ninst; i++) g_st.inst[i] = g_st.inst[i + 1];
+    g_st.ninst--;
+    break;
+  }
+  save_installed();
+  if (autostart_id() == id) autostart_set(0);
+  g_st.job.live = live;                               /* no other job can have taken the place of a removal */
+  if (!live) g_st.restart_needed = 1;
+  pl_unlock();
+  pl_log("removed 0x%08X, %s", id, live ? "gone now" : "gone from the menu after a restart");
+  job_end(job, 0);
+}
+
+int store_start_uninstall(u32 id)
+{
+  int rc;
+  pl_lock();
+  rc = job_start("uninstall", uninstall_thread);
+  if (!rc) g_arg.id = id;
+  pl_unlock();
+  return rc;
+}
