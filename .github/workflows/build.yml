@@ -73,7 +73,9 @@ jobs:
           cmp build/release/*.zip build/beta/*.zip
           cp build/release/spappstore.json build/release/*.zip build/car/
           cp build/beta/spappstore.json build/car/beta.json
-          cd build/car && sha256sum --text * > ../SHA256.txt && mv ../SHA256.txt . && cat SHA256.txt
+          cd build/car
+          for f in *.vbf *.zip; do sha256sum --text "$f" > "$f.sha256"; done
+          sha256sum --text * > ../SHA256.txt && mv ../SHA256.txt . && cat SHA256.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -161,12 +163,12 @@ jobs:
           {
             printf '%s\n\n' "$MESSAGE"
             printf 'Automatic build of %s, USB version letters %s. Tested on a PC, **not in a car**.\n\n' "$GITHUB_SHA" "$LETTERS"
-            printf 'For a USB stick, take the `.vbf`. The other two files are for cars that update themselves.\n\nSHA-256 of the VBF: `%s`\n' "$(grep '\.vbf$' files/SHA256.txt | cut -d' ' -f1)"
+            printf 'For a USB stick, take the `.vbf`. The `.zip` and `spappstore.json` are for cars that update themselves, the `.sha256` files are the checksums.\n\nSHA-256 of the VBF: `%s`\n' "$(grep '\.vbf$' files/SHA256.txt | cut -d' ' -f1)"
           } > notes.md
           if gh release view "$NAME" > /dev/null 2>&1; then
             echo "$NAME is there already (this build was run again): it is left as it is"
           else
-            gh release create "$NAME" files/*.vbf files/*.zip files/spappstore.json --prerelease --target "$GITHUB_SHA" --title "Homebrew $NAME" --notes-file notes.md
+            gh release create "$NAME" files/*.vbf files/*.zip files/*.sha256 files/spappstore.json --prerelease --target "$GITHUB_SHA" --title "Homebrew $NAME" --notes-file notes.md
           fi
 
           # what cars that chose this beta read: always at the same address

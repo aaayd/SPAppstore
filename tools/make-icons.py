@@ -2,7 +2,7 @@
 """SPAppstore - draws the app's logo and icons (needs Pillow).
 
   python tools/make-icons.py      -> assets/*.png (the unit's menu) and qml/logo.png (the app's own banner),
-                                     qml/icon-*.png (on the buttons)
+                                     qml/icon-*.png (on the buttons); assets/beta: the same for betas
 
 A beer mug with an SUV coming out of the foam: drawn here from plain shapes, so it is nobody else's logo, and
 simple, because the menu shows it about 57 pixels wide.
@@ -11,12 +11,13 @@ In the menu's icons the disc is two thirds of the canvas wide: the unit scales t
 packages made for it leave about that much room around the picture."""
 import os
 import math
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARE = 0.68                 # disc width as a part of the canvas
 S = 8                        # the logo is drawn on 256 x 256 units, this many pixels each
 INK, SAND, BEER, SHINE, WHITE = "#15181f", "#e9d6b2", "#f9a826", "#fdd07f", "#ffffff"
+VIOLET, BAND = "#a78bfa", "#5b21b6"          # a beta: the disc, and the band that says so
 CAR, GLASS, LIGHT = "#1a73cc", "#cfe6fa", "#fff3c4"
 LINE = 5                     # half the width of an outline
 
@@ -104,10 +105,10 @@ def button_icons():
         out.save(os.path.join(APP, "qml", "icon-%s.png" % name), optimize=True)
 
 
-def disc(size, share):
-    """the logo on a sand-coloured disc"""
+def disc(size, share, beta=False):
+    """the logo on a sand-coloured disc; a beta's is violet, with a band that says BETA"""
     n = 1024
-    pic, mask = Image.new("RGB", (n, n), SAND), Image.new("L", (n, n), 0)
+    pic, mask = Image.new("RGB", (n, n), VIOLET if beta else SAND), Image.new("L", (n, n), 0)
     r = n * share / 2
     ImageDraw.Draw(mask).ellipse((n / 2 - r, n / 2 - r, n / 2 + r, n / 2 + r), fill=255)
     art = logo()
@@ -115,13 +116,20 @@ def disc(size, share):
     h = round(r * 1.56)
     art = art.resize((round(h * art.width / art.height), h), Image.LANCZOS)
     pic.paste(art, (round(n / 2 - art.width / 2 + r * 0.03), round(n / 2 - h / 2)), art)
+    if beta:
+        d, y = ImageDraw.Draw(pic), n / 2 + r * 0.56
+        d.rectangle((0, y - r * 0.23, n, y + r * 0.23), fill=BAND)
+        d.text((n / 2, y), "BETA", fill=WHITE, anchor="mm", font=ImageFont.load_default(r * 0.42), stroke_width=round(r * 0.02), stroke_fill=WHITE)
     pic = pic.resize((size, size), Image.LANCZOS)
     pic.putalpha(mask.resize((size, size), Image.LANCZOS))
     return pic
 
 
 if __name__ == "__main__":
-    for name, size in (("app_pane", 84), ("icon", 84), ("mini", 80), ("tile_icon", 176)):
-        disc(size, SHARE).save(os.path.join(APP, "assets", name + ".png"), optimize=True)
+    os.makedirs(os.path.join(APP, "assets", "beta"), exist_ok=True)
+    for folder, beta in (("", False), ("beta", True)):
+        for name, size in (("app_pane", 84), ("icon", 84), ("mini", 80), ("tile_icon", 176)):
+            disc(size, SHARE, beta).save(os.path.join(APP, "assets", folder, name + ".png"), optimize=True)
     disc(240, 1).save(os.path.join(APP, "qml", "logo.png"), optimize=True)
+    disc(240, 1, True).save(os.path.join(APP, "assets", "beta", "logo.png"), optimize=True)
     button_icons()

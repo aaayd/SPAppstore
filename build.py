@@ -172,8 +172,9 @@ def package():
     pkg = os.path.join(OUT, "pkg")
     shutil.rmtree(pkg, ignore_errors=True)
     shutil.copytree(os.path.join(HERE, "qml"), os.path.join(pkg, "qml"))
-    for f in glob.glob(os.path.join(HERE, "assets", "*.png")):
-        shutil.copy(f, pkg)
+    beta = "-" in version()[0]                               # 1.0.3-test: a build of a beta branch, which looks different
+    for f in glob.glob(os.path.join(HERE, "assets", "beta" if beta else "", "*.png")):
+        shutil.copy(f, os.path.join(pkg, "qml") if os.path.basename(f) == "logo.png" else pkg)
     shutil.copy(svc, os.path.join(pkg, "SPAppstoreService.exe"))
     shutil.copy(view, os.path.join(pkg, "SPAppstore.exe"))
     shutil.copy(cacert(), os.path.join(pkg, "cacert.pem"))

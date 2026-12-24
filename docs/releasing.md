@@ -28,7 +28,10 @@ In the car: the **i**, **Updates from**, **Change**. The list has the full relea
 offers its newest build at once, also when that has a lower number than the one installed, and later builds of it come as
 updates. **Versions** on the same page goes back to its earlier builds. Nobody is offered a beta without choosing it.
 
-* `main` is a beta by itself.
+* `main` is a beta by itself. Its builds are the ones to release, so they look like any release.
+* Builds of `beta/<name>` have a violet icon that says BETA (`assets/beta`), in the car's menu and in the app. They are for
+  trying only: do not make one the latest release. Merge the branch into `main` and release that build.
+* All of them are the same app to the car (`0x000000C1`), so each one goes in over the other, icon included.
 * To make another: push a branch named `beta/<name>`, up to 14 of a-z, 0-9 and -. It is on the list after its first build.
 * To end it: delete the branch. It leaves the list (`beta-gone.yml`); its numbered builds stay. Cars that had chosen it are
   told to choose another.
@@ -52,6 +55,8 @@ have it keep it, the others are not offered it any more.
 
 Each release carries, next to the VBF, `spappstore.json` and a zip: these are what cars read, so leave them there. The
 index also lists the release that was the latest when it was built, and those before it, as versions to go back to.
+
+The `.sha256` files hold the checksums of the VBF and the zip. To check a download: `sha256sum -c <file>.sha256`.
 
 ## Cars that have 1.0.0
 
