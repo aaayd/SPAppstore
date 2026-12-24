@@ -20,7 +20,7 @@ SDK = os.path.join(APP, "ihu", "openihu")
 REPO_TOOL = [sys.executable, os.path.join(APP, "tools", "repo-tool.py")]
 QUIET = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SVC = os.path.join(APP, "build", "host", "storesvc.exe")
-PARTS = ("store", "network", "selfupdate", "ihu", "arbiter", "handover", "branches", "versions", "pictures", "autostart", "updates")          # independent of each other: each has its own folder and ports, all run at once
+PARTS = ("store", "network", "selfupdate", "ihu", "arbiter", "handover", "branches", "versions", "pictures", "autostart", "updates", "betas")          # independent of each other: each has its own folder and ports, all run at once
 PART = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in PARTS else ""
 WORK = os.path.join(APP, "build", "selftest", PART)
 FIRST = 47211 + 20 * (PARTS.index(PART) if PART else 0)
@@ -60,7 +60,7 @@ def make_certs(d):
     os.makedirs(d, exist_ok=True)
     env = dict(os.environ, MSYS_NO_PATHCONV="1")
     ext = os.path.join(d, "san.cnf")
-    open(ext, "w").write("subjectAltName=DNS:localhost,DNS:github.com,DNS:raw.githubusercontent.com\nbasicConstraints=CA:FALSE\n")
+    open(ext, "w").write("subjectAltName=DNS:localhost,DNS:github.com,DNS:raw.githubusercontent.com,DNS:release-assets.githubusercontent.com\nbasicConstraints=CA:FALSE\n")
     for ca in ("good", "other"):
         def run(*a):
             subprocess.check_call([ssl_exe] + list(a), cwd=d, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -79,6 +79,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        m = re.fullmatch(r"/([^/]+/[^/]+)/releases/(latest/download|download/[^/]+)/([^/]+)", self.path)
+        if m:                                           # as github.com sends people to the files of a release
+            latest = m.group(2).startswith("latest")
+            self.send_response(302)
+            self.send_header("Content-Security-Policy", "default-src 'none'; " + "x" * 4200)
+            self.send_header("Location", "https://github.com/%s/releases/download/9/%s" % m.group(1, 3) if latest else
+                             "https://release-assets.githubusercontent.com/%s?sig=%s" % (m.group(3) if not m.group(2).startswith("download/beta-") else m.group(2)[9:] + "/" + m.group(3), "s" * 900))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path.startswith("/toolong/"):
+            self.send_response(302)
+            self.send_header("Location", "https://localhost/" + "y" * 5000)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.path.startswith("/redirect/"):          # exercises the redirect path
             self.send_response(302)
             self.send_header("Location", "/" + self.path[len("/redirect/"):])

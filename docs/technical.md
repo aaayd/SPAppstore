@@ -119,27 +119,20 @@ repositories already listed, put them in `default-repos.txt` before building.
 
 ## Updating the Store
 
-The Store looks for a newer version of itself in one repository, named in
+The Store looks for a newer version of itself in the project's latest full release on GitHub, whose address is in
 `update-repo.txt` at build time, and offers it with an *Update* button. The
 download is checked like any app, staged, and put into place by a fresh service
 process; repositories and installed apps are kept.
 
-```sh
-# once: make the update repository, put its address in update-repo.txt, install from USB
-python tools/repo-tool.py init ../spappstore-updates --name "SPAppstore updates"
-# per version: raise Version and VersionName in app.conf, then
-python build.py release ../spappstore-updates      # and publish that folder
-```
-
-`update-repo.txt` names this project's own update repository. **Put your own there if you publish a
-changed version**, or empty it: a Store built without an address never looks for updates. [updating.md](updating.md) has the
-steps on the unit and what is still unknown there.
+GitHub builds the release files for every commit ([releasing.md](releasing.md)). **Put your own project in
+`update-repo.txt` if you publish a changed version**, or empty it: a Store built without an address never looks for
+updates. [updating.md](updating.md) has the steps on the unit and what is still unknown there.
 
 ## What is tested
 
 | | |
 |---|---|
-| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 262 checks |
+| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 280 checks |
 | Service HTTPS against real sites, including expired, wrong-host and self-signed certificates | tested on a PC |
 | Deployment VBF writer | rebuilds VBFs that a car has installed **byte for byte**; its own output is read back by two independent readers |
 | Repository tool: `add`, `remove`, `check` of a folder and of a published repository, `test` | tested on a PC, in the same self-test |

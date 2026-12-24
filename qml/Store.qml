@@ -104,6 +104,7 @@ Rectangle {
                     notice = ""
                 } else notice = said
             }
+            if (channelLook && !s.job.running) { channelLook = false; offerChannel(s) }
             // the service is another version than a moment ago: an update of the Store went in
             if (seenVersion !== "" && s.version !== seenVersion) {
                 var now = "Homebrew is now version " + s.version + ". It closes once more to finish: open it again then."
@@ -229,6 +230,36 @@ Rectangle {
         })
     }
 
+    // where Homebrew's own updates come from: "" for the releases, or a beta. Reads it, then offers its newest build
+    property bool channelLook: false
+    function ownBranches() {
+        var betas = upd.channels ? upd.channels : [], list = [""].concat(betas)
+        if (upd.channel && betas.indexOf(upd.channel) < 0) list.push(upd.channel)
+        return { "index": -2, "branches": list, "branch": upd.channel ? upd.channel : "", "defaultBranch": "",
+                 "name": betas.length > 0 ? "Releases are tried in a car. Betas are not, and may not work." : "There are no betas right now." }
+    }
+    function pickChannel(name) {
+        notice = ""
+        request("POST", "/api/channel?name=" + encodeURIComponent(name), function (r) {
+            if (!r || !r.ok) { notice = r ? r.error : "The Store service did not answer."; return }
+            request("POST", "/api/refresh", function (x) {
+                if (!x || !x.ok) { notice = x ? x.error : "The Store service did not answer."; return }
+                channelLook = true; seenJob = true; poll()
+            })
+        })
+    }
+    function offerChannel(s) {
+        var up = s.update, from = up.channel ? "the beta " + up.channel : "the releases", old = up.older && up.older.length > 0 ? up.older[0] : null
+        var text = "This is the newest build from " + from + ". " + (up.channel ? "It was not tried in a car and may not work. " : "")
+                   + "Homebrew closes on the way: open it again then. Your repositories and apps stay."
+        if (up.error !== "") tell("Updates come from " + from, "It could not be read: " + up.error)
+        else if (up.available) ask("Install Homebrew " + up.version + "?", text, "/api/selfupdate", "Updating Homebrew")
+        else if (old && old.versionCode === up.newestCode && old.supported) {
+            askedFor = old.version
+            ask("Install Homebrew " + old.version + "?", text + " It has a lower number than the one you have.", "/api/selfupdate?version=" + old.versionCode, "Changing Homebrew to " + old.version)
+        } else tell("Updates come from " + from, "You have its newest build already, " + s.version + ".")
+    }
+
     // a repository as a person would type it: aaa/bbb for GitHub, example.org/apps for a web address
     function repoText(r) { return r ? (r.label ? r.label : r.url) : "" }
 
@@ -320,7 +351,7 @@ Rectangle {
     JobDialog { id: progress; anchors.fill: parent; u: root.u }
     BranchDialog { id: branchChoice; anchors.fill: parent; store: root }
     VersionDialog { id: versionChoice; anchors.fill: parent; store: root }
-    InfoDialog { id: info; anchors.fill: parent; store: root; onLogsAsked: logs.open(); onVersionsAsked: versionChoice.open(root.ownVersions) }
+    InfoDialog { id: info; anchors.fill: parent; store: root; onLogsAsked: logs.open(); onVersionsAsked: versionChoice.open(root.ownVersions); onChannelAsked: branchChoice.open(root.ownBranches()) }
     Diagnostics { id: logs; anchors.fill: parent; u: root.u; store: root }
     Keyboard {
         id: keyboard

@@ -32,6 +32,14 @@ int branch_next(const char **p, char *out, u32 cap);
 void branch_of(const st_repo *repo, char *out, u32 cap);
 int branch_url(const st_repo *repo, const char *branch, char *out, u32 cap);
 
+int tags_read(const char *name, const char *prefix, char *list, u32 cap);
+
+/* channel.c */
+void channel_load(void);
+int channel_possible(void);
+void channel_url(char *out, u32 cap);
+void channels_read(void);
+
 /* ihu_version.c */
 void detect_ihu(void);
 u32 parse_ihu(js_node *n);

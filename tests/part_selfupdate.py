@@ -29,6 +29,39 @@ def run(certs):
         stop_services()
         time.sleep(0.5)
 
+    # the update source as it is shipped: the latest release on GitHub, behind two redirects, a very long address and very long headers
+    rel = os.path.join(WORK, "release")
+    subprocess.check_call(REPO_TOOL + ["init", rel, "--name", "SPAppstore updates"], **QUIET)
+    subprocess.check_call(REPO_TOOL + ["add", rel, newer, "--version", "9", "--url",
+                                       "https://github.com/someuser/store/releases/download/9/0x000000C1-9.zip"], **QUIET)
+    shutil.move(os.path.join(rel, "upload", "0x000000C1-9.zip"), rel)
+    serve_repo(rel, WEB_PORT, certs)
+    root = os.path.join(WORK, "unit-release")
+    app = os.path.join(root, STORE_APP)
+    shutil.copytree(same, app)
+    os.makedirs(os.path.join(root, "SD"))
+    shipped = [l.strip() for l in open(os.path.join(APP, "update-repo.txt")) if l.strip() and l[0] != "#"]
+    check("self-update: the shipped address is that of the latest release",
+          len(shipped) == 1 and bool(re.fullmatch(r"https://github\.com/[^/]+/[^/]+/releases/latest/download/spappstore\.json", shipped[0])), shipped)
+    open(os.path.join(app, "update-repo.txt"), "w").write("https://github.com/someuser/store/releases/latest/download/spappstore.json\n")
+    subprocess.Popen([os.path.join(app, "SPAppstoreService.exe"), "--root", root, "--port", str(API_PORT), "--web", str(WEB_PORT)], **QUIET)
+    try:
+        state()
+        add_repo("https://localhost:%d/toolong/spappstore.json" % WEB_PORT)
+        s = job("/api/refresh")
+        check("self-update: a newer version in the latest release is offered", s["update"]["available"] and s["update"]["version"] == "9", s["update"])
+        check("self-update: a redirect that is too long is refused", "too long" in s["repos"][0]["error"], s["repos"][0]["error"])
+        api("/api/selfupdate", post=True)
+        end = time.time() + 60
+        while time.time() < end and file_hash(os.path.join(app, "SPAppstoreService.exe")) != file_hash(SVC_NEXT):
+            time.sleep(0.2)
+        check("self-update: and installed from there", file_hash(os.path.join(app, "SPAppstoreService.exe")) == file_hash(SVC_NEXT) and
+              open(os.path.join(app, "qml", "main.qml"), "rb").read().endswith(b"NEW"))
+        time.sleep(1)
+    finally:
+        stop_services()
+        time.sleep(0.5)
+
     for mode in ("renamed aside", "installer"):
         root = os.path.join(WORK, "unit-" + mode.split()[0])
         app = os.path.join(root, STORE_APP)

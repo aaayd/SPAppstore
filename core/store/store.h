@@ -78,6 +78,9 @@ typedef struct {
   char update_url[300];               /* the one repository Store updates are taken from; "" = none */
   char update_error[160];             /* why the last look for an update failed */
   st_app update;                      /* the newer Store found there; id 0 = none */
+  u32 update_newest;                  /* the number of the newest one listed there, newer or not; 0 = not known */
+  char channel[64];                   /* the beta updates come from (channel.c); "" = the full releases */
+  char channels[2048];                /* the betas there are, one to a line */
   int update_pending;                 /* an update is in place except for files that are in use */
   int update_finish;                  /* it went in the old way: the unit is asked to take it over (selfupdate.c) */
   int unit_started;                   /* the unit started this service, and can close it */
@@ -97,6 +100,7 @@ int store_start_refresh(void);
 int store_start_install(u32 repo, u32 id, u32 version);     /* version: the number of an older one; 0 = the one listed */
 int store_start_uninstall(u32 id);    /* also while a refresh runs, which then goes on unseen */
 void store_finish_update(void);       /* at the start of the service: see selfupdate.c */
+const char *store_channel_set(const char *name);       /* updates from a beta, or "": from the full releases; 0, or why not */
 int store_start_selfupdate(u32 version);   /* download the newer Store, or the older one with this number, and hand over to it */
 st_inst *store_installed(u32 id);     /* the record of an app the Store installed, or 0 */
 void store_state_json(st_buf *b);

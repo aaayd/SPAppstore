@@ -49,6 +49,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["on"] = self.path.endswith("1")
         if self.path.startswith("/api/repo/branch"):
             svc["branch"] = self.path.split("name=")[1]
+        if self.path.startswith("/api/channel"):
+            svc["channel"] = self.path.split("name=")[1]
         if self.path.startswith("/api/autostart"):
             svc["auto"] = self.path.split("id=")[1]
         if self.path == "/api/logs/save":
@@ -69,7 +71,8 @@ class Service(http.server.BaseHTTPRequestHandler):
         self.answer({
             "version": svc["version"], "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": False, "allowed": True,
             "job": {"running": time.time() < svc["until"], "live": False, "done": 0, "total": 0, "kind": svc["kind"], "phase": "x", "app": "A", "error": ""},
-            "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", [])},
+            "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []),
+                       "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
             "repos": [{"index": 0, "on": svc.get("on", True), "apps": 1, "loaded": not bad, "url": "u", "label": "a/b", "name": "n", "branch": svc["branch"], "defaultBranch": "main", "noBranches": False, "branches": svc.get("branches", ["main"]), "error": "Cannot reach x" if bad else ""}],
             "apps": [{"repo": 0, "id": "0x%x" % (i + 1), "size": 1, "versionCode": 1, "state": svc.get("state", "available"), "name": "A", "version": "1", "summary": "", "author": "",
                       "installedVersion": "", "supported": True, "madeFor": not svc["any"], "ihu": "", "icon": svc.get("icon", ""), "versions": svc.get("versions", [])} for i in range(svc.get("many", 1))],
@@ -343,6 +346,56 @@ def main():
     for c in store.childItems():
         if c.property("selfUpdate") is not None:
             c.setProperty("visible", False)
+
+    # ---- where Homebrew's own updates come from
+    def open_info():
+        named_info.setProperty("visible", True)
+        wait(0.5)
+    svc.update(newest=True, older=[])
+    wait(2)
+    open_info()
+    check("the info page says where updates come from", "Updates from: Releases" in texts(plane), texts(plane))
+    picture("info-channel")
+    tap("Change")
+    check("without betas there are only the releases", there("Releases") and "There are no betas right now." in texts(plane), texts(plane))
+    tap("Cancel")
+    svc["channels"] = ["carplay", "main"]
+    wait(2)
+    open_info()
+    tap("Change")
+    check("the betas can be chosen", there("Releases") and there("carplay  (beta)") and there("main  (beta)"))
+    picture("channel-list")
+    svc.update(older=[{"version": "0.9-carplay", "versionCode": 9, "size": 1, "supported": True}], newestCode=9)
+    before = len(svc["posts"])
+    tap("carplay  (beta)")
+    wait(2.5)
+    check("choosing one reads it, and offers its newest build, also with a lower number", svc["posts"][before:before + 2] == ["/api/channel?name=carplay", "/api/refresh"] and
+          "Install Homebrew 0.9-carplay?" in texts(plane) and there("Yes"), (svc["posts"][before:], texts(plane)))
+    picture("channel-offer")
+    tap("Yes")
+    check("a yes puts it in", "/api/selfupdate?version=9" in svc["posts"][before:], svc["posts"][before:])
+    wait(1.5)
+    for c in store.childItems():
+        if c.property("selfUpdate") is not None:
+            c.setProperty("visible", False)
+    open_info()
+    check("the info page names the beta", "Updates from: carplay (beta)" in texts(plane), texts(plane))
+    tap("Change")
+    svc.update(newest=False, older=[])
+    tap("main  (beta)")
+    wait(2.5)
+    check("a newer build is offered the same way", "Install Homebrew 9?" in texts(plane), texts(plane))
+    tap("Cancel")
+    svc.update(newest=True, newestCode=1)
+    open_info()
+    tap("Change")
+    tap("Releases")
+    wait(2.5)
+    check("with nothing else to install it says so", any("You have its newest build already" in t for t in texts(plane)), texts(plane))
+    picture("channel-newest")
+    confirm_box = [c for c in store.childItems() if c.property("doing") is not None][0]
+    confirm_box.setProperty("visible", False)
+    svc.update(newest=False, channels=[], newestCode=0)
     svc["versions"], svc["older"] = [], []
     wait(2)
     tap("Repositories")

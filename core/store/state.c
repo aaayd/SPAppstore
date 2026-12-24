@@ -47,6 +47,11 @@ void store_state_json(st_buf *b)
          g_st.update.size);
   sb_json(b, g_st.update.version);
   sb_str(b, ",\"error\":"); sb_json(b, g_st.update_error);
+  sb_fmt(b, ",\"newestCode\":%u,\"canBeta\":%s,\"channel\":", g_st.update_newest, channel_possible() ? "true" : "false");
+  sb_json(b, g_st.channel);
+  sb_str(b, ",\"channels\":[");
+  for (p = g_st.channels, sep = ""; branch_next(&p, label, sizeof label); sep = ",") { sb_str(b, sep); sb_json(b, label); }
+  sb_str(b, "]");
   versions_json(b, "older", ST_REPO_SELF, ST_STORE_ID);
   sb_str(b, "},\"repos\":[");
   for (i = 0; i < g_st.nrepos; i++) {

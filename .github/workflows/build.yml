@@ -1,10 +1,11 @@
-# Every commit on main is built, tested and put on the Releases page as a pre-release, with a version of its own.
+# Every commit on main and on a branch beta/<name> is built, tested and put on the Releases page as a pre-release, with a
+# version of its own. It is then what cars that chose this beta are offered.
 # Pull requests are built and tested only. See docs/releasing.md.
 name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, "beta/**"]
   pull_request:
 
 permissions:
@@ -24,6 +25,7 @@ jobs:
     outputs:
       name: ${{ steps.version.outputs.name }}
       letters: ${{ steps.version.outputs.letters }}
+      beta: ${{ steps.version.outputs.beta }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,18 +45,38 @@ jobs:
           git clone -q https://www.bearssl.org/git/BearSSL third_party/bearssl
           git -C third_party/bearssl checkout -q "$BEARSSL"
       - id: version
-        run: python tools/ci-version.py "$GITHUB_RUN_NUMBER"
+        run: python tools/ci-version.py "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME"
       - name: Build
         env:
           LETTERS: ${{ steps.version.outputs.letters }}
+          BETA: ${{ steps.version.outputs.beta }}
         run: |
           python build.py host
           python build.py car "$LETTERS"
           python tools/deploy-vbf.py info build/car/*.vbf
-          cd build/car && sha256sum --text *.vbf | tee SHA256.txt
+          # The update for cars, with two indexes: one for the day this is a full release, which lists the earlier full
+          # releases as older versions, and one for the beta, which lists the earlier builds of the branch.
+          index() {
+            mkdir -p "$2"
+            status=$(curl -sSL --retry 3 -o previous.json -w '%{http_code}' "https://github.com/$GITHUB_REPOSITORY/releases/$1/spappstore.json")
+            case "$status" in
+              200) mv previous.json "$2/spappstore.json" ;;
+              404) echo "$1 has no index yet" ;;
+              *) echo "$1 could not be read: $status"; exit 1 ;;
+            esac
+          }
+          index latest/download build/release
+          index "download/beta-$BETA" build/beta
+          python build.py release "$LETTERS" build/release build/beta
+          python tools/repo-tool.py check build/release --offline
+          python tools/repo-tool.py check build/beta --offline
+          cmp build/release/*.zip build/beta/*.zip
+          cp build/release/spappstore.json build/release/*.zip build/car/
+          cp build/beta/spappstore.json build/car/beta.json
+          cd build/car && sha256sum --text * > ../SHA256.txt && mv ../SHA256.txt . && cat SHA256.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vbf
+          name: release
           path: build/car/
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -81,7 +103,7 @@ jobs:
         with:
           name: pc-service
           path: build
-      - run: python tools/ci-version.py "$GITHUB_RUN_NUMBER"
+      - run: python tools/ci-version.py "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME"
       - name: Test the service
         run: |
           mkdir -p out
@@ -114,33 +136,48 @@ jobs:
           retention-days: 7
 
   pre-release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
     needs: [build, service-tests, screen-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency: publish-${{ github.ref }}
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: vbf
-          path: vbf
+          name: release
+          path: files
       - name: Publish it as a pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NAME: ${{ needs.build.outputs.name }}
           LETTERS: ${{ needs.build.outputs.letters }}
+          BETA: ${{ needs.build.outputs.beta }}
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          (cd vbf && sha256sum -c SHA256.txt)
+          (cd files && sha256sum -c SHA256.txt)
           {
             printf '%s\n\n' "$MESSAGE"
             printf 'Automatic build of %s, USB version letters %s. Tested on a PC, **not in a car**.\n\n' "$GITHUB_SHA" "$LETTERS"
-            printf 'SHA-256: `%s`\n' "$(cut -d' ' -f1 vbf/SHA256.txt)"
+            printf 'For a USB stick, take the `.vbf`. The other two files are for cars that update themselves.\n\nSHA-256 of the VBF: `%s`\n' "$(grep '\.vbf$' files/SHA256.txt | cut -d' ' -f1)"
           } > notes.md
-          if gh release view "v$NAME" > /dev/null 2>&1; then
-            echo "v$NAME is there already (this build was run again): it is left as it is"
+          if gh release view "$NAME" > /dev/null 2>&1; then
+            echo "$NAME is there already (this build was run again): it is left as it is"
           else
-            gh release create "v$NAME" vbf/*.vbf --prerelease --target "$GITHUB_SHA" --title "Homebrew $NAME" --notes-file notes.md
+            gh release create "$NAME" files/*.vbf files/*.zip files/spappstore.json --prerelease --target "$GITHUB_SHA" --title "Homebrew $NAME" --notes-file notes.md
+          fi
+
+          # what cars that chose this beta read: always at the same address
+          mkdir now feed
+          cp files/beta.json feed/spappstore.json
+          number() { jq '.apps[0].versionCode' "$1"; }
+          if ! gh release view "beta-$BETA" > /dev/null 2>&1; then
+            gh release create "beta-$BETA" feed/spappstore.json --prerelease --target "$GITHUB_SHA" --title "Beta: $BETA" \
+              --notes "Read by cars that take their updates from the beta \`$BETA\`. To install by USB, take the VBF of a numbered release."
+          elif gh release download "beta-$BETA" -p spappstore.json -D now && [ "$(number now/spappstore.json)" -ge "$(number feed/spappstore.json)" ]; then
+            echo "the beta $BETA has this build or a later one already"
+          else
+            gh release upload "beta-$BETA" feed/spappstore.json --clobber
           fi

@@ -1,50 +1,23 @@
 # Updating the Store itself
 
-The Store updates itself from one repository, its **update source**. It is an
-ordinary repository (see [repositories.md](repositories.md)) that lists the
-Store under its own PackageID, `0x000000C1`.
+The Store updates itself from one address, its **update source**: the files of this project's
+[latest full release](https://github.com/aaayd/SPAppstore/releases/latest) on GitHub. One of them, `spappstore.json`, is an
+ordinary index (see [repositories.md](repositories.md)) that lists the Store under its own PackageID, `0x000000C1`; another
+is the package. GitHub's address for "latest" passes over pre-releases, so a unit is only offered what was made a full
+release, or the builds of a beta branch once somebody chose that beta on the info page. How to make either:
+[releasing.md](releasing.md).
 
 The update source is fixed when the Store is built, in `update-repo.txt`. It is
 not one of the repositories a user adds: a Store entry in any other repository
 is shown as "This is the Store itself" and cannot be installed. So only whoever
 controls the update source can replace the Store on a unit.
 
-## Setting it up, once
+**If you publish a changed version**, put your own project in `update-repo.txt`, or leave no address there: such a Store
+never looks for updates. An update can carry a new `update-repo.txt`.
 
-1. Make the repository and put it online, for example as a GitHub repository:
-
-   ```sh
-   python tools/repo-tool.py init ../spappstore-updates --name "SPAppstore updates"
-   ```
-
-2. Write its address in `update-repo.txt`, as it would be typed in the Store:
-   `user/repo`, or a web address.
-
-3. Build and install the Store from USB (`python build.py car <XX>`, [car-install.md](car-install.md)). A unit takes
-   its update source from the build it runs, and an update can carry a new
-   `update-repo.txt`. A unit installed from a build with no address there
-   never looks for updates; it needs one more USB install to start.
-
-## Releasing a version
-
-GitHub builds and numbers every commit: [releasing.md](releasing.md) has the usual way. By hand:
-
-1. In `app.conf`, raise `Version` (the number units compare) and set
-   `VersionName` (what people see). These two lines are the only place the
-   version is set.
-2. Build, test, and add the version to the update repository:
-
-   ```sh
-   python build.py host && python tests/selftest.py
-   python build.py release ../spappstore-updates
-   python tools/repo-tool.py check ../spappstore-updates
-   ```
-
-3. Publish the folder (commit and push), then check what units will get:
-   `python tools/repo-tool.py check user/repo`.
-
-`release` publishes the app folder as the car install lays it out (`qml\` included, where the
-view looks first), without the pictures: a unit keeps the icons it has.
+**1.0.0 is different.** It looks in the repository `aaayd/SPAppstore-Updates`, and it cannot read GitHub releases: their
+addresses and headers are too long for it. It needs one later version from that repository, and from then on the unit
+uses the releases. So that repository has to stay online.
 
 ## What happens on the unit
 

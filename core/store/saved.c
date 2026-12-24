@@ -190,6 +190,7 @@ void store_init(void)
   load_repos();
   load_installed();
   load_update_source();
+  channel_load();
   autostart_load();
   detect_ihu();
   ihu_load_any();

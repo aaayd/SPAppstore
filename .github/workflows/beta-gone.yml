@@ -1,0 +1,21 @@
+# A deleted branch beta/<name> is not offered to cars any more. Its numbered builds stay on the Releases page.
+name: Beta gone
+
+on: delete
+
+permissions:
+  contents: write
+
+jobs:
+  remove:
+    if: github.event.ref_type == 'branch' && startsWith(github.event.ref, 'beta/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.ref }}
+        run: |
+          tag="beta-${BRANCH#beta/}"
+          if gh release view "$tag" > /dev/null 2>&1; then gh release delete "$tag" --cleanup-tag --yes; else echo "there is no $tag"; fi

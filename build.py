@@ -7,7 +7,7 @@
   python build.py package   build/pkg: the app folder as it sits on the unit
   python build.py car <XX>  build/car: the one VBF for a USB stick; XX = new version
                             letters every time, higher than the last ones used
-  python build.py release <repo>   publish this version in the Store's update repository (docs/updating.md)
+  python build.py release <XX> <folder>...  the files a GitHub release needs to be an update (docs/releasing.md)
   python build.py all       host + package
 
 Needs only Python and `pip install ziglang` (zig is used as the C/C++ compiler,
@@ -198,21 +198,30 @@ def car(sw_version):
                            "--sw-version", sw_version, "--app-version", version()[0]])
 
 
-def release(repo):
-    """adds this version to the Store's update repository: the app folder as the car install lays it out
-    (qml\\ and all: the view looks there first), pictures too"""
+def release(letters, *folders):
+    """the files that make a GitHub release an update for units: the app folder as a zip (qml\\ and all: the view looks
+    there first) and the index that names it. An index already in the folder is that of the release before; its version
+    stays on the list of older ones. All folders get the very same zip. The addresses follow from the one in update-repo.txt"""
     global BUILD
-    BUILD = "update"
+    BUILD = letters
     name, code = version()
-    if not os.path.isfile(os.path.join(repo, "spappstore.json")):
-        sys.exit("%s is not a repository: make it with  python tools/repo-tool.py init %s --name \"SPAppstore updates\"" % (repo, repo))
-    tree = os.path.join(OUT, "release")
+    with open(os.path.join(HERE, "update-repo.txt"), encoding="utf-8") as f:
+        source = next((l.strip() for l in f if l.strip() and not l.startswith("#")), "")
+    latest = "/releases/latest/download/spappstore.json"
+    if not source.endswith(latest):
+        sys.exit("update-repo.txt has to name the latest release of a GitHub project: https://github.com/<user>/<repo>" + latest)
+    tool = [sys.executable, os.path.join(HERE, "tools", "repo-tool.py")]
+    tree = os.path.join(OUT, "release-tree")
     shutil.rmtree(tree, ignore_errors=True)
     shutil.copytree(package(), tree)
-    subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "repo-tool.py"), "add", repo, tree, "--version", name,
-                           "--name", "Homebrew", "--summary", "The app installer itself."])
-    print("SPAppstore %s (number %d) is in %s: publish that folder, and units whose update-repo.txt names it are offered the update"
-          % (name, code, repo))
+    fname = "0x000000C1-%s.zip" % name                  # the name repo-tool.py gives it
+    for folder in folders:
+        if not os.path.isfile(os.path.join(folder, "spappstore.json")):
+            subprocess.check_call(tool + ["init", folder, "--name", "SPAppstore updates"], stdout=subprocess.DEVNULL)
+        subprocess.check_call(tool + ["add", folder, tree, "--version", name, "--name", "Homebrew", "--summary", "The app installer itself.",
+                                      "--url", "%s/releases/download/%s/%s" % (source[:-len(latest)], name, fname)])
+        os.replace(os.path.join(folder, "upload", fname), os.path.join(folder, fname))
+        print("SPAppstore %s (number %d): attach spappstore.json and %s from %s to the release with the tag %s" % (name, code, fname, folder, name))
 
 
 if __name__ == "__main__":
@@ -221,6 +230,6 @@ if __name__ == "__main__":
     elif cmd == "ihu": ihu()
     elif cmd == "package": package()
     elif cmd == "car" and len(sys.argv) > 2: car(sys.argv[2])
-    elif cmd == "release" and len(sys.argv) > 2: release(sys.argv[2])
+    elif cmd == "release" and len(sys.argv) > 3: release(*sys.argv[2:])
     elif cmd == "all": host(); package()
     else: sys.exit(__doc__)

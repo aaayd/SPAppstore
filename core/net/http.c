@@ -20,6 +20,8 @@ void http_test_web(u16 port) { g_test_web = port; }
 /* ---- connection ---------------------------------------------------------------- */
 
 #define IO_TIMEOUT 30000u
+#define URL_CAP 2048u                                 /* where GitHub sends a release download is about 930 characters long */
+#define LINE_CAP (URL_CAP + 64u)
 
 typedef struct {
   int sock, tls;
@@ -124,7 +126,7 @@ static int conn_read(conn *c, u8 *buf, u32 n)
 
 /* ---- URLs ---------------------------------------------------------------------- */
 
-typedef struct { int tls; char host[128]; u16 port; char path[600]; } url_t;
+typedef struct { int tls; char host[128]; u16 port; char path[URL_CAP]; } url_t;
 
 static int url_parse(const char *u, url_t *o)
 {
@@ -204,7 +206,8 @@ static int rd_byte(rd_t *r)
   return r->buf[r->pos++];
 }
 
-/* reads one header line (without CR LF); -1 on error or when it is too long */
+/* reads one header line (without CR LF): its length, or -1 on error. Of a line that does not fit, the
+ * start is kept and the length says so (cap or more): github.com sends headers of 4 kB that nobody here reads */
 static int rd_line(rd_t *r, char *out, u32 cap)
 {
   u32 n = 0;
@@ -213,10 +216,11 @@ static int rd_line(rd_t *r, char *out, u32 cap)
     if (ch < 0) return -1;
     if (ch == '\n') break;
     if (ch == '\r') continue;
-    if (n + 1 >= cap) return -1;
-    out[n++] = (char)ch;
+    if (n >= 65536u) return -1;
+    if (n + 1 < cap) out[n] = (char)ch;
+    n++;
   }
-  out[n] = 0;
+  out[n < cap ? n : cap - 1] = 0;
   return (int)n;
 }
 
@@ -244,7 +248,7 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
   conn c;
   rd_t r;
   st_buf req;
-  char line[1024];
+  char *line;
   u32 status = 0, length = 0;
   int have_length = 0, chunked = 0, rc = -1, n;
 
@@ -253,16 +257,18 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
   memset(&r, 0, sizeof r);
   r.c = &c;
   r.buf = pl_alloc(8192);
+  line = pl_alloc(LINE_CAP);
   sb_init(&req);
-  sb_fmt(&req, "GET %s HTTP/1.1\r\nHost: %s", u->path, u->host);
+  sb_str(&req, "GET "); sb_str(&req, u->path);        /* sb_fmt is for short texts */
+  sb_fmt(&req, " HTTP/1.1\r\nHost: %s", u->host);
   if (u->port != (u->tls ? 443 : 80)) sb_fmt(&req, ":%u", (u32)u->port);
   sb_str(&req, "\r\nUser-Agent: SPAppstore/" ST_VERSION "\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n");
   if (sink->count) sb_fmt(&req, "Range: bytes=%u-%u\r\n", sink->from, sink->from + sink->count - 1);
   sb_str(&req, "\r\n");
-  if (!r.buf || req.failed) { st_copy(err, errcap, "Out of memory."); goto out; }
+  if (!r.buf || !line || req.failed) { st_copy(err, errcap, "Out of memory."); goto out; }
   if (conn_write(&c, req.p, req.len)) { conn_fail(&c, err, errcap); goto out; }
 
-  n = rd_line(&r, line, sizeof line);
+  n = rd_line(&r, line, LINE_CAP);
   if (n < 12 || !st_starts(line, "HTTP/1.")) {
     if (r.err || r.eof) conn_fail(&c, err, errcap);
     else st_copy(err, errcap, "The server did not answer with HTTP.");
@@ -272,7 +278,7 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
   sink->status = status;
   for (;;) {
     char *v;
-    n = rd_line(&r, line, sizeof line);
+    n = rd_line(&r, line, LINE_CAP);
     if (n < 0) { st_copy(err, errcap, "The server's reply headers could not be read."); goto out; }
     if (n == 0) break;
     v = line;
@@ -282,7 +288,10 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
     while (*v == ' ' || *v == '\t') v++;
     if (st_ieq(line, "Content-Length")) have_length = st_parse_u32(v, &length);
     else if (st_ieq(line, "Transfer-Encoding")) chunked = st_find(v, "chunked") != 0;
-    else if (st_ieq(line, "Location")) st_copy(location, loccap, v);
+    else if (st_ieq(line, "Location")) {
+      if (n >= (int)LINE_CAP || st_len(v) >= loccap) { st_copy(err, errcap, "The server redirected to an address that is too long."); goto out; }
+      st_copy(location, loccap, v);
+    }
   }
   if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
     if (location[0]) rc = 1;
@@ -301,7 +310,7 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
     for (;;) {
       u32 size = 0, digits = 0;
       const char *p;
-      if (rd_line(&r, line, sizeof line) < 0) { st_copy(err, errcap, "The download stopped before it was complete."); goto out; }
+      if (rd_line(&r, line, LINE_CAP) < 0) { st_copy(err, errcap, "The download stopped before it was complete."); goto out; }
       for (p = line; ; p++, digits++) {
         char ch = *p;
         u32 d;
@@ -315,36 +324,46 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
       if (!digits) { st_copy(err, errcap, "The server sent a malformed reply."); goto out; }
       if (size == 0) break;
       if (deliver(&r, sink, size, 0, err, errcap)) goto out;
-      if (rd_line(&r, line, sizeof line) != 0) { st_copy(err, errcap, "The server sent a malformed reply."); goto out; }
+      if (rd_line(&r, line, LINE_CAP) != 0) { st_copy(err, errcap, "The server sent a malformed reply."); goto out; }
     }
   } else if (deliver(&r, sink, length, !have_length, err, errcap)) goto out;
   rc = 0;
 out:
   sb_free(&req);
-  pl_free(r.buf);
+  pl_free(r.buf); pl_free(line);
   conn_close(&c);
   return rc;
 }
 
-int http_get(const char *url, st_sink *sink, char *err, u32 errcap)
+typedef struct { char cur[URL_CAP], loc[URL_CAP], next[URL_CAP]; url_t u; } get_t;      /* too much for a stack on the unit */
+
+static int get(get_t *g, const char *url, st_sink *sink, char *err, u32 errcap)
 {
-  char cur[600], loc[600], next[600];
   int hop;
-  st_copy(cur, sizeof cur, url);
+  st_copy(g->cur, sizeof g->cur, url);
   sink->got = sink->total = sink->status = 0;
   for (hop = 0; hop < 6; hop++) {
-    url_t u;
     int rc;
-    if (!url_parse(cur, &u)) { st_copy(err, errcap, "That is not a valid web address."); return -1; }
-    if (!u.tls && !(g_allow_plain && is_local(u.host))) {
+    if (!url_parse(g->cur, &g->u)) { st_copy(err, errcap, "That is not a valid web address."); return -1; }
+    if (!g->u.tls && !(g_allow_plain && is_local(g->u.host))) {
       st_copy(err, errcap, "Only https:// addresses are allowed.");
       return -1;
     }
-    rc = one_request(&u, sink, loc, sizeof loc, err, errcap);
+    rc = one_request(&g->u, sink, g->loc, sizeof g->loc, err, errcap);
     if (rc <= 0) return rc;
-    http_resolve(cur, loc, next, sizeof next);
-    st_copy(cur, sizeof cur, next);
+    http_resolve(g->cur, g->loc, g->next, sizeof g->next);
+    st_copy(g->cur, sizeof g->cur, g->next);
   }
   st_copy(err, errcap, "Too many redirects.");
   return -1;
+}
+
+int http_get(const char *url, st_sink *sink, char *err, u32 errcap)
+{
+  get_t *g = pl_alloc(sizeof *g);
+  int rc = -1;
+  if (g) rc = get(g, url, sink, err, errcap);
+  else st_copy(err, errcap, "Out of memory.");
+  pl_free(g);
+  return rc;
 }

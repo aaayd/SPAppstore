@@ -270,24 +270,35 @@ static void check_update(old_list *olds)
 {
   st_app *list, best;
   st_repo *src;
-  u32 i, n, w, first = olds->n;
+  u32 i, n, w, first = olds->n, newest = 0;
   if (!g_st.update_url[0]) return;
   list = pl_alloc(ST_MAX_APPS * sizeof(st_app));
   src = pl_alloc(sizeof *src);
   memset(&best, 0, sizeof best);
   if (list && src) {
     job_phase(g_refresh, "checking for updates", 0);
-    st_copy(src->url, sizeof src->url, g_st.update_url);
+    channel_url(src->url, sizeof src->url);
     n = read_index(ST_REPO_SELF, src, list, 0, olds);
     for (i = w = first; i < olds->n; i++)             /* older than this one, not only than the newest */
       if (olds->old[i].id == ST_STORE_ID && olds->old[i].version_code < ST_VERSION_CODE) { if (w != i) olds->old[w] = olds->old[i]; w++; }
     olds->n = w;
+    for (i = 0; i < n; i++) {                         /* the newest there is older than this one: the other builds are too, and it goes first */
+      if (list[i].id != ST_STORE_ID) continue;
+      newest = list[i].version_code;
+      if (newest >= ST_VERSION_CODE) continue;
+      if (olds->n == ST_MAX_OLD) olds->n--;
+      if (first > olds->n) break;
+      for (w = olds->n++; w > first; w--) olds->old[w] = olds->old[w - 1];
+      olds->old[first] = list[i];
+    }
     if (!src->loaded) keep_old(olds, ST_REPO_SELF);
     for (i = 0; i < n; i++) {
       if (list[i].id == ST_STORE_ID && list[i].version_code > ST_VERSION_CODE && list[i].version_code > best.version_code && ihu_made_for(&list[i])) best = list[i];
     }
     pl_lock();
-    if (src->loaded) g_st.update = best;              /* not reached: an update found earlier is still there */
+    if (src->loaded) { g_st.update = best; g_st.update_newest = newest; }     /* not reached: an update found earlier is still there */
+    else if (channel_possible() && st_find(src->error, "answered 404"))
+      st_copy(src->error, sizeof src->error, g_st.channel[0] ? "This beta is not there any more. Choose another one." : "The latest release has no update for cars.");
     st_copy(g_st.update_error, sizeof g_st.update_error, src->loaded ? "" : src->error);
     pl_unlock();
     pl_log("Store updates: %s %s", src->loaded ? (best.id ? "newer version" : "this is the newest") : "could not look:",
@@ -379,6 +390,7 @@ static void refresh_thread(void *arg)
   pl_unlock();
   read_branches(job, repos, nrepos, edits);           /* last: the apps can be seen already, and it is another host */
   pl_free(found); pl_free(repos); pl_free(olds);
+  channels_read();
   net_end();
   job_end(job, 0);
   icons_start();                                      /* the pictures come in after the list */

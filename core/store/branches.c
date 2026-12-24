@@ -3,7 +3,8 @@
  * Asked the way git itself asks (github.com/<user>/<repo>.git/info/refs), which needs no account and has no
  * hourly limit, unlike GitHub's API. The answer is a list of lines, each with its length in four hex digits
  * in front: HEAD first, with the default branch named among git's capabilities, then refs/heads/... in
- * alphabetical order, then everything else, which can be megabytes and is not waited for. */
+ * alphabetical order, then everything else, which can be megabytes and is not waited for. The tags come last
+ * and are asked for the same way (channel.c). */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "net/net.h"
@@ -14,7 +15,10 @@
 #define ANSWER_MAX (64u * 1024u * 1024u)             /* nothing of it is kept, and it is read only as far as the branches */
 
 typedef struct {
-  st_repo *repo;
+  const char *prefix;                                 /* which refs */
+  st_repo *repo;                                      /* gets the default branch; 0: not wanted */
+  char *list;                                         /* their names without the prefix, one to a line */
+  u32 cap;
   char line[1200];                                    /* what is kept of the current line */
   u32 need, have;                                     /* its length, and how much of it has come */
   int heads, over, bad;
@@ -22,7 +26,7 @@ typedef struct {
 
 static int line_done(refs_t *r)
 {
-  static const char HEADS[] = "refs/heads/", SYM[] = "symref=HEAD:refs/heads/";
+  static const char SYM[] = "symref=HEAD:refs/heads/";
   st_repo *repo = r->repo;
   char *ref, *caps, *end;
   u32 n = r->have < sizeof r->line - 1 ? r->have : (u32)sizeof r->line - 1, i;
@@ -30,7 +34,7 @@ static int line_done(refs_t *r)
   if (n < 42 || r->line[0] == '#' || r->line[40] != ' ') return 0;
   ref = r->line + 41;
   for (end = ref; *end && *end != '\n'; end++) {}     /* the capabilities stand behind a zero byte */
-  if (end < r->line + n && !*end) {
+  if (repo && end < r->line + n && !*end) {
     for (caps = end + 1; caps < r->line + n && !st_starts(caps, SYM); caps++) {}
     if (caps < r->line + n) {
       caps += sizeof SYM - 1;
@@ -38,19 +42,19 @@ static int line_done(refs_t *r)
       caps[i] = 0;
       if (i <= BRANCH_NAME_MAX && safe_ref(caps)) {
         st_copy(repo->default_branch, sizeof repo->default_branch, caps);
-        st_copy(repo->branches, sizeof repo->branches, caps);         /* the default one comes first */
+        st_copy(r->list, r->cap, caps);         /* the default one comes first */
       }
     }
   }
   *end = 0;
-  if (!st_starts(ref, HEADS)) { r->over = r->heads; return r->over; }
+  if (!st_starts(ref, r->prefix)) { r->over = r->heads; return r->over; }
   r->heads = 1;
-  ref += sizeof HEADS - 1;
+  ref += st_len(r->prefix);
   n = st_len(ref);
-  if (n > BRANCH_NAME_MAX || !safe_ref(ref) || st_eq(ref, repo->default_branch)) return 0;
-  if (st_len(repo->branches) + n + 2 > sizeof repo->branches) { r->over = 1; return 1; }     /* the rest can be typed */
-  if (repo->branches[0]) st_cat(repo->branches, sizeof repo->branches, "\n");
-  st_cat(repo->branches, sizeof repo->branches, ref);
+  if (n > BRANCH_NAME_MAX || !safe_ref(ref) || (repo && st_eq(ref, repo->default_branch))) return 0;
+  if (st_len(r->list) + n + 2 > r->cap) { r->over = 1; return 1; }     /* the rest can be typed */
+  if (r->list[0]) st_cat(r->list, r->cap, "\n");
+  st_cat(r->list, r->cap, ref);
   return 0;
 }
 
@@ -83,26 +87,51 @@ static int refs_data(void *ctx, const u8 *p, u32 n)
   return 0;
 }
 
+/* asks github.com for the refs of "user/repo". 0: done; -1: it could not be reached; 1: it gave no list */
+static int refs_ask(refs_t *r, const char *name, char *err, u32 errcap)
+{
+  char url[300];
+  st_sink sink;
+  st_fmt(url, sizeof url, "https://github.com/%s.git/info/refs?service=git-upload-pack", name);
+  memset(&sink, 0, sizeof sink);
+  sink.data = refs_data; sink.ctx = r; sink.max = ANSWER_MAX;
+  err[0] = 0;
+  if (http_get(url, &sink, err, errcap) && !r->over) return sink.status ? 1 : -1;
+  return 0;
+}
+
+/* the tags that begin with "prefix" (refs/tags/...), without it, one to a line; as refs_ask */
+int tags_read(const char *name, const char *prefix, char *list, u32 cap)
+{
+  refs_t *r = pl_alloc(sizeof *r);
+  char err[160] = "Out of memory.";
+  int rc = -1;
+  list[0] = 0;
+  if (r) {
+    r->prefix = prefix; r->list = list; r->cap = cap;
+    rc = refs_ask(r, name, err, sizeof err);
+    if (!rc && r->bad) { rc = 1; st_copy(err, sizeof err, "not a list of tags"); }
+  }
+  if (rc) pl_log("tags of %s: %s", name, err);
+  pl_free(r);
+  return rc;
+}
+
 /* fills in the branches of a GitHub repository. 0: done, or not on GitHub; -1: github.com could not be
  * reached; 1: it gave no list. What was known before stays unless there is something newer. */
 int branches_read(st_repo *repo)
 {
   st_repo *now;
   refs_t *r;
-  st_sink sink;
-  char name[200], url[300], err[160];
+  char name[200], err[160];
   int rc = 0;
   if (!github_name(repo->url, name, sizeof name)) return 0;
   now = pl_alloc(sizeof *now);
   r = pl_alloc(sizeof *r);
   if (now && r) {
-    r->repo = now;
-    st_fmt(url, sizeof url, "https://github.com/%s.git/info/refs?service=git-upload-pack", name);
-    memset(&sink, 0, sizeof sink);
-    sink.data = refs_data; sink.ctx = r; sink.max = ANSWER_MAX;
-    err[0] = 0;
-    if (http_get(url, &sink, err, sizeof err) && !r->over) rc = sink.status ? 1 : -1;
-    else if (r->bad || !now->branches[0]) { rc = 1; st_copy(err, sizeof err, "no branches in the answer"); }
+    r->prefix = "refs/heads/"; r->repo = now; r->list = now->branches; r->cap = sizeof now->branches;
+    rc = refs_ask(r, name, err, sizeof err);
+    if (!rc && (r->bad || !now->branches[0])) { rc = 1; st_copy(err, sizeof err, "no branches in the answer"); }
     if (!rc) {
       st_copy(repo->branches, sizeof repo->branches, now->branches);
       st_copy(repo->default_branch, sizeof repo->default_branch, now->default_branch);

@@ -165,6 +165,10 @@ static void handle(int s)
     if (store_save_logs(err, sizeof err)) result(&out, err);
     else { sb_str(&out, "{\"ok\":true,\"said\":"); sb_json(&out, err); sb_str(&out, "}"); }
   } else if (st_eq(path, "/api/reboot")) result(&out, start_reboot());
+  else if (st_eq(path, "/api/channel")) {
+    if (!query(q, "name", arg, sizeof arg)) result(&out, "Which one?");
+    else result(&out, store_channel_set(arg));
+  }
   else if (st_eq(path, "/api/selfupdate")) {
     if (!query(q, "version", arg, sizeof arg) || !st_parse_u32(arg, &v)) v = 0;
     result(&out, store_start_selfupdate(v) ? "Another job is running." : 0);

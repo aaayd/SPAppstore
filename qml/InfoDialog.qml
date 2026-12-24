@@ -16,6 +16,7 @@ Rectangle {
     color: M.scrim
     signal logsAsked()
     signal versionsAsked()
+    signal channelAsked()
     function open() { visible = true }
 
     MouseArea { anchors.fill: parent; onClicked: info.visible = false }
@@ -35,6 +36,26 @@ Rectangle {
                 }
             }
             Rectangle { width: parent.width; height: 1; color: M.line }
+            Item {                                // Homebrew's own updates: the releases, or a beta branch
+                visible: store.upd.canBeta === true
+                width: parent.width; height: Math.max(fromText.height, 64 * u)
+                Column {
+                    id: fromText
+                    width: parent.width - 180 * u; spacing: 4 * u; anchors.verticalCenter: parent.verticalCenter
+                    Text { width: parent.width; elide: Text.ElideRight; color: M.text; font.pixelSize: 24 * u
+                           text: "Updates from: " + (store.upd.channel ? store.upd.channel + " (beta)" : "Releases") }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 20 * u
+                           text: "Betas are the newest builds of a branch. They may not work." }
+                }
+                StoreButton {
+                    u: info.u
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    width: 160 * u; height: 64 * u; kind: "tonal"
+                    label: "Change"
+                    active: store.online && !store.busy
+                    onClicked: { info.visible = false; info.channelAsked() }
+                }
+            }
             Item {                                // the switch: apps for other IHU versions can be installed too
                 width: parent.width; height: Math.max(anyText.height, 56 * u)
                 Column {
