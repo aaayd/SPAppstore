@@ -1,0 +1,146 @@
+# Every commit on main is built, tested and put on the Releases page as a pre-release, with a version of its own.
+# Pull requests are built and tested only. See docs/releasing.md.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BEARSSL: 7bea48e5e850ab4cafbe68d3765cdaba13a86d6f
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      letters: ${{ steps.version.outputs.letters }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check ziglang==0.17.1
+      - id: bearssl
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/bearssl
+          key: bearssl-${{ env.BEARSSL }}
+      - name: Get BearSSL
+        if: steps.bearssl.outputs.cache-hit != 'true'
+        run: |
+          git clone -q https://www.bearssl.org/git/BearSSL third_party/bearssl
+          git -C third_party/bearssl checkout -q "$BEARSSL"
+      - id: version
+        run: python tools/ci-version.py "$GITHUB_RUN_NUMBER"
+      - name: Build
+        env:
+          LETTERS: ${{ steps.version.outputs.letters }}
+        run: |
+          python build.py host
+          python build.py car "$LETTERS"
+          python tools/deploy-vbf.py info build/car/*.vbf
+          cd build/car && sha256sum --text *.vbf | tee SHA256.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vbf
+          path: build/car/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pc-service
+          path: |
+            build/host/*.exe
+            build/host-next/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  service-tests:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pc-service
+          path: build
+      - run: python tools/ci-version.py "$GITHUB_RUN_NUMBER"
+      - name: Test the service
+        run: |
+          mkdir -p out
+          failed=0
+          python -c "import sys; sys.path.insert(0, 'tests'); import harness; print(*harness.PARTS, sep='\n')" | tr -d '\r' |
+            xargs -P 3 -I{} sh -c 'python tests/selftest.py {} > out/{}.txt 2>&1' || failed=1
+          for f in out/*.txt; do echo "---- $f"; cat "$f"; done
+          exit $failed
+
+  screen-tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check PySide6_Essentials==6.12.1
+      - name: Test the screen
+        run: |
+          mkdir pictures
+          python tests/screen.py pictures
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: pictures/
+          retention-days: 7
+
+  pre-release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, service-tests, screen-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vbf
+          path: vbf
+      - name: Publish it as a pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ needs.build.outputs.name }}
+          LETTERS: ${{ needs.build.outputs.letters }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          (cd vbf && sha256sum -c SHA256.txt)
+          {
+            printf '%s\n\n' "$MESSAGE"
+            printf 'Automatic build of %s, USB version letters %s. Tested on a PC, **not in a car**.\n\n' "$GITHUB_SHA" "$LETTERS"
+            printf 'SHA-256: `%s`\n' "$(cut -d' ' -f1 vbf/SHA256.txt)"
+          } > notes.md
+          if gh release view "v$NAME" > /dev/null 2>&1; then
+            echo "v$NAME is there already (this build was run again): it is left as it is"
+          else
+            gh release create "v$NAME" vbf/*.vbf --prerelease --target "$GITHUB_SHA" --title "Homebrew $NAME" --notes-file notes.md
+          fi

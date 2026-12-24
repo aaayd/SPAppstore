@@ -47,6 +47,7 @@ The finished VBF is in `build/car/`. Install it with the steps above.
 * [Making and adding repositories](docs/repositories.md)
 * [Get your app listed by default](https://github.com/aaayd/SPAppstore-Repo#add-your-app): make a pull request to SPAppstore-Repo
 * [Updating the app](docs/updating.md)
+* [Automatic builds and releases](docs/releasing.md)
 * [Technical notes](docs/technical.md): how it works, what is tested and what is still open
 
 ## Licence

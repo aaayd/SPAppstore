@@ -27,6 +27,8 @@ controls the update source can replace the Store on a unit.
 
 ## Releasing a version
 
+GitHub builds and numbers every commit: [releasing.md](releasing.md) has the usual way. By hand:
+
 1. In `app.conf`, raise `Version` (the number units compare) and set
    `VersionName` (what people see). These two lines are the only place the
    version is set.
