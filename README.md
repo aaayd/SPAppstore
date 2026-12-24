@@ -22,8 +22,9 @@ You need a USB stick formatted as **FAT32**.
 2. Copy it to the **root** of the USB stick, not into a folder. Remove any other `.vbf` files from the stick.
 3. Plug the stick into the car.
 4. The car offers a **Gracenote** update. That is this app: install it.
-5. When it has finished installing, you can take out the USB stick. Lock the car and leave it for **4-5 minutes**.
-6. Unlock the car and turn it back on. **Homebrew** is now among your apps.
+5. When it has finished installing, leave the USB stick in, lock the car and leave it for **4-5 minutes**.
+6. Unlock the car and turn it back on. Check that **Homebrew** is among your apps.
+7. Once you see it there, you can take out the USB stick.
 
 If the car says *"a newer version is installed"*, see [Installing onto a real head unit](docs/car-install.md).
 
