@@ -168,7 +168,7 @@ Rectangle {
         var from = null
         for (var i = 0; i < apps.length; i++) {
             var a = apps[i], r = repos[a.repo]
-            if (a.id === item.id && a.versions && a.versions.length > 0 && (!from || (r && r.url === item.repo))) from = a
+            if (a.id === item.id && a.state !== "conflict" && a.versions && a.versions.length > 0 && (!from || (r && r.url === item.repo))) from = a
         }
         if (!from) return null
         return { "name": item.name, "code": item.versionCode, "self": false, "path": "/api/install?repo=" + from.repo + "&id=" + from.id + "&version=",
@@ -275,7 +275,7 @@ Rectangle {
     }
 
     // asks first; "path" is requested on a yes, followed in the dialog when "working" gives it a title
-    function ask(title, detail, path, working) { confirm.ask(title, detail, path, working) }
+    function ask(title, detail, path, working, word) { confirm.ask(title, detail, path, working, word) }
     function tell(title, detail) { confirm.ask(title, detail, "") }
 
     function sizeText(n) {

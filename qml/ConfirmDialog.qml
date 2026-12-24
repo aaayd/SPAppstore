@@ -11,8 +11,9 @@ Rectangle {
     signal accepted(string action, string doing)
     property string action: ""
     property string doing: ""                          // title for the progress dialog; "" = no dialog
-    function ask(title, detail, path, working) {
-        confirmTitle.text = title; confirmDetail.text = detail; action = path; doing = working ? working : ""; visible = true
+    property string yes: ""                            // the button's word, for what deletes something; "" = Yes
+    function ask(title, detail, path, working, word) {
+        confirmTitle.text = title; confirmDetail.text = detail; action = path; doing = working ? working : ""; yes = word ? word : ""; visible = true
     }
     MouseArea { anchors.fill: parent }                 // swallow touches behind the box
     Rectangle {
@@ -34,8 +35,8 @@ Rectangle {
             }
             StoreButton {
                 u: confirm.u
-                width: 180 * u; height: 72 * u
-                label: confirm.action !== "" ? "Yes" : "OK"
+                width: 180 * u; height: 72 * u; kind: confirm.yes !== "" ? "red" : "filled"
+                label: confirm.yes !== "" ? confirm.yes : confirm.action !== "" ? "Yes" : "OK"
                 onClicked: { confirm.visible = false; if (confirm.action !== "") confirm.accepted(confirm.action, confirm.doing) }
             }
         }

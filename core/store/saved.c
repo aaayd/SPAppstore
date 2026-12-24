@@ -21,6 +21,17 @@ st_inst *store_installed(u32 id)
   return 0;
 }
 
+/* Nobody hands out PackageIDs, so two apps can have the same one. It is another app when both its name and its
+ * repository are others: an app may be renamed, and may move to another repository. The branch does not count. */
+st_inst *store_conflict(const st_app *a, const char *repo_url)
+{
+  char was[200], is[200];
+  st_inst *s = store_installed(a->id);
+  if (!s || !s->repo[0] || st_ieq(s->name, a->name) || st_ieq(s->repo, repo_url)) return 0;
+  if (github_name(s->repo, was, sizeof was) && github_name(repo_url, is, sizeof is) && st_ieq(was, is)) return 0;
+  return s;
+}
+
 /* In repos.txt and default-repos.txt a line that starts with this is a repository that is switched off. Versions
  * before 1.0.0 take it for a comment. LIST_MARK is in every repos.txt written since then: see load_repos. */
 #define OFF_MARK "#off "

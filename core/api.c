@@ -8,7 +8,8 @@
  *   POST /api/repo/remove?index=N        remove one
  *   POST /api/repo/switch?index=N&on=1|0 use a repository, or keep it in the list without reading it
  *   POST /api/repo/branch?index=N&name=B look at another branch of a GitHub repository
- *   POST /api/install?repo=N&id=0x...    install or update an app; &version=V: the older version with this number
+ *   POST /api/install?repo=N&id=0x...    install or update an app; &version=V: the older version with this number;
+ *                                        &replace=1: also in the place of another app that has its ID
  *   POST /api/uninstall?id=0x...         remove an app the Store installed
  *   POST /api/allow?on=1|0               permit outgoing web connections in the unit's firewall, or stop
  *   POST /api/ihu?version=3.2            which IHU it is, where the hardware leaves two open
@@ -144,7 +145,7 @@ static void handle(int s)
         !query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");
     else {
       if (!query(q, "version", arg, sizeof arg) || !st_parse_u32(arg, &n)) n = 0;
-      result(&out, store_start_install(v, id, n) ? "Another job is running." : 0);
+      result(&out, store_start_install(v, id, n, query(q, "replace", arg, sizeof arg) && st_eq(arg, "1")) ? "Another job is running." : 0);
     }
   } else if (st_eq(path, "/api/uninstall")) {
     if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");

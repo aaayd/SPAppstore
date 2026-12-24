@@ -14,7 +14,9 @@ How SPAppstore works, what has been tested and how to work on it. To install it,
   in `\SD\Qt\APPICON` and `\SD\Qt\OTAICON`.
 * It installs only to a PackageID that is free, or that the Store itself installed
   earlier (it keeps a record in its own data folder). Factory apps, and apps put
-  on the unit by other tools, are never replaced or removed.
+  on the unit by other tools, are never replaced or removed. Another app that
+  has the ID of an installed one is not offered as its update: the user is
+  warned, and only on their word it takes that app's place, without its data.
 * It patches no firmware. It hands an app to the unit's own app manager,
   QtArbiter, so that it is there without a restart. If QtArbiter does not take
   it, the Store puts the files into place itself and the app appears after the
@@ -132,7 +134,7 @@ updates. [updating.md](updating.md) has the steps on the unit and what is still 
 
 | | |
 |---|---|
-| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 280 checks |
+| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 297 checks |
 | Service HTTPS against real sites, including expired, wrong-host and self-signed certificates | tested on a PC |
 | Deployment VBF writer | rebuilds VBFs that a car has installed **byte for byte**; its own output is read back by two independent readers |
 | Repository tool: `add`, `remove`, `check` of a folder and of a published repository, `test` | tested on a PC, in the same self-test |

@@ -7,7 +7,7 @@ certificate authority, then drives it through the same API the QML view uses:
 add a repository, refresh, install, update, refuse bad packages, uninstall.
 
   python tests/selftest.py          every part, side by side (about a minute)
-  python tests/selftest.py <part>   one of them: store, network, selfupdate, ihu, arbiter, handover, branches, versions, pictures, autostart, updates, betas
+  python tests/selftest.py <part>   one of them: store, network, selfupdate, ihu, arbiter, handover, branches, versions, pictures, autostart, updates, betas, conflicts
 
 The screen has a test of its own, tests/screen.py. Needs the `openssl` command (Git for Windows ships one). Nothing leaves the PC."""
 import importlib

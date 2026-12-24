@@ -72,10 +72,11 @@ void store_state_json(st_buf *b)
   sb_str(b, "],\"apps\":[");
   for (i = 0; i < g_st.napps; i++) {
     st_app *a = &g_st.apps[i];
-    st_inst *s = store_installed(a->id);
+    st_inst *s = store_installed(a->id), *other = store_conflict(a, g_st.repos[a->repo].url);
     const char *state = "available";
     app_root(root, sizeof root, a->id);
     if (a->id == ST_STORE_ID) state = "self";
+    else if (other) state = "conflict";                /* another app has its ID */
     else if (s) state = (a->version_code > s->version_code) ? "update" : "installed";
     else if (pl_exists(root)) state = "foreign";
     sb_fmt(b, "%s{\"repo\":%u,\"id\":\"0x%08X\",\"size\":%u,\"versionCode\":%u,\"state\":\"%s\",\"name\":",
@@ -87,8 +88,9 @@ void store_state_json(st_buf *b)
     ihu_text(a->ihu, label, sizeof label);
     sb_fmt(b, ",\"supported\":%s,\"madeFor\":%s,\"ihu\":\"%s\"", ihu_ok(a) ? "true" : "false", ihu_made_for(a) ? "true" : "false", a->ihu == IHU_ALL ? "" : label);
     sb_str(b, ",\"installedVersion\":"); sb_json(b, s ? s->version : "");
+    sb_str(b, ",\"conflict\":"); sb_json(b, other ? other->name : "");
     versions_json(b, "versions", a->repo, a->id);
-    icon_json(b, a, s);
+    icon_json(b, a, other ? 0 : s);
     sb_str(b, "}");
   }
   sb_str(b, "],\"installed\":[");

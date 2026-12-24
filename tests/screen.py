@@ -75,7 +75,7 @@ class Service(http.server.BaseHTTPRequestHandler):
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
             "repos": [{"index": 0, "on": svc.get("on", True), "apps": 1, "loaded": not bad, "url": "u", "label": "a/b", "name": "n", "branch": svc["branch"], "defaultBranch": "main", "noBranches": False, "branches": svc.get("branches", ["main"]), "error": "Cannot reach x" if bad else ""}],
             "apps": [{"repo": 0, "id": "0x%x" % (i + 1), "size": 1, "versionCode": 1, "state": svc.get("state", "available"), "name": "A", "version": "1", "summary": "", "author": "",
-                      "installedVersion": "", "supported": True, "madeFor": not svc["any"], "ihu": "", "icon": svc.get("icon", ""), "versions": svc.get("versions", [])} for i in range(svc.get("many", 1))],
+                      "installedVersion": "", "conflict": "B" if svc.get("state") == "conflict" else "", "supported": True, "madeFor": not svc["any"], "ihu": "", "icon": svc.get("icon", ""), "versions": svc.get("versions", [])} for i in range(svc.get("many", 1))],
             "installed": [{"id": "0x1", "name": "A", "version": "1", "versionCode": 1, "icon": svc.get("icon", ""), "repo": "u", "repoLabel": "a/b"}] if svc["installed"] else []})
 
 
@@ -444,6 +444,24 @@ def main():
     check("it asks first", "Update A 1?" in texts(plane), texts(plane))
     tap("Yes")
     check("and then updates the app", "/api/install?repo=0&id=0x1" in svc["posts"], svc["posts"][-3:])
+    wait(2)
+    [c for c in store.childItems() if c.property("selfUpdate") is not None][0].setProperty("visible", False)
+    svc["state"] = "conflict"                               # another app with its ID is installed
+    wait(2)
+    b = buttons(plane, "Install")
+    check("one with the ID of another app offers no update, and says what it conflicts with", len(b) == 1 and b[0].property("active") and not buttons(plane, "Update") and
+          any(t.startswith("Conflicts with B") for t in texts(plane)), texts(plane))
+    tap("Install")
+    t = texts(plane)
+    check("it warns before it replaces that app", "This conflicts with an installed app" in t and any("B and its saved data are deleted" in x for x in t) and
+          "Replace" in t and "Yes" not in t, t)
+    picture("app-conflict")
+    n = len(svc["posts"])
+    tap("Cancel")
+    check("and Cancel leaves all as it is", not any("install" in p for p in svc["posts"][n:]), svc["posts"][n:])
+    tap("Install")
+    tap("Replace")
+    check("Replace says so to the service", "/api/install?repo=0&id=0x1&replace=1" in svc["posts"][n:], svc["posts"][n:])
     wait(2)
     [c for c in store.childItems() if c.property("selfUpdate") is not None][0].setProperty("visible", False)
     svc.update(state="available", newest=False)

@@ -97,12 +97,14 @@ const char *store_repo_branch(u32 idx, const char *branch);     /* look at anoth
 const char *store_set_ihu(const char *version);       /* the user says which one it is; 0, or why not */
 const char *store_ihu_any(int on);                    /* switches the check of apps' IHU versions off or on */
 int store_start_refresh(void);
-int store_start_install(u32 repo, u32 id, u32 version);     /* version: the number of an older one; 0 = the one listed */
+int store_start_install(u32 repo, u32 id, u32 version, int replace);     /* version: the number of an older one; 0 = the one listed.
+                                         replace: also in the place of another app with its ID */
 int store_start_uninstall(u32 id);    /* also while a refresh runs, which then goes on unseen */
 void store_finish_update(void);       /* at the start of the service: see selfupdate.c */
 const char *store_channel_set(const char *name);       /* updates from a beta, or "": from the full releases; 0, or why not */
 int store_start_selfupdate(u32 version);   /* download the newer Store, or the older one with this number, and hand over to it */
 st_inst *store_installed(u32 id);     /* the record of an app the Store installed, or 0 */
+st_inst *store_conflict(const st_app *a, const char *repo_url);     /* the installed app that has its ID and is another one, or 0 */
 void store_state_json(st_buf *b);
 int store_save_logs(char *said, u32 cap);             /* to a USB stick (logs.c); 0: saved, and "said" says where */
 u32 store_manifest_version(const char *path);         /* ApplicationVersion of a ManifestFile.ini; 0 = none */
