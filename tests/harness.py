@@ -16,7 +16,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
-SDK = os.path.join(APP, "sdk")
+SDK = os.path.join(APP, "ihu", "openihu")
 REPO_TOOL = [sys.executable, os.path.join(APP, "tools", "repo-tool.py")]
 QUIET = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SVC = os.path.join(APP, "build", "host", "storesvc.exe")
@@ -181,7 +181,7 @@ def store_version():
 
 
 def make_pkg(folder, pid, name, version, extra=None):
-    """an app folder with a manifest from sdk/tools/ihu-manifest.py"""
+    """an app folder with a manifest from ihu/openihu/tools/ihu-manifest.py"""
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(os.path.join(folder, "qml", "parts"))
     conf = os.path.join(folder, "app.conf")

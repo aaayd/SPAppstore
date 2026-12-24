@@ -103,7 +103,7 @@ qml/...
 app_pane.png, icon.png, mini.png, tile_icon.png
 ```
 
-`sdk/tools/ihu-manifest.py app.conf ManifestFile.ini` writes the manifest from
+`ihu/openihu/tools/ihu-manifest.py app.conf ManifestFile.ini` writes the manifest from
 a short settings file; this project's own `app.conf` is an example.
 
 `store.json` lets the package describe itself, so that `add` needs no options:

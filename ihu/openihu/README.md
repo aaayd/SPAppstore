@@ -1,4 +1,4 @@
-# sdk/
+# openihu/
 
 Third-party files SPAppstore builds with, copied unmodified from the OpenIHU SDK
 v0.1 (commit 86e343f), MIT licence (see `LICENSE` in this folder):

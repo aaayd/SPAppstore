@@ -54,8 +54,8 @@ The finished VBF is in `build/car/`. Install it with the steps above.
 [PolyForm Noncommercial 1.0.0](LICENSE.md): use it, change it and pass it on for any noncommercial purpose. Selling it, or
 copies or changed versions of it, is not allowed. The source can be read by anyone, but this is not an "open source" licence.
 
-It does not cover the apps in anyone's repository: those are separate programs under their authors' own terms. The samples
-and the code by others keep their own licences ([THIRD-PARTY.md](THIRD-PARTY.md)).
+It does not cover the apps in anyone's repository: those are separate programs under their authors' own terms. The code
+by others keeps its own licences ([THIRD-PARTY.md](THIRD-PARTY.md)).
 
 ## Credits
 

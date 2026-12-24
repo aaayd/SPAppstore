@@ -6,7 +6,7 @@
 
 Mozilla's list of certificate authorities, under the Mozilla Public License 2.0: <https://www.mozilla.org/MPL/2.0/>.
 
-## OpenIHU SDK (`sdk/`)
+## OpenIHU SDK (`ihu/openihu/`)
 
     MIT License
     

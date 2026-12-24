@@ -21,7 +21,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SDK = os.path.join(HERE, "sdk")     # start-up code, CE declarations and post-link tools (see sdk/README.md)
+SDK = os.path.join(HERE, "ihu", "openihu")     # start-up code, CE declarations and post-link tools (see its README.md)
 OUT = os.path.join(HERE, "build")
 BUILD = "dev"                       # the car set's version letters, set by car()
 BEARSSL_GIT = "https://www.bearssl.org/git/BearSSL"

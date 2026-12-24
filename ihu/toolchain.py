@@ -2,7 +2,7 @@
 
 Compiles and links Windows CE 7 Thumb-2 programs with zig's bundled clang,
 lld-link, dlltool and ar: the compiler flags, the import-thunk scheme and the
-post-link fix-ups that the unit's loader needs (see sdk/README.md for where
+post-link fix-ups that the unit's loader needs (see openihu/README.md for where
 they come from). Runs on Windows with no make. Everything it generates goes
 under the build folder."""
 import os

@@ -50,10 +50,9 @@ core/           api.c (what the screen talks to), main.c
 view/           main.cpp, shell.cpp (the HMI), network.cpp (the network permit), self_install.cpp, stick_logs.cpp
 qml/            Store.qml (state and requests) and one file for each part of the screen
 ihu/            the unit's compiler set-up, import lists and manifest
-sdk/            third-party files for building for the unit
+ihu/openihu/    the few files of the OpenIHU SDK that the build needs
 tools/          repo-tool.py (for repository makers), deploy-vbf.py, preview.py (the Store in a window on a PC)
 tests/          selftest.py and its parts, screen.py
-samples/        the source of the sample apps
 ```
 
 ## Build
