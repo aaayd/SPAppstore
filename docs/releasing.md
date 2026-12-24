@@ -11,16 +11,16 @@ is added to it (`tools/ci-version.py`). All branches share the one count:
 
 | | in `app.conf` | build 12, of `main` | build 13, of `beta/carplay` |
 |---|---|---|---|
-| What people see | `VersionName = 1.0.1` | 1.0.13 | 1.0.14-carplay |
-| What cars compare | `Version = 1001` | 1013 | 1014 |
-| USB version letters | after `BI` | `BU` | `BV` |
+| What people see | `VersionName = 1.0.2` | 1.0.14 | 1.0.15-carplay |
+| What cars compare | `Version = 1002` | 1014 | 1015 |
+| USB version letters | after `BJ` | `BV` | `BW` |
 
 Nothing is committed back, so there is nothing to pull. A failed build leaves a gap, which is fine.
 
 For a bigger step, change both lines in `app.conf`, and never lower `Version`: `1.1.0` with `1100`, for example.
 
 **Use these builds in the car, not ones made by hand.** A VBF made on a PC takes letters that an automatic build may get
-as well, and a car refuses letters it already has. The letters last for 641 builds.
+as well, and a car refuses letters it already has. The letters last for 640 builds.
 
 ## Beta branches
 
