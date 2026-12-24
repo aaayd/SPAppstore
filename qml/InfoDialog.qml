@@ -45,7 +45,7 @@ Rectangle {
                     Text { width: parent.width; elide: Text.ElideRight; color: M.text; font.pixelSize: 24 * u
                            text: "Updates from: " + (store.upd.channel ? store.upd.channel + " (beta)" : "Releases") }
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 20 * u
-                           text: "Betas are the newest builds of a branch. They may not work." }
+                           text: "You are on the test beta." }
                 }
                 StoreButton {
                     u: info.u
