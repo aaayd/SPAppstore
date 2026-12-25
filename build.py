@@ -93,6 +93,7 @@ def host():
     br_objs = compile_all(cc, ["-O2", "-w"] + inc, sorted(glob.glob(os.path.join(br, "src", "**", "*.c"), recursive=True)),
                           os.path.join(out, "bearssl"), "the PC (BearSSL)")
     name, code = version()
+    name = name.split("-")[0]                               # the tests count on a release, also in a build of a beta
     # "next" is this very service calling itself a later version: what the self-update test updates to
     for sub, ver in (("host", (name, code)), ("host-next", (name + "-next", code + 1000))):
         d = os.path.join(OUT, sub)

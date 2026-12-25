@@ -30,9 +30,9 @@ def run(certs):
         os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "refs"), "wb").write(b"".join(b"0000" if l is None else b"%04x" % (len(l) + 4) + l for l in lines) + b"0000")
     feed("", (here, "7.0"))
-    feed("beta-main", (low, "6.9"), (high, "8.0"))
+    feed("beta-next", (low, "6.9"), (high, "8.0"))
     feed("beta-fast", (low, "6.9-fast"))
-    refs("refs/tags/beta-fast", "refs/tags/beta-main")
+    refs("refs/tags/beta-fast", "refs/tags/beta-next")
     serve(web, WEB_PORT, os.path.join(certs, "good-srv.pem"), os.path.join(certs, "good-srv.key"))
 
     root = os.path.join(WORK, "unit")
@@ -72,7 +72,7 @@ def run(certs):
         check("betas: at first updates come from the releases", s["update"]["canBeta"] and s["update"]["channel"] == "" and s["update"]["channels"] == [], s["update"])
         check("betas: one that is not known cannot be chosen", not api("/api/channel?name=main", post=True)["ok"])
         u = job("/api/refresh")["update"]
-        check("betas: the ones there are get listed, and nothing else", u["channels"] == ["fast", "main"] and u["error"] == "", u)
+        check("betas: the ones there are get listed, and nothing else", u["channels"] == ["fast", "next"] and u["error"] == "", u)
         check("betas: they are not offered to those who did not choose one", not u["available"] and u["newestCode"] == code and u["older"] == [], u)
         check("betas: a name from outside the list is refused", not api("/api/channel?name=" + urllib.parse.quote("../x"), post=True)["ok"])
 
@@ -86,22 +86,43 @@ def run(certs):
         restart()
         job("/api/refresh")                              # as the screen does when it is opened: the betas are known from then on
 
-        r, u = choose("main")
-        check("betas: from one to another", r["ok"] and u["available"] and u["version"] == "8.0" and u["channel"] == "main", (r, u, busy))
+        r, u = choose("next")
+        check("betas: from one to another", r["ok"] and u["available"] and u["version"] == "8.0" and u["channel"] == "next", (r, u, busy))
         check("betas: the newer build goes in as an update", becomes(b"HIGH", "/api/selfupdate"))
         u = restart()["update"]
         u = job("/api/refresh")["update"]
-        check("betas: its earlier builds can be gone back to", u["channel"] == "main" and not u["available"] and [o["version"] for o in u["older"]] == ["6.9"], u)
+        check("betas: its earlier builds can be gone back to", u["channel"] == "next" and not u["available"] and [o["version"] for o in u["older"]] == ["6.9"], u)
 
         r, u = choose("")
         check("betas: and back to the releases", r["ok"] and u["channel"] == "" and not u["available"] and [o["version"] for o in u["older"]] == ["7.0"], u)
         choose("fast")
         shutil.rmtree(os.path.join(web, "beta-fast"))
-        refs("refs/tags/beta-main")
+        refs("refs/tags/beta-next")
         u = job("/api/refresh")["update"]
-        check("betas: one that is gone says so", "not there any more" in u["error"] and u["channels"] == ["main"] and u["channel"] == "fast", u)
+        check("betas: one that is gone says so", "not there any more" in u["error"] and u["channels"] == ["next"] and u["channel"] == "fast", u)
         r, u = choose("")
         check("betas: and can be left", r["ok"] and u["error"] == "" and u["channel"] == "", u)
+
+        # which one a build starts with: the service here is that of the beta "next"
+        def put(package, *gone):
+            """another build, as from a USB stick, which leaves the data alone"""
+            stop_services()
+            time.sleep(0.5)
+            shutil.rmtree(app)
+            shutil.copytree(package, app)
+            for f in gone:
+                if os.path.exists(os.path.join(app, "..", "data", f)):
+                    os.remove(os.path.join(app, "..", "data", f))
+            subprocess.Popen(cmd, **QUIET)
+            return state()["update"]["channel"]
+        check("own channel: leaving the beta is kept, also in a build of that beta", restart()["update"]["channel"] == "")
+        check("own channel: a release over it takes its updates from the releases", put(here) == "")
+        check("own channel: a build of a beta over a release takes them from that beta", put(high) == "next")
+        check("own channel: also after another start", restart()["update"]["channel"] == "next")
+        check("own channel: a release over that goes back to the releases", put(here) == "" and restart()["update"]["channel"] == "")
+        check("own channel: a beta in a car that had no Homebrew", put(high, "channel.txt", "build.txt") == "next")
+        check("own channel: a release over a beta from before 1.1.0", put(here, "build.txt") == "")
+        check("own channel: a release in a car that had no Homebrew", put(here, "channel.txt", "build.txt") == "")
     finally:
         stop_services()
         time.sleep(0.5)

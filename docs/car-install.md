@@ -87,7 +87,7 @@ over 1.0.0; Homebrew went on working.
 So for a unit that has Homebrew, update inside the app, or build the other kind:
 
 ```sh
-python build.py car BM update   # build/car/Homebrew_v1.0.5_update.vbf
+python build.py car <XX> update   # build/car/Homebrew_v1.1.0_update.vbf
 ```
 
 It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when the

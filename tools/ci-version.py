@@ -3,15 +3,18 @@
 
   python tools/ci-version.py <build number> [branch]
 
-app.conf holds the version that the builds count on from. Build number 12 of 1.0.5 (Version 1005) is 1.0.17, with
-Version 1017 and the USB version letters 12 after FIRST. A build of the branch beta/<name> is 1.0.17-<name>. It writes the first two into app.conf (not committed) and
-prints all three and the beta it belongs to, also to $GITHUB_OUTPUT. GitHub's build number only ever goes up, so no version comes twice."""
+app.conf holds a version, say 1.1.0 (Version 1100), and BASE_BUILD below the number of the build that gets exactly
+that. Every later build is one higher: 1.1.1 (1101), 1.1.2 ... on main, 1.1.1-<name> on the branch beta/<name>. The USB
+version letters are as many after FIRST as the build number says. This writes the version into app.conf (not committed)
+and prints it with the letters and the beta it belongs to (none: a release), also to $GITHUB_OUTPUT. GitHub's build
+number only ever goes up, so no version and no letters come twice."""
 import os
 import re
 import sys
 
 CONF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.conf")
-FIRST = "BM"                        # the last letters used by hand
+FIRST = "BM"                        # the last letters used by hand: never change this
+BASE_BUILD = 1                      # the build that gets the version in app.conf as it is
 
 
 def letters(n):
@@ -26,7 +29,7 @@ def main():
         sys.exit(__doc__)
     n = int(sys.argv[1])
     branch = sys.argv[2] if len(sys.argv) > 2 else "main"
-    beta = branch[5:] if branch.startswith("beta/") else "main"
+    beta = branch[5:] if branch.startswith("beta/") else ""
     if branch.startswith("beta/") and (not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,13}", beta) or beta == "main"):
         sys.exit("a beta branch is beta/<name>, where the name is up to 14 of a-z, 0-9 and -, and not main")
     with open(CONF, encoding="utf-8", newline="") as f:
@@ -35,8 +38,11 @@ def main():
     name = re.search(r"(?m)^VersionName\s*=\s*(\d+)\.(\d+)\.(\d+)", text)
     if not code or not name:
         sys.exit("app.conf needs Version = <number> and VersionName = <a.b.c>")
-    out = {"name": "%s.%s.%d" % (name.group(1), name.group(2), int(name.group(3)) + n) + ("" if beta == "main" else "-" + beta),
-           "code": str(int(code.group(1)) + n), "letters": letters(n), "beta": beta}
+    step = n - BASE_BUILD
+    if step < 0:
+        sys.exit("build %d comes before BASE_BUILD (%d) in tools/ci-version.py" % (n, BASE_BUILD))
+    out = {"name": "%s.%s.%d" % (name.group(1), name.group(2), int(name.group(3)) + step) + ("-" + beta if beta else ""),
+           "code": str(int(code.group(1)) + step), "letters": letters(n), "beta": beta}
     # the later one first, so that the other's place stays right
     for m, start, value in sorted(((code, code.start(1), out["code"]), (name, name.start(1), out["name"])), key=lambda x: -x[1]):
         text = text[:start] + value + text[m.end():]

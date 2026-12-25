@@ -4,7 +4,7 @@ The Store updates itself from one address, its **update source**: the files of t
 [latest full release](https://github.com/aaayd/SPAppstore/releases/latest) on GitHub. One of them, `spappstore.json`, is an
 ordinary index (see [repositories.md](repositories.md)) that lists the Store under its own PackageID, `0x000000C1`; another
 is the package. GitHub's address for "latest" passes over pre-releases, so a unit is only offered what was made a full
-release, or the builds of a beta branch once somebody chose that beta on the info page. How to make either:
+release. A build of a beta branch looks at that beta instead, and either can be changed on the info page. How to make either:
 [releasing.md](releasing.md).
 
 The update source is fixed when the Store is built, in `update-repo.txt`. It is

@@ -23,17 +23,30 @@ int channel_possible(void) { char name[200]; return project(name, sizeof name); 
 
 static int name_ok(const char *s) { return st_len(s) < sizeof g_st.channel && safe_ref(s) && !st_find(s, "/"); }
 
+/* A build of beta/<name> has "-<name>" in its version and takes its updates from that beta; a release takes them from
+ * the releases. That is so from the first start of a build of another kind than the one before it, however it got here.
+ * What the user chooses after that stays, through all later builds of the same kind. <data>\\build.txt has the kind of
+ * the build that ran last: the beta's name, or "-" for a release. */
 void channel_load(void)
 {
-  char path[300], *text;
+  char path[300], kind_path[300], kind[sizeof g_st.channel] = "-", *text, *last;
+  const char *own = ST_VERSION;
   u32 size = 0;
+  if (!channel_possible()) return;
+  while (*own && *own != '-') own++;
+  if (*own && name_ok(own + 1)) st_copy(kind, sizeof kind, own + 1);
   data_path(path, sizeof path, "channel.txt");
+  data_path(kind_path, sizeof kind_path, "build.txt");
   text = pl_read_all(path, &size, 256);
-  if (text && text[0] && name_ok(text) && channel_possible()) {
-    st_copy(g_st.channel, sizeof g_st.channel, text);
-    pl_log("Store updates come from the beta %s", g_st.channel);
+  last = pl_read_all(kind_path, &size, 256);
+  if (text && text[0] && name_ok(text)) st_copy(g_st.channel, sizeof g_st.channel, text);
+  if (!st_eq(last ? last : g_st.channel, kind)) {     /* no build.txt: new here, or after a build before 1.1.0, all of which were betas */
+    st_copy(g_st.channel, sizeof g_st.channel, kind[0] == '-' ? "" : kind);
+    if (g_st.channel[0] ? pl_write_all(path, kind, st_len(kind)) : (pl_exists(path) && pl_delete(path))) pl_log("could not save where updates come from");
   }
-  pl_free(text);
+  if ((!last || !st_eq(last, kind)) && pl_write_all(kind_path, kind, st_len(kind))) pl_log("could not save the kind of this build");
+  pl_free(text); pl_free(last);
+  pl_log("Store updates come from %s%s", g_st.channel[0] ? "the beta " : "the releases", g_st.channel);
 }
 
 /* the address of the index to look in now */
