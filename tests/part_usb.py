@@ -132,6 +132,18 @@ def run(certs):
             shutil.copy(os.path.join(stick, "two.vbf"), os.path.join(deep, "deep.vbf"))
             u = look()
             check(tag + "the folders are listed in order, without the PC's own", (u["dir"], u["folders"]) == ("", ["Another", "folder", "zoo"]) and [f["file"] for f in u["files"]] == ["a file.VBF", "two.vbf"], u)
+            enter("zoo")                                         # nothing in it: read faster than the clock ticks that the looks are numbered by
+            quick = []
+            for _ in range(40):
+                api("/api/usb/look", post=True)
+                while True:
+                    u = api("/api/state")["usb"]
+                    if not u["looking"]:
+                        break
+                quick.append(u["look"])
+            check(tag + "every look has a number of its own", len(set(quick)) == len(quick), quick)
+            look("?up=1")
+            u = look()
             u = enter("folder")
             check(tag + "a folder is opened", (u["dir"], u["folders"], u["files"]) == ("folder", ["B\u00fccher"], []), u)
             u = enter("B\u00fccher")

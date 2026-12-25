@@ -118,12 +118,15 @@ static void look_thread(void *arg)
   usb_file *old;
   usb_dir *oldd;
   char dir[300], root[40], at[DIR_CAP];
-  u32 k, i, look = pl_ticks() | 1u;
+  u32 k, i, look = pl_ticks() | 1u;                     /* from the clock: also another one than before a restart */
   (void)arg;
   memset(&c, 0, sizeof c);
   c.f = pl_alloc(FILES_MAX * sizeof *c.f);
   c.d = pl_alloc(DIRS_MAX * sizeof *c.d);
-  pl_lock(); st_copy(at, sizeof at, g_usb.next); pl_unlock();
+  pl_lock();
+  st_copy(at, sizeof at, g_usb.next);
+  if (g_usb.look && (int)(look - g_usb.look) <= 0) look = g_usb.look + 2;      /* the clock stands still for up to 16 ms */
+  pl_unlock();
   data_path(dir, sizeof dir, "usb");
   pl_rmtree(dir);
   sticks_find(&sticks);

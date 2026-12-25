@@ -21,12 +21,17 @@ static int g_permit;
 
 static int g_unit_started;                            /* by the unit, not by the Store itself */
 
+static void say_start(int installer)
+{
+  pl_log("SPAppstore service " ST_VERSION " build " ST_BUILD " starting%s; app folder %s", installer ? " as the update installer" : g_unit_started ? " (by the unit)" : " (by the Store)", g_st.app_dir);
+}
+
 /* 1: the process must end now (another one takes over); 0: there is nothing to do here */
 static int start(const char *root, const char *app_dir, u16 port, int installer)
 {
   char path[300];
   u32 i, last = 0;
-  int handover;
+  int handover, logs;
   pl_init(root);
   memset(&g_st, 0, sizeof g_st);
   g_st.slow = g_slow;
@@ -39,8 +44,8 @@ static int start(const char *root, const char *app_dir, u16 port, int installer)
   st_copy(g_st.icon_root, sizeof g_st.icon_root, "\\SD\\Qt");
   pl_mkdirs(g_st.data_dir);
   st_fmt(path, sizeof path, "%s\\store.log", g_st.data_dir);
-  pl_log_open(path);
-  pl_log("SPAppstore service " ST_VERSION " build " ST_BUILD " starting%s; app folder %s", installer ? " as the update installer" : g_unit_started ? " (by the unit)" : " (by the Store)", g_st.app_dir);
+  logs = pl_log_open(path) == 0;
+  say_start(installer);
 
   /* One service at a time. A process started to take over from another (an
    * update) finds the handover file and waits for that one to end. */
@@ -51,6 +56,11 @@ static int start(const char *root, const char *app_dir, u16 port, int installer)
     pl_sleep(200);
   }
   pl_delete(path);
+  if (!logs) {                                        /* the one before had the log until it ended, which takes a moment */
+    st_fmt(path, sizeof path, "%s\\store.log", g_st.data_dir);
+    for (i = 0; i < 10 && pl_log_open(path); i++) pl_sleep(100);
+    say_start(installer);
+  }
   if (installer) { update_installer(); return 1; }
   arbiter_restore();
   if (update_on_start()) return 1;

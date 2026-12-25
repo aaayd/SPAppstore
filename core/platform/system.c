@@ -80,18 +80,19 @@ int pl_thread(void (*fn)(void *), void *arg)
 
 /* ---- log -------------------------------------------------------------------- */
 
-void pl_log_open(const char *path)
+int pl_log_open(const char *path)
 {
   wchar_t w[MAX_PATH * 2];
-  if (!wpath(path, w, MAX_PATH * 2)) return;
+  if (!wpath(path, w, MAX_PATH * 2)) return -1;
   g_log = CreateFileW(w, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-  if (g_log == INVALID_HANDLE_VALUE) return;
+  if (g_log == INVALID_HANDLE_VALUE) return -1;
   if (GetFileSize(g_log, 0) > 256u * 1024u) {      /* start again rather than grow without end */
     CloseHandle(g_log);
     g_log = CreateFileW(w, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (g_log == INVALID_HANDLE_VALUE) return;
+    if (g_log == INVALID_HANDLE_VALUE) return -1;
   }
   SetFilePointer(g_log, 0, 0, FILE_END);
+  return 0;
 }
 
 void pl_log(const char *fmt, ...)
