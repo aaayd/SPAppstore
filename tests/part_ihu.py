@@ -29,6 +29,18 @@ def own_words():
     check("VBF for a USB stick: one file, with the app for HDD3 and its icons for SD", len(files) == 1 and "M=02" in seen and
           0 < seen.find("P=HDD3\\deploytemp\\") < seen.find("app\\ManifestFile.ini") < seen.find("P=SD\\deploytemp\\")
           < seen.find("APPICON\\0x00000037001.png") < seen.find("OTAICON\\0x00000037001.png"), seen[-900:])
+    packed = os.path.join(WORK, "own-usb-pack")
+    subprocess.check_call([sys.executable, os.path.join(APP, "tools", "deploy-vbf.py"), "pack", app37, packed, "--usb-pack"], **QUIET)
+    other = os.path.join(packed, os.listdir(packed)[0])
+    seen = subprocess.run([sys.executable, os.path.join(APP, "tools", "deploy-vbf.py"), "info", other], capture_output=True, text=True).stdout
+    rows = [l for l in seen.splitlines() if l.startswith("module")]
+    check("VBF in vbf-usb-pack's container: DATA, not packed, one module for each file, the manifest first, only the app's folder",
+          "32218469" in seen and "DATA" in seen and "0x00\n" in seen and rows and all("B=CDDB " in r and "N=00000001" in r and
+          "P=HDD4\\z\\..\\..\\HDD3\\Qt\\0x00000037\\app\\" in r for r in rows)
+          and seen.splitlines()[seen.splitlines().index(rows[0]) + 1].endswith("  ManifestFile.ini"), seen[-900:])
+    usb_repo = os.path.join(WORK, "own-usb-repo")
+    subprocess.check_call(REPO_TOOL + ["init", usb_repo, "--name", "USB pack"], **QUIET)
+    check("VBF in vbf-usb-pack's container: `add` reads it", subprocess.call(REPO_TOOL + ["add", usb_repo, other, "--version", "1.0"], **QUIET) == 0)
     ok = subprocess.call(REPO_TOOL + ["add", own, vbf, "--version", "2.0", "--summary", "Was a VBF", "--ihu", "3.0", "--zip"], **QUIET) == 0
     a = listed().get("0x00000037", {})
     with zipfile.ZipFile(os.path.join(own, a.get("url", "x"))) as zf:

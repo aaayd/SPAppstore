@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
-      - run: python -m pip install --disable-pip-version-check ziglang==0.17.1 certifi==2026.2.25
+      - run: python -m pip install --disable-pip-version-check ziglang==0.17.1 certifi==2026.2.25 unicorn==2.1.4
       - id: bearssl
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -59,6 +59,7 @@ jobs:
           python build.py car "$LETTERS"
           mv build/*_update.vbf build/car/
           for f in build/car/*.vbf; do python tools/deploy-vbf.py info "$f"; done
+          python tests/emulate.py     # the unit's programs, on the processors of the IHU 3.0 and 3.2
           # The update for cars: the package and the index, which goes on from the last one of the same kind and so lists
           # the earlier builds as older versions.
           mkdir -p build/feed

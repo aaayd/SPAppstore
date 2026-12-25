@@ -7,7 +7,9 @@
   python build.py package   build/pkg: the app folder as it sits on the unit
   python build.py car <XX>  build/car: the one VBF for a USB stick; XX = new version
                             letters every time, higher than the last ones used. With "update" after it:
-                            for a unit that has Homebrew already (docs/car-install.md)
+                            for a unit that has Homebrew already (docs/car-install.md). With "usb-pack" after it:
+                            in the container of madboydwg's vbf-usb-pack
+  python build.py rescue <XX>  build/rescue: a VBF for a unit that restarts again and again (docs/car-install.md)
   python build.py release <XX> <folder>...  the files a GitHub release needs to be an update (docs/releasing.md)
   python build.py all       host + package
 
@@ -118,15 +120,23 @@ def build_tag(out):
     return path
 
 
-def ihu():
-    br = bearssl()
-    out = os.path.join(OUT, "ihu")
-    tag = build_tag(out)
+TOOLS = [os.path.join(HERE, "ihu", "toolchain.py")]         # other compiler flags: everything is compiled again
+
+
+def ihu_tools(out):
     tc = toolchain.Ihu(SDK, out)
     tc.imports("coredll", [os.path.join(SDK, "spec", "coredll.spec"), os.path.join(HERE, "ihu", "coredll_store.spec")])
     tc.imports("ws2", [os.path.join(HERE, "ihu", "ws2.spec")], prelude='#include "ihu_ws2_types.h"')
     tc.cxx_imports("qt", os.path.join(HERE, "view", "qt.imports"))
     tc.cxx_imports("qtcore", os.path.join(HERE, "view", "qtcore.imports"))
+    return tc
+
+
+def ihu():
+    br = bearssl()
+    out = os.path.join(OUT, "ihu")
+    tag = build_tag(out)
+    tc = ihu_tools(out)
 
     # service: C core + BearSSL, no C library
     br_flags = ["-w", "-DBR_USE_WIN32_RAND=0", "-DBR_USE_WIN32_TIME=0", "-DBR_USE_UNIX_TIME=0", "-DBR_USE_URANDOM=0",
@@ -134,17 +144,17 @@ def ihu():
                 "-I", os.path.join(HERE, "ihu", "libc"), "-I", os.path.join(br, "inc"), "-I", os.path.join(br, "src")]
     br_objs = compile_all(tc.cc, tc.cflags + br_flags,
                           sorted(glob.glob(os.path.join(br, "src", "**", "*.c"), recursive=True)),
-                          os.path.join(out, "bearssl"), "the IHU (BearSSL)")
+                          os.path.join(out, "bearssl"), "the IHU (BearSSL)", TOOLS)
     objs = compile_all(tc.cc, tc.cflags + CORE_INC + br_flags[1:] + ["-Wall", "-DST_IHU", "-include", tag, "-I", os.path.join(HERE, "ihu")] + version_flags(*version()),
                        CORE, os.path.join(out, "core"), "the IHU",
-                       CORE_H + [CONF, tag])
+                       CORE_H + [CONF, tag] + TOOLS)
     objs += compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-I", os.path.join(HERE, "view")],
-                        [os.path.join(HERE, "view", "svc_qt.cpp")], os.path.join(out, "view"), "the IHU (service registration)")
+                        [os.path.join(HERE, "view", "svc_qt.cpp")], os.path.join(out, "view"), "the IHU (service registration)", TOOLS)
     svc = tc.link("SPAppstoreService.exe", objs + br_objs, ["coredll", "ws2", "qtcore"])
 
     # view: the QML host, C++ against the unit's own Qt
     vobjs = compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-include", tag, "-I", os.path.join(HERE, "view")] + version_flags(*version()),
-                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, CONF])
+                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, CONF] + TOOLS)
     view = tc.link("SPAppstore.exe", vobjs, ["coredll", "qt"])
     return svc, view
 
@@ -191,16 +201,37 @@ def package():
     return pkg
 
 
-def car(sw_version, update=False):
+def car(sw_version, kind=""):
     """build/car: the VBF for a USB stick, with the app and its launcher icons. "update": for a unit that has Homebrew
-    already, whose running service cannot be written over"""
+    already, whose running service cannot be written over. "usb-pack": the app in vbf-usb-pack's container"""
     global BUILD
     BUILD = sw_version
     pkg = package()
     out = os.path.join(OUT, "car")
     shutil.rmtree(out, ignore_errors=True)
     subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "pack", pkg, out,
-                           "--sw-version", sw_version, "--app-version", version()[0]] + (["--update"] if update else []))
+                           "--sw-version", sw_version, "--app-version", version()[0]] + (["--" + kind] if kind else []))
+
+
+def rescue(sw_version):
+    """build/rescue: a small VBF that takes the place of a Homebrew that makes the unit restart. The manifest is the first
+    file and names no service, so the unit has nothing of Homebrew to start; both programs become one that does nothing"""
+    out = os.path.join(OUT, "rescue")
+    shutil.rmtree(out, ignore_errors=True)
+    tc = ihu_tools(os.path.join(out, "ihu"))
+    objs = compile_all(tc.cc, tc.cflags + ["-Wall"], [os.path.join(HERE, "ihu", "rescue.c")], os.path.join(out, "ihu", "obj"), "the rescue VBF")
+    objs += compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-I", os.path.join(HERE, "view")], [os.path.join(HERE, "view", "svc_qt.cpp")],
+                        os.path.join(out, "ihu", "obj"), "the rescue VBF")
+    exe = tc.link("rescue.exe", objs, ["coredll", "qtcore"])
+    pkg = os.path.join(out, "pkg")
+    os.makedirs(pkg)
+    conf = manifest.read_conf(CONF)
+    del conf["ServiceProcess1"]
+    manifest.write_manifest(conf, os.path.join(pkg, "ManifestFile.ini"))
+    for name in ("SPAppstoreService.exe", "SPAppstore.exe"):
+        shutil.copy(exe, os.path.join(pkg, name))
+    subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "pack", pkg, out,
+                           "--sw-version", sw_version, "--app-version", version()[0], "--rescue"])
 
 
 def release(letters, *folders):
@@ -234,7 +265,8 @@ if __name__ == "__main__":
     if cmd == "host": host()
     elif cmd == "ihu": ihu()
     elif cmd == "package": package()
-    elif cmd == "car" and len(sys.argv) > 2 and sys.argv[3:] in ([], ["update"]): car(sys.argv[2], len(sys.argv) > 3)
+    elif cmd == "car" and len(sys.argv) > 2 and sys.argv[3:] in ([], ["update"], ["usb-pack"]): car(*sys.argv[2:])
+    elif cmd == "rescue" and len(sys.argv) == 3: rescue(sys.argv[2])
     elif cmd == "release" and len(sys.argv) > 3: release(*sys.argv[2:])
     elif cmd == "all": host(); package()
     else: sys.exit(__doc__)

@@ -56,7 +56,7 @@ qml/            Store.qml (state and requests) and one file for each part of the
 ihu/            the unit's compiler set-up, import lists and manifest
 ihu/openihu/    the few files of the OpenIHU SDK that the build needs
 tools/          repo-tool.py (for repository makers), deploy-vbf.py, preview.py (the Store in a window on a PC)
-tests/          selftest.py and its parts, screen.py
+tests/          selftest.py and its parts, screen.py, emulate.py
 ```
 
 ## Build
@@ -69,6 +69,7 @@ cloned into `third_party/` on the first run.
 python build.py all        # PC service, unit executables, package folder
 python tests/selftest.py   # the end-to-end test (needs the openssl command)
 python tests/screen.py     # the screen, against a stand-in service (needs PySide6)
+python tests/emulate.py    # the unit's service on an emulated Cortex-A9 and A15 (needs unicorn 2)
 ```
 
 Results:

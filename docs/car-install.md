@@ -61,6 +61,49 @@ letter. That set is proven on the car. **The single file is not car-tested yet**
 of the two files, and several modules in one VBF is how sensus-capture's nine-module package is made.
 If the app installs without its launcher icon, the second module was not taken.
 
+## Compared with vbf-usb-pack
+
+Both are read by the same installer in the unit, and both only copy files and note a new version of one part:
+
+| | `build.py car <XX>` | vbf-usb-pack |
+|---|---|---|
+| Part, type | `31667039`, `EXE` (as Volvo's own Gracenote file) | `32218469`, `DATA` |
+| Data | LZSS (`0x10`) | as it is (`0x00`) |
+| Modules | one for the app, one for the icons | one for each file |
+| Writes to | the app's folder, `\SD\Qt\APPICON`, `\SD\Qt\OTAICON` | the app's folder only |
+
+`build.py car <XX> usb-pack` writes the second kind; for the same files it gives the same bytes as `vbf_pack.py`. It is not the
+default, because the test car (3.2) refused that container, and because the restarts on the 3.0 and 3.1 do not come from the
+container: the files had arrived, or nothing of Homebrew could have been started.
+
+## Processors: build for the Cortex-A9
+
+An IHU 3.0 is an R-Car H1 with a Cortex-A9, a 3.2 an R-Car H2 with a Cortex-A15. The A9 has no instruction for dividing whole
+numbers (`sdiv`, `udiv`) and no fused multiply (`vfma`). Up to 1.1.2 everything was built for the A15, and the service divides
+in its first log line: on an emulated A9 it ends right there with an invalid instruction, on an A15 it runs. The unit starts that
+service by itself after each start, which fits the restarts that owners report. It has not been confirmed with a log from such a
+unit, and the processor of the 3.1 is not known.
+
+`ihu/toolchain.py` now builds for the A9, with the division in `ihu/divide.s`, and stops the build when a program holds one of
+those instructions. The A15 runs the same programs.
+
+## A unit that keeps restarting
+
+**Not tried in a car yet.** `Homebrew_rescue.vbf` (`build.py rescue <XX>`, 11 kB) goes in the same way Homebrew did. Its
+first file is a manifest that names no service, so the unit has nothing of Homebrew to start by itself; the other two put a
+program that does nothing in the place of Homebrew's. It deletes nothing.
+
+1. FAT32 stick, only this file on it, in the root. Not `_update.vbf`: that kind needs the service that does not run.
+2. Put it in with the car off, then start the car and accept the update as soon as it is offered.
+3. Leave the stick in, lock the car, wait 5 minutes.
+4. When the unit stays on, leave Homebrew closed until there is a version for the 3.0 and 3.1.
+
+It can only work if the offer comes before the next restart. If it does not: **Settings, System, Factory reset**, if the unit
+stays up long enough for it. That erases personal data, and it is not known whether it removes `\HDD3\Qt`. After that it is a
+workshop with VIDA (an IHU software reload).
+
+The letters `<XX>` must be higher than those of the installed version and lower than those of the next release.
+
 ## Version letters — the thing that bites you
 
 > The unit skips a software part whose version it already has.

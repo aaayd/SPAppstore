@@ -150,6 +150,33 @@ def build(modules, part, sw_version, desc_b="CDDB_17_13_300", desc_v="050806110F
     return header_text(part, sw_version, zlib.crc32(body) & 0xFFFFFFFF, comment=comment).encode("latin-1") + body
 
 
+def build_usb_pack(files, sw_version, part="32218469"):
+    """files: [(folder on the unit, file name, bytes)]. The other container a unit's software download takes, byte for byte
+    as madboydwg's vbf_pack.py writes it: type DATA, nothing compressed, one module for each file, each block at address 0"""
+    def header(checksum, description=""):
+        return ("vbf_version = 2.5;\r\nheader {\r\n" + description + '    sw_part_number = "%s";\r\n    sw_version = "%s";\r\n'
+                "    sw_part_type = DATA;\r\n    data_format_identifier = 0x00;\r\n    ecu_address = 0x1201;\r\n"
+                "    file_checksum = 0x%08X;\r\n}" % (part, sw_version, checksum))
+
+    def block0(offsets):
+        text = "M=%02d,Z=%08X,W=001,V=0103110F1400" % (len(files), sum(len(d) for _, _, d in files))
+        for (folder, name, d), at in zip(files, offsets):
+            text += (",S=46,N=00000001,B=CDDB,L=%08X,A=00000000,C=%08X,P=%s,F=%s,a=%08X,l=%08X,i=00000000"
+                     % (len(d), zlib.crc32(d) & 0xFFFFFFFF, folder, name, at, len(d)))
+        rows = ["SPA_PPLICATION  "] + [text[i:i + 76] for i in range(0, len(text), 76)]
+        return (header(0, "    description = {\r\n" + ",\r\n".join('        "%s"' % r for r in rows) + "\r\n    };\r\n") + "\r\n").encode("ascii")
+
+    if len(files) > 99:
+        raise ValueError("this container names its modules with two digits: at most 99 files")
+    offsets, pos = [], len(header(0)) + 10 + len(block0([0] * len(files))) + 8
+    for _, _, d in files:
+        offsets.append(pos)
+        pos += len(d) + 10
+    inner = block0(offsets)
+    body = frame(0, inner, inner) + b"".join(frame(0, d, d) for _, _, d in files)
+    return header(zlib.crc32(body) & 0xFFFFFFFF).encode("ascii") + body
+
+
 def parse(vbf):
     """-> (header text, [(address, unpacked data, stored length)], descriptor fields, modules, header length)
     a module is its own fields and "files": [(F, a, l)]"""
@@ -237,9 +264,43 @@ def read_manifest(pkg):
     return int(get("PackageID"), 16), get("ApplicationName"), get("IconPath"), get("IconPathOTA")
 
 
+def write_checked(o, fname, vbf, modules):
+    """reads the VBF back and compares it with the modules it was made from, then writes it"""
+    _, _, got, payload = check(vbf)
+    if ([(m["P"], [f[0] for f in m["files"]]) for m in got] != [(base, [f[0] for f in fs]) for base, fs in modules]
+            or payload != [d for _, fs in modules for _, d in fs]):
+        sys.exit("self-check failed for " + fname)
+    os.makedirs(o.out, exist_ok=True)
+    open(os.path.join(o.out, fname), "wb").write(vbf)
+    print("wrote %s: part %s%s, %d files, %d bytes" % (fname, re.search(rb'sw_part_number = "(\d+)"', vbf).group(1).decode(), o.sw_version, len(payload), len(vbf)))
+
+
+def app_files(pkg):
+    """[(path in the app folder, bytes)], the manifest first"""
+    found = []
+    for root, dirs, fs in os.walk(pkg):
+        dirs.sort()
+        for f in sorted(fs):
+            p = os.path.join(root, f)
+            found.append((os.path.relpath(p, pkg).replace("/", "\\"), open(p, "rb").read()))
+    return sorted(found, key=lambda f: f[0] != "ManifestFile.ini")
+
+
 def cmd_pack(o):
     pid, name, icon, icon_ota = read_manifest(o.pkg)
     tag = re.sub(r"[^A-Za-z0-9]", "", name)[:8] or "App"
+    if o.usb_pack:
+        # no icons for SD: that container's packages write to the app's own folder only
+        files = []
+        for rel, data in app_files(o.pkg):
+            folder, _, base = rel.rpartition("\\")
+            files.append(("HDD4\\z\\..\\..\\HDD3\\Qt\\0x%08X\\app\\" % pid + (folder + "\\" if folder else ""), base, data))
+        write_checked(o, "%s_v%s_usb-pack.vbf" % (tag, o.app_version), build_usb_pack(files, o.sw_version), [(p, [(n, d)]) for p, n, d in files])
+        return
+    if o.rescue:
+        modules = [("HDD3\\deploytemp\\", [("..\\Qt\\0x%08X\\app\\%s" % (pid, rel), data) for rel, data in app_files(o.pkg)])]
+        write_checked(o, "%s_rescue.vbf" % tag, build(modules, o.part, o.sw_version, desc_b=o.desc_b, desc_v=o.desc_v), modules)
+        return
     keep = ("Keeps \\HDD3\\Qt\\0x%08X\\data in place." % pid).encode()
     app = []
     # --update: Homebrew is on the unit and its service runs, so its program cannot be written over. The files go to where
@@ -265,13 +326,7 @@ def cmd_pack(o):
         del modules[1]                                     # the service puts its own icons into place
     fname = "%s_v%s%s.vbf" % (tag, o.app_version, "_update" if o.update else "")
     vbf = build(modules, o.part, o.sw_version, desc_b=o.desc_b, desc_v=o.desc_v)
-    _, _, got, payload = check(vbf)                        # read it back before it is written
-    if ([(m["P"], [f[0] for f in m["files"]]) for m in got] != [(base, [f[0] for f in fs]) for base, fs in modules]
-            or payload != [d for _, fs in modules for _, d in fs]):
-        sys.exit("self-check failed for " + fname)
-    os.makedirs(o.out, exist_ok=True)
-    open(os.path.join(o.out, fname), "wb").write(vbf)
-    print("wrote %s: part %s%s, %d files, %d bytes" % (fname, o.part, o.sw_version, len(payload), len(vbf)))
+    write_checked(o, fname, vbf, modules)
 
 
 def cmd_info(o):
@@ -317,6 +372,8 @@ def main():
     p.add_argument("--sw-version", default="AA", help="two letters, others than those installed last")
     p.add_argument("--app-version", default="0.1.0", help="only used in the file names")
     p.add_argument("--update", action="store_true", help="for a unit that has Homebrew: its service puts the files into place at its next start")
+    p.add_argument("--usb-pack", action="store_true", help="the container of madboydwg's vbf-usb-pack (DATA, part 32218469) instead")
+    p.add_argument("--rescue", action="store_true", help="the files of the folder and nothing else, the manifest first")
     p.add_argument("--desc-b", default="CDDB_17_13_300"); p.add_argument("--desc-v", default="050806110F00")
     p = sub.add_parser("info"); p.add_argument("vbf")
     p = sub.add_parser("unpack"); p.add_argument("vbf"); p.add_argument("out")

@@ -7,7 +7,9 @@ An app store for Volvo SPA Sensus head units. It shows up in the car as **Homebr
 repositories, then install, update and remove apps from the centre display.
 
 > [!CAUTION]
-> **Installing unofficial software can permanently damage your car's head unit.** This software is provided as is, with no warranty. You use it entirely at your own risk, and the authors accept no responsibility for any damage. So far it has been run on **one car** (an IHU 3.2).
+> **Installing unofficial software can permanently damage your car's head unit.** This software is provided as is, with no warranty. You use it entirely at your own risk, and the authors accept no responsibility for any damage. It is only known to work on an **IHU 3.2**.
+>
+> **IHU 3.0 and 3.1: do not install 1.1.2 or anything older.** Owners report that the unit then restarts again and again. If yours does, see [A unit that keeps restarting](docs/car-install.md#a-unit-that-keeps-restarting).
 >
 > Apps have full access to the head unit. Only add repositories from people you trust.
 

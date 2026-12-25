@@ -28,7 +28,8 @@ void detect_ihu(void)
   char path[300], *saved;
   if (!said) {
     board = IHU_ALL;
-    if (pl_board(&rev, &structure) == 0) {
+    /* only an H2 unit is asked: the request was read from a 3.2's driver, and a 3.0 needs no answer */
+    if (!sgx && pl_board(&rev, &structure) == 0) {
       st_fmt(g_st.board, sizeof g_st.board, "revision %u, structure 0x%08X", rev, structure);
       for (i = 0; i < sizeof BOARDS / sizeof *BOARDS; i++)
         if (BOARDS[i].revision == rev && BOARDS[i].structure == structure) board = BOARDS[i].ihu;
