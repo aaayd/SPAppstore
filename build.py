@@ -6,7 +6,8 @@
   python build.py ihu       SPAppstoreService.exe and SPAppstore.exe for the head unit
   python build.py package   build/pkg: the app folder as it sits on the unit
   python build.py car <XX>  build/car: the one VBF for a USB stick; XX = new version
-                            letters every time, higher than the last ones used
+                            letters every time, higher than the last ones used. With "update" after it:
+                            for a unit that has Homebrew already (docs/car-install.md)
   python build.py release <XX> <folder>...  the files a GitHub release needs to be an update (docs/releasing.md)
   python build.py all       host + package
 
@@ -188,15 +189,16 @@ def package():
     return pkg
 
 
-def car(sw_version):
-    """build/car: the VBF for a USB stick, with the app and its launcher icons"""
+def car(sw_version, update=False):
+    """build/car: the VBF for a USB stick, with the app and its launcher icons. "update": for a unit that has Homebrew
+    already, whose running service cannot be written over"""
     global BUILD
     BUILD = sw_version
     pkg = package()
     out = os.path.join(OUT, "car")
     shutil.rmtree(out, ignore_errors=True)
     subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "pack", pkg, out,
-                           "--sw-version", sw_version, "--app-version", version()[0]])
+                           "--sw-version", sw_version, "--app-version", version()[0]] + (["--update"] if update else []))
 
 
 def release(letters, *folders):
@@ -230,7 +232,7 @@ if __name__ == "__main__":
     if cmd == "host": host()
     elif cmd == "ihu": ihu()
     elif cmd == "package": package()
-    elif cmd == "car" and len(sys.argv) > 2: car(sys.argv[2])
+    elif cmd == "car" and len(sys.argv) > 2 and sys.argv[3:] in ([], ["update"]): car(sys.argv[2], len(sys.argv) > 3)
     elif cmd == "release" and len(sys.argv) > 3: release(*sys.argv[2:])
     elif cmd == "all": host(); package()
     else: sys.exit(__doc__)

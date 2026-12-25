@@ -77,6 +77,23 @@ installed"* message. So:
 If the car ever says *"a newer version is installed"*, you reused letters. Pick
 higher ones and rebuild.
 
+## Over a Homebrew that is on the unit
+
+The unit writes the files one by one over the old ones. Homebrew's service runs from soon after the start of the unit,
+and its program cannot be written over then. The unit stops there with *"could not be read, check the USB memory"*, on
+every try, and leaves a mix: the files before `SPAppstoreService.exe` are new, the rest is old. Seen on the car with 1.0.2
+over 1.0.0; Homebrew went on working.
+
+So for a unit that has Homebrew, update inside the app, or build the other kind:
+
+```sh
+python build.py car BJ update   # build/car/Homebrew_v1.0.2_update.vbf
+```
+
+It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when the
+unit starts the next time (`core/store/update.c`). Tested on a PC with the 1.0.0 service, not yet on the car. It does
+nothing on a unit without Homebrew.
+
 ## Building and putting it on the stick
 
 ```sh

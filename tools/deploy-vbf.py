@@ -242,20 +242,28 @@ def cmd_pack(o):
     tag = re.sub(r"[^A-Za-z0-9]", "", name)[:8] or "App"
     keep = ("Keeps \\HDD3\\Qt\\0x%08X\\data in place." % pid).encode()
     app = []
+    # --update: Homebrew is on the unit and its service runs, so its program cannot be written over. The files go to where
+    # the service looks at its next start (core/store/update.c); the marker is the last one, so half an install is never used
+    place = "data\\update\\app" if o.update else "app"
     for root, dirs, fs in os.walk(o.pkg):
         dirs.sort()
         for f in sorted(fs):
             p = os.path.join(root, f)
             rel = os.path.relpath(p, o.pkg).replace("/", "\\")
-            app.append(("..\\Qt\\0x%08X\\app\\%s" % (pid, rel), open(p, "rb").read()))
-    app.append(("..\\Qt\\0x%08X\\data\\placeholder.txt" % pid, keep))
+            app.append(("..\\Qt\\0x%08X\\%s\\%s" % (pid, place, rel), open(p, "rb").read()))
+    if o.update:
+        app.append(("..\\Qt\\0x%08X\\data\\update\\ready" % pid, o.app_version.encode()))
+    else:
+        app.append(("..\\Qt\\0x%08X\\data\\placeholder.txt" % pid, keep))
     icons = []
     for kind, f in (("APPICON", icon), ("OTAICON", icon_ota)):
         if not f or not os.path.isfile(os.path.join(o.pkg, f)):
             sys.exit("the manifest's icon %r is not in the package" % f)
         icons.append(("..\\Qt\\%s\\0x%08X001.png" % (kind, pid), open(os.path.join(o.pkg, f), "rb").read()))
     modules = [("HDD3\\deploytemp\\", app), ("SD\\deploytemp\\", icons)]
-    fname = "%s_v%s.vbf" % (tag, o.app_version)
+    if o.update:
+        del modules[1]                                     # the service puts its own icons into place
+    fname = "%s_v%s%s.vbf" % (tag, o.app_version, "_update" if o.update else "")
     vbf = build(modules, o.part, o.sw_version, desc_b=o.desc_b, desc_v=o.desc_v)
     _, _, got, payload = check(vbf)                        # read it back before it is written
     if ([(m["P"], [f[0] for f in m["files"]]) for m in got] != [(base, [f[0] for f in fs]) for base, fs in modules]
@@ -308,6 +316,7 @@ def main():
     p.add_argument("--part", default="31667039", help="8-digit part number the files ride on")
     p.add_argument("--sw-version", default="AA", help="two letters, others than those installed last")
     p.add_argument("--app-version", default="0.1.0", help="only used in the file names")
+    p.add_argument("--update", action="store_true", help="for a unit that has Homebrew: its service puts the files into place at its next start")
     p.add_argument("--desc-b", default="CDDB_17_13_300"); p.add_argument("--desc-v", default="050806110F00")
     p = sub.add_parser("info"); p.add_argument("vbf")
     p = sub.add_parser("unpack"); p.add_argument("vbf"); p.add_argument("out")
