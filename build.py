@@ -86,24 +86,25 @@ def compile_all(cc, flags, srcs, objdir, label, also=()):
 
 
 def host():
+    any_pc = "-mcpu=baseline"                                # not only for the processor it is built on: GitHub tests it on another machine
     br = bearssl()
     out = os.path.join(OUT, "host")
     cc = toolchain.zig("cc")
     inc = ["-I", os.path.join(br, "inc"), "-I", os.path.join(br, "src")]
-    br_objs = compile_all(cc, ["-O2", "-w"] + inc, sorted(glob.glob(os.path.join(br, "src", "**", "*.c"), recursive=True)),
+    br_objs = compile_all(cc, [any_pc, "-O2", "-w"] + inc, sorted(glob.glob(os.path.join(br, "src", "**", "*.c"), recursive=True)),
                           os.path.join(out, "bearssl"), "the PC (BearSSL)")
     name, code = version()
     name = name.split("-")[0]                               # the tests count on a release, also in a build of a beta
     # "next" is this very service calling itself a later version: what the self-update test updates to
     for sub, ver in (("host", (name, code)), ("host-next", (name + "-next", code + 1000))):
         d = os.path.join(OUT, sub)
-        objs = compile_all(cc, ["-O2", "-Wall", "-Wextra"] + CORE_INC + inc + version_flags(*ver), CORE,
+        objs = compile_all(cc, [any_pc, "-O2", "-Wall", "-Wextra"] + CORE_INC + inc + version_flags(*ver), CORE,
                            os.path.join(d, "core"), "the PC (%s)" % ver[0], CORE_H + [CONF])
         exe = os.path.join(d, "storesvc.exe")
-        toolchain.run_rsp(cc, ["-o", exe] + objs + br_objs + ["-lws2_32"], d)
+        toolchain.run_rsp(cc, [any_pc, "-o", exe] + objs + br_objs + ["-lws2_32"], d)
         print("built", exe)
     pt = os.path.join(out, "permit-test.exe")
-    toolchain.run_rsp(toolchain.zig("c++"), ["-O1", "-Wall", "-o", pt, os.path.join(HERE, "tests", "permit-test.cpp")], out)
+    toolchain.run_rsp(toolchain.zig("c++"), [any_pc, "-O1", "-Wall", "-o", pt, os.path.join(HERE, "tests", "permit-test.cpp")], out)
     print("built", pt)
     return os.path.join(out, "storesvc.exe")
 

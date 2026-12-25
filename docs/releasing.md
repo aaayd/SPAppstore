@@ -17,11 +17,11 @@ one makes none, for a change to the docs only.
 Each build gets the next version by itself (`tools/ci-version.py`). `app.conf` holds the version of one build, whose number
 is `BASE_BUILD` in that file; each later one is one higher. All branches share the one count:
 
-| | build 2, of `main` | build 3, of `beta/carplay` | build 4, of `main` |
+| | build 3, of `main` | build 4, of `beta/carplay` | build 5, of `main` |
 |---|---|---|---|
 | What people see | 1.1.0 | 1.1.1-carplay | 1.1.2 |
 | What cars compare | 1100 | 1101 | 1102 |
-| USB version letters | `BO` | `BP` | `BQ` |
+| USB version letters | `BP` | `BQ` | `BR` |
 
 Nothing is committed back, so there is nothing to pull. A failed build leaves a gap, which is fine.
 
