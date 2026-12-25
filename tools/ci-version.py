@@ -14,7 +14,7 @@ import sys
 
 CONF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.conf")
 FIRST = "BM"                        # the last letters used by hand: never change this
-BASE_BUILD = 1                      # the build that gets the version in app.conf as it is
+BASE_BUILD = 2                      # the build that gets the version in app.conf as it is
 
 
 def letters(n):
