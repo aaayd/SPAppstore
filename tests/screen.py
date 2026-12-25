@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """SPAppstore - test of the screen on a PC: the real QML against a stand-in for the service.
 
-  python tests/screen.py [folder]      the folder gets pictures of the screen
+  python tests/screen.py [folder [part]]      the folder gets pictures of the screen; part: "usb" for installing from
+                                              a USB stick, "retry" for no connection, "rest" for all others
 
 When it looks for updates by itself, what works while a refresh hangs, and the bar along the
-bottom. Takes about a minute. Needs PySide6; the port 47110 must be free (close the preview)."""
+bottom. Takes about three minutes. Needs PySide6; the port 47110 must be free (close the preview)."""
 import http.server
 import json
 import os
@@ -23,6 +24,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 QML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "qml", "main.qml")
 svc = {"looks": 0, "offline": False, "until": 0, "version": "1", "posts": [], "installed": True, "kind": "refresh", "can": "3.2", "any": False, "branch": "main"}
 results = []
+part = sys.argv[2] if len(sys.argv) > 2 else ""
 
 
 class Service(http.server.BaseHTTPRequestHandler):
@@ -53,6 +55,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["channel"] = self.path.split("name=")[1]
         if self.path.startswith("/api/autostart"):
             svc["auto"] = self.path.split("id=")[1]
+        if self.path == "/api/usb/look":
+            svc["look"] = svc.get("look", 0) + 1
         if self.path == "/api/logs/save":
             self.answer({"ok": True, "said": "2 logs saved"} if svc.get("stick") else {"ok": False, "error": "No USB stick found."})
             return
@@ -71,12 +75,13 @@ class Service(http.server.BaseHTTPRequestHandler):
         self.answer({
             "version": svc["version"], "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": False, "allowed": True,
             "job": {"running": time.time() < svc["until"], "live": False, "done": 0, "total": 0, "kind": svc["kind"], "phase": "x", "app": "A", "error": ""},
-            "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []),
+            "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []), "previous": svc.get("before"),
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
+            "storeId": "0x000000C1", "usb": {"stick": svc.get("plugged", False), "looking": False, "look": svc.get("look", 0), "more": 0, "files": svc.get("files", [])},
             "repos": [{"index": 0, "on": svc.get("on", True), "apps": 1, "loaded": not bad, "url": "u", "label": "a/b", "name": "n", "branch": svc["branch"], "defaultBranch": "main", "noBranches": False, "branches": svc.get("branches", ["main"]), "error": "Cannot reach x" if bad else ""}],
             "apps": [{"repo": 0, "id": "0x%x" % (i + 1), "size": 1, "versionCode": 1, "state": svc.get("state", "available"), "name": "A", "version": "1", "summary": "", "author": "",
                       "installedVersion": "", "conflict": "B" if svc.get("state") == "conflict" else "", "supported": True, "madeFor": not svc["any"], "ihu": "", "icon": svc.get("icon", ""), "versions": svc.get("versions", [])} for i in range(svc.get("many", 1))],
-            "installed": [{"id": "0x1", "name": "A", "version": "1", "versionCode": 1, "icon": svc.get("icon", ""), "repo": "u", "repoLabel": "a/b"}] if svc["installed"] else []})
+            "installed": [{"id": "0x1", "name": "A", "version": "1", "versionCode": 1, "icon": svc.get("icon", ""), "repo": "u", "repoLabel": "a/b", "previous": svc.get("kept")}] if svc["installed"] else []})
 
 
 def wait(s):
@@ -177,6 +182,95 @@ def main():
             out += texts(c) if c.isVisible() else []
         return out
 
+    # ---- VBFs on a USB stick, and the version that was kept
+    def usb_checks():
+        def said():
+            return named("usbSaid").property("text") if named("usbSaid") else ""
+
+        def usb_file(n, state, **more):
+            f = {"n": n, "id": "0x%08X" % (0x60 + n), "size": 2000000, "versionCode": 2, "self": False, "supported": True, "state": state, "file": "file%d.vbf" % n, "name": "App %d" % n,
+                 "version": "2.%d" % n, "problem": "", "conflict": "", "installedVersion": "", "icon": ""}
+            return dict(f, **more)
+
+        check("the screen has told the service that it came up", svc["posts"].count("/api/shown") == 1, svc["posts"])
+        tap("Repositories")
+        tap("Install from USB")
+        wait(2)
+        check("USB: without a stick it says so", "No USB stick" in said(), said())
+        svc["plugged"] = True
+        wait(6)
+        check("USB: it looks again by itself; a stick without VBFs is something else", "no .vbf files" in said(), said())
+        svc["files"] = [usb_file(0, "available", icon="/api/icon?usb=0&look=1"), usb_file(1, "update", installedVersion="1.9"), usb_file(2, "older", installedVersion="3.0"),
+                        usb_file(3, "installed", installedVersion="2.3"), usb_file(4, "bad", name="file4.vbf", version="", problem="The VBF is damaged: it ends too early. Was it copied completely?"),
+                        usb_file(5, "conflict", conflict="Radio"), usb_file(6, "update", id="0x000000C1", self=True, name="Homebrew", version="9.9", installedVersion="1")]
+        wait(6)
+        seen = texts(plane)
+        check("USB: the files are listed by name, with what can be done", said() == "" and all(t in seen for t in ("App 0", "Install", "Update", "Go back", "Reinstall", "Not usable")) and
+              any("ends too early" in t for t in seen), seen)
+        picture("usb")
+        tap("Reinstall")
+        check("USB: it asks first, and says that the version before is kept", "Install App 3 2.3?" in texts(plane) and any("Version 2.3 is kept" in t for t in texts(plane)), texts(plane))
+        picture("usb-ask")
+        n = len(svc["posts"])
+        tap("Cancel")
+        check("USB: Cancel does nothing", not [p for p in svc["posts"][n:] if "install" in p])
+        tap("Go back")
+        tap("Yes")
+        wait(1)
+        check("USB: a yes installs that file of that list", "/api/usb/install?look=%d&n=2" % svc["look"] in svc["posts"], svc["posts"][-4:])
+        for d in store.childItems():
+            if d.property("result") is not None:
+                d.setProperty("visible", False)
+        svc["files"] = svc["files"][5:6]
+        wait(2)
+        tap("Install")
+        check("USB: another app with the same ID gets a warning and a red button", "This conflicts with an installed app" in texts(plane) and there("Replace"), texts(plane))
+        tap("Cancel")
+        [c for c in store.childItems() if c.property("filesKey") is not None][0].setProperty("visible", False)
+
+        # ---- the version that was kept
+        svc["kept"] = {"versionCode": 1, "version": "0.9"}
+        wait(2)
+        tap("Installed")
+        tap("Versions")
+        check("a kept version can be gone back to, also where the numbers are the same", there("0.9  (the one before, kept here)") and there("1  (installed)"), texts(plane))
+        picture("kept")
+        tap("0.9  (the one before, kept here)")
+        tap("Yes")
+        wait(1)
+        check("and that asks the service for it", "/api/previous?id=0x1" in svc["posts"], svc["posts"][-4:])
+        for d in store.childItems():
+            if d.property("result") is not None:
+                d.setProperty("visible", False)
+        svc["kept"] = None
+        wait(2)
+        tap("Repositories")
+
+    # ---- without a connection it tries again by itself
+    def retry_checks():
+        svc["offline"] = True
+        n = looks()
+        plane.setProperty("layoutState", 2)
+        store.setProperty("lookedAt", 0)
+        wait(0.3)
+        plane.setProperty("layoutState", 3)
+        wait(4)
+        check("offline: looked", looks() == n + 1, looks())
+        wait(20)
+        check("offline: tried again by itself", looks() == n + 2, looks())
+        svc["offline"] = False
+        wait(22)
+        check("connection back: found", looks() == n + 3 and store.property("lookTries") == 0, looks())
+        svc["version"] = "2"
+        wait(3)
+        check("a new service version is asked to look", looks() == n + 4, looks())
+
+    if part in ("usb", "retry"):
+        usb_checks() if part == "usb" else retry_checks()
+        check("the QML gives no warnings", not warnings, warnings)
+        print("%d of %d checks passed" % (sum(results), len(results)))
+        return 0 if all(results) else 1
+
     check("the header shows no details by itself", not [t for t in texts(plane) if "3.2" in t or "MB" in t], texts(plane))
     icon = named("infoIcon")
     p = icon.mapToScene(QPointF(icon.width() / 2, icon.height() / 2))
@@ -230,6 +324,8 @@ def main():
     diag.setProperty("visible", False)
     tap("Repositories")
     picture("repos")
+    if part != "rest":
+        usb_checks()
     tap("Add repository")
     kb = [c for c in store.childItems() if c.property("editIndex") is not None][0]
     check("Add repository opens the keyboard", kb.isVisible() and kb.property("editIndex") == -1)
@@ -550,22 +646,8 @@ def main():
     wait(1)
     svc["offline"] = True
 
-    # ---- it tries again by itself
-    n = looks()
-    plane.setProperty("layoutState", 2)
-    store.setProperty("lookedAt", 0)
-    wait(0.3)
-    plane.setProperty("layoutState", 3)
-    wait(4)
-    check("offline: looked", looks() == n + 1, looks())
-    wait(20)
-    check("offline: tried again by itself", looks() == n + 2, looks())
-    svc["offline"] = False
-    wait(22)
-    check("connection back: found", looks() == n + 3 and store.property("lookTries") == 0, looks())
-    svc["version"] = "2"
-    wait(3)
-    check("a new service version is asked to look", looks() == n + 4, looks())
+    if part != "rest":
+        retry_checks()
     check("the QML gives no warnings", not warnings, warnings)
     print("%d of %d checks passed" % (sum(results), len(results)))
     return 0 if all(results) else 1

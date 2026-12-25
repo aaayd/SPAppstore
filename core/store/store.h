@@ -48,7 +48,10 @@ typedef struct {
   u32 id;
   char name[64], version[24], repo[300];
   u32 version_code;
-  int icon;                   /* its folder has a picture: 1 yes, 2 no, 0 not looked yet; not saved */
+  /* not saved, but looked up when first needed: */
+  int icon;                   /* its folder has a picture: 1 yes, 2 no, 0 not looked yet */
+  int tile_looked; char tile[64];                /* the name on its tile */
+  int prev_looked; u32 prev_code; char prev[24]; /* the version before it, if that is kept (previous.c): 1 yes, 2 no */
 } st_inst;
 typedef struct {
   char kind[16];              /* "", "refresh", "install", "uninstall", "selfupdate" */
@@ -121,6 +124,18 @@ void icons_known(st_app *list, u32 n);                /* sets has_icon */
 void icons_start(void);                               /* fetches the missing ones, in the background */
 void icon_json(st_buf *b, const st_app *a, st_inst *s);
 u8 *icon_bytes(u32 repo, u32 id, u32 *n);
+
+/* ---- from a USB stick (usb.c) ----------------------------------------------- */
+const char *usb_look(void);                           /* reads the list again, in the background; these two: 0, or why not */
+const char *usb_install(u32 look, u32 k, int replace);           /* file k of the list with this number */
+u8 *usb_icon(u32 look, u32 k, u32 *n);
+
+/* ---- going back to the version before (previous.c) -------------------------- */
+const char *previous_start(u32 id);                   /* 0, or why not */
+int previous_get(u32 id, st_app *a, char *repo, u32 cap);
+void trial_load(void);
+void trial_shown(void);
+void trial_tick(void);
 
 /* ---- installing through the unit's app manager (arbiter.c) --------------- */
 #define ARB_DONE 0                                    /* installed and registered, no restart needed */

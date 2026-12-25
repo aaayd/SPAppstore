@@ -9,8 +9,9 @@ release, or the builds of a beta branch once somebody chose that beta on the inf
 
 The update source is fixed when the Store is built, in `update-repo.txt`. It is
 not one of the repositories a user adds: a Store entry in any other repository
-is shown as "This is the Store itself" and cannot be installed. So only whoever
-controls the update source can replace the Store on a unit.
+is shown as "This is the Store itself" and cannot be installed. So over the internet only whoever
+controls the update source can replace the Store on a unit. The other way in is a VBF on a USB stick that somebody
+chooses on the screen ([car-install.md](car-install.md)); from its check on, that takes the same steps as below.
 
 **If you publish a changed version**, put your own project in `update-repo.txt`, or leave no address there: such a Store
 never looks for updates. An update can carry a new `update-repo.txt`.
@@ -18,6 +19,19 @@ never looks for updates. An update can carry a new `update-repo.txt`.
 **1.0.0 is different.** It looks in the repository `aaayd/SPAppstore-Updates`, and it cannot read GitHub releases: their
 addresses and headers are too long for it. It needs one later version from that repository, and from then on the unit
 uses the releases. So that repository has to stay online.
+
+## When the new version does not work
+
+The version that is replaced, by a download or from a stick, is kept in `\HDD3\homebrew\Store\previous`
+(`core/store/previous.c`):
+
+* *Versions* on the info page goes back to it.
+* When the screen cannot be loaded, the plain screen in its place (`qml/Rescue.qml`) has a button for it.
+* A new version is on trial until its screen has come up once and told the service so. When the app was opened three
+  times without that, the service goes back by itself, 45 seconds after the third.
+
+What this cannot help with is a version whose *service* does not run at all. Then a VBF has to go in through the unit's
+own software download. Tested on a PC only.
 
 ## What happens on the unit
 

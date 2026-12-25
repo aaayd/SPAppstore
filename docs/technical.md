@@ -21,8 +21,10 @@ How SPAppstore works, what has been tested and how to work on it. To install it,
   QtArbiter, so that it is there without a restart. If QtArbiter does not take
   it, the Store puts the files into place itself and the app appears after the
   next restart: see [qtarbiter.md](qtarbiter.md).
-* It can update itself, from one update source set when it is built and from
-  nowhere else, and only when asked to (see [Updating the Store](#updating-the-store)).
+* It can update itself, from one update source set when it is built or from a VBF on
+  a USB stick, and only when asked to (see [Updating the Store](#updating-the-store)).
+* It installs apps from VBFs on a USB stick too, with the checksums inside the VBF in place
+  of a repository's ([car-install.md](car-install.md)). It keeps the version that is replaced.
 * Repositories are HTTPS only. Server certificates are checked against a public
   root list and the host name; every package is checked against the size and
   SHA-256 in the repository index before it is unpacked.
@@ -134,7 +136,7 @@ updates. [updating.md](updating.md) has the steps on the unit and what is still 
 
 | | |
 |---|---|
-| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 297 checks |
+| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 346 checks |
 | Service HTTPS against real sites, including expired, wrong-host and self-signed certificates | tested on a PC |
 | Deployment VBF writer | rebuilds VBFs that a car has installed **byte for byte**; its own output is read back by two independent readers |
 | Repository tool: `add`, `remove`, `check` of a folder and of a published repository, `test` | tested on a PC, in the same self-test |

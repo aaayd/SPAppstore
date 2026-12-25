@@ -20,6 +20,23 @@ static void on_qt_message(QtMsgType type, const QMessageLogContext &, const QStr
   ihu_log(L"[qt %d] %s", (int)type, (const wchar_t *)text.utf16());
 }
 
+/* An update of Homebrew is on trial until its screen has come up (core/store/previous.c). Until then this counts how
+ * often it was opened: one byte each. The service goes back to the version before when that never helps. */
+static void count_opening()
+{
+  wchar_t path[320];
+  DWORD put;
+  wsprintfW(path, L"%sdata\\trial", g_base);
+  if (!ihu_file_exists(path)) return;
+  wsprintfW(path, L"%sdata\\trial-opens", g_base);
+  HANDLE h = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (h == INVALID_HANDLE_VALUE) return;
+  SetFilePointer(h, 0, 0, FILE_END);
+  WriteFile(h, "1", 1, &put, 0);
+  CloseHandle(h);
+  ihu_log(L"[store] this version is on trial; opened once more");
+}
+
 extern "C" int ihu_main(void)
 {
   static prog_args args;
@@ -50,6 +67,7 @@ extern "C" int ihu_main(void)
   ihu_log(L"[store] view build " ST_BUILD_W L" (version %d) starting in %s with %d arguments: %s", ST_VERSION_CODE, dir, args.argc - 1, ihu_cmdline ? ihu_cmdline : L"(none)");
   logs_to_stick(false);                                    /* before anything that can go wrong */
   if (view_self_install()) { logs_to_stick(false); return 0; }
+  count_opening();
   DWORD tid;
   HANDLE th = CreateThread(0, 0, helper, 0, 0, &tid);
   if (th) CloseHandle(th);

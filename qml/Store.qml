@@ -47,6 +47,9 @@ Rectangle {
     // what the service says about updates of the Store itself (absent from a service older than this screen)
     property var upd: (st && st.update) ? st.update : ({ "source": false, "available": false, "pending": false, "version": "", "size": 0 })
 
+    // the VBFs on the USB stick, or null with a service that knows nothing of them
+    property var usb: (st && st.usb) ? st.usb : null
+
     // ---- talking to the service ------------------------------------------------
     function request(method, path, done) {
         var xhr = new XMLHttpRequest()
@@ -67,6 +70,7 @@ Rectangle {
             if (!s) { misses++; if (misses > 3) online = false; return }
             misses = 0
             var first = !online
+            if (first) request("POST", "/api/shown", function (r) {})      // this screen works: an update is not on trial any more
             st = s                                // before online: the items on the screen look at both
             online = true
             var k = JSON.stringify(s.apps)
@@ -92,11 +96,11 @@ Rectangle {
                 } else if (lookTries > 0 && lookTries < 6) lookAgain.restart()      // it may have taken the place of a look
                 var said = s.job.error !== "" ? s.job.error
                          : s.job.kind === "install" ? s.job.app + (s.job.live ? " is installed and ready. No restart is needed."
-                                                                             : " is installed. It appears after the next restart of the unit.")
+                                                                             : " is installed. It appears after the next restart of the unit.") + keptText(s)
                          : s.job.kind === "uninstall" ? s.job.app + (s.job.live ? " was removed. No restart is needed."
                                                                                : " was removed. It disappears after the next restart of the unit.")
                          : s.job.kind === "selfupdate" ? (s.restartNeeded ? "Homebrew is now version " + s.version + ". This screen changes with it after the next restart of the unit."
-                                                                            : "The update is downloaded and checked. The Store's service starts again to use it.")
+                                                                            : "The new version is checked and ready. The Store's service starts again to use it.")
                          : ""
                 if (shown) {
                     progress.title = jobTitle(s.job, true)
@@ -123,6 +127,15 @@ Rectangle {
                 }
             }
         })
+    }
+
+    // after an installation from a USB stick: that it can be undone
+    function keptText(s) {
+        for (var i = 0; i < s.installed.length; i++) {
+            var a = s.installed[i]
+            if (a.name === s.job.app && a.previous) return "\n\nIf it does not work, Versions on the Installed tab goes back to " + a.previous.version + "."
+        }
+        return ""
     }
 
     // did the last look miss a repository or the update source for want of a connection
@@ -170,22 +183,37 @@ Rectangle {
             var a = apps[i], r = repos[a.repo]
             if (a.id === item.id && a.state !== "conflict" && a.versions && a.versions.length > 0 && (!from || (r && r.url === item.repo))) from = a
         }
-        if (!from) return null
+        var kept = keptOf(item.previous, item.id)
+        if (!from) return kept.length === 0 ? null : { "name": item.name, "code": item.versionCode, "self": false, "path": "",
+                                                       "list": [{ "version": item.version, "versionCode": item.versionCode, "supported": true }].concat(kept) }
         return { "name": item.name, "code": item.versionCode, "self": false, "path": "/api/install?repo=" + from.repo + "&id=" + from.id + "&version=",
-                 "list": [{ "version": from.version, "versionCode": from.versionCode, "supported": from.supported }].concat(from.versions) }
+                 "list": [{ "version": from.version, "versionCode": from.versionCode, "supported": from.supported }].concat(from.versions, kept) }
     }
+    function keptOf(p, id) { return p ? [{ "version": p.version, "versionCode": p.versionCode, "supported": true, "path": "/api/previous?id=" + id }] : [] }
     function pictureOf(item) { return item.icon ? api + item.icon : "" }
     // and those of Homebrew itself
-    property var ownVersions: (st && upd.older && upd.older.length > 0)
-        ? { "name": "Homebrew", "code": -1, "self": true, "path": "/api/selfupdate?version=", "list": upd.older } : null
+    property var ownVersions: (st && ((upd.older && upd.older.length > 0) || upd.previous))
+        ? { "name": "Homebrew", "code": -1, "self": true, "path": "/api/selfupdate?version=", "list": keptOf(upd.previous, st.storeId).concat(upd.older ? upd.older : []) } : null
 
     function changeVersion(about, v) {
-        var older = about.self || v.versionCode < about.code
+        var older = about.self || v.path || v.versionCode < about.code
         ask((older ? "Go back to " : "Install ") + about.name + " " + v.version + "?",
             about.self ? "Homebrew closes on the way: open it again then. Your repositories and apps stay. It will offer you the update to the newest version again."
                        : "The app's saved data stays." + (older ? " It may have been changed by the newer version, so the older one may not understand all of it." : ""),
-            about.path + v.versionCode, (about.self ? "Changing " : "Installing ") + about.name + (about.self ? " to " + v.version : ""))
+            v.path ? v.path : about.path + v.versionCode, (about.self ? "Changing " : "Installing ") + about.name + (about.self ? " to " + v.version : ""))
         askedFor = v.version
+    }
+    // a file on the USB stick
+    function installUsb(f) {
+        var what = (f.name + " " + f.version).trim(), over = f.state === "conflict", path = "/api/usb/install?look=" + usb.look + "&n=" + f.n
+        var text = f.file + "\n\n" + (f.self ? "Homebrew closes on the way: open it again then. Your repositories and apps stay. "
+                                    : f.state === "available" ? "" : over ? "" : "The app's saved data stays. ")
+        askedFor = f.self ? f.version : ""
+        if (over) text += f.conflict + " has the same ID, so only one of the two can be installed. " + f.conflict + " and its saved data are deleted."
+        else if (f.state === "available") text += "Only install files from people you trust. Leave the stick in until it is done."
+        else text += "Version " + f.installedVersion + " is kept, and can be gone back to. Leave the stick in until it is done."
+        ask(over ? "This conflicts with an installed app" : f.state === "update" ? "Update " + f.name + " to " + f.version + "?" : (f.state === "older" ? "Go back to " : "Install ") + what + "?", text,
+            path + (over ? "&replace=1" : ""), f.self ? "Changing Homebrew to " + f.version : "Installing " + f.name, over ? "Replace" : "")
     }
     property string askedFor: ""
     property string goingTo: ""                   // the older Homebrew that is being put in, after the yes
@@ -336,17 +364,18 @@ Rectangle {
             x: 20 * u + pager.slip + pager.enter; width: parent.width - 40 * u; height: parent.height
             AppsTab { id: appsTab; store: root; anchors.fill: parent; visible: root.tab === "apps" }
             InstalledTab { id: installedTab; store: root; anchors.fill: parent; visible: root.tab === "installed"; onVersionsAsked: versionChoice.open(root.versionsOf(item)) }
-            ReposTab { id: reposTab; store: root; anchors.fill: parent; visible: root.tab === "repos"; onAddAsked: keyboard.open(); onEditAsked: keyboard.edit(index, address); onBranchAsked: branchChoice.open(repo) }
+            ReposTab { id: reposTab; store: root; anchors.fill: parent; visible: root.tab === "repos"; onUsbAsked: usbList.open(); onAddAsked: keyboard.open(); onEditAsked: keyboard.edit(index, address); onBranchAsked: branchChoice.open(repo) }
           }
         }
     }
 
     // ---- over everything else ------------------------------------------------------
+    UsbDialog { id: usbList; anchors.fill: parent; store: root }
     ConfirmDialog {
         id: confirm
         anchors.fill: parent
         u: root.u
-        onAccepted: { root.goingTo = action.indexOf("/api/selfupdate?version=") === 0 ? root.askedFor : ""; if (doing !== "") root.actShown(action, doing); else root.act(action) }
+        onAccepted: { root.goingTo = /^\/api\/(selfupdate\?version=|usb\/|previous\?id=0x000000C1)/.test(action) ? root.askedFor : ""; if (doing !== "") root.actShown(action, doing); else root.act(action) }
     }
     JobDialog { id: progress; anchors.fill: parent; u: root.u }
     BranchDialog { id: branchChoice; anchors.fill: parent; store: root }

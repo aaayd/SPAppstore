@@ -28,10 +28,10 @@ Rectangle {
             x: 28 * u; width: parent.width - 56 * u; clip: true; spacing: 10 * u
             model: versions.about.list
             delegate: StoreButton {
-                property bool current: modelData.versionCode === versions.about.code
+                property bool current: !modelData.path && modelData.versionCode === versions.about.code      // a path of its own: the one that was kept
                 u: versions.u
                 width: list.width; height: 72 * u; kind: current ? "filled" : "tonal"
-                label: modelData.version + (current ? "  (installed)" : modelData.supported ? "" : "  (not for this IHU)")
+                label: modelData.version + (current ? "  (installed)" : modelData.path ? "  (the one before, kept here)" : modelData.supported ? "" : "  (not for this IHU)")
                 textSize: 24
                 active: current || (modelData.supported && !store.busy)
                 onClicked: { versions.visible = false; if (!current) store.changeVersion(versions.about, modelData) }

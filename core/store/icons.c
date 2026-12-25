@@ -28,7 +28,7 @@ static void cached(char *out, u32 cap, const st_app *a)
   st_fmt(out, cap, "%s\\%s-%08x.png", dir, sha, st_crc32(0, (const u8 *)a->icon, st_len(a->icon)));
 }
 
-static int png(const u8 *p, u32 n) { return n > 8 && p[0] == 0x89 && p[1] == 'P' && p[2] == 'N' && p[3] == 'G' && n <= ST_ICON_MAX; }
+int icon_png(const u8 *p, u32 n) { return n > 8 && p[0] == 0x89 && p[1] == 'P' && p[2] == 'N' && p[3] == 'G' && n <= ST_ICON_MAX; }
 
 typedef struct { u8 *p; u32 n, cap, skip; int full; } part;
 
@@ -127,7 +127,7 @@ static int search_vbf(const st_app *a, const char *tmp, u8 **out, u32 *n, char *
   if (!all) return 0;
   st_fmt(zip, sizeof zip, "%s.zip", tmp);
   if (fetch(a->url, 0, all, a->size, err, errcap)) rc = -1;
-  else if (!pl_write_all(tmp, all, a->size) && !vbf_to_zip(tmp, zip, ST_PKG_MAX, err, errcap) && !zip_open(&z, zip, err, errcap)) {
+  else if (!pl_write_all(tmp, all, a->size) && !vbf_to_zip(tmp, zip, ST_PKG_MAX, 0, err, errcap) && !zip_open(&z, zip, err, errcap)) {
     if (pick(&z, &e) && !zip_extract(&z, &e, 0, out, ST_ICON_MAX, err, errcap)) { *n = e.usize; rc = 1; }
     zip_close(&z);
   }
@@ -171,9 +171,9 @@ static int get_icon(st_app *a)
   if (pl_exists(path)) return 0;
   data_path(tmp, sizeof tmp, "icons\\part");
   if (a->icon[0]) rc = named(a, &p, &n, err, sizeof err);
-  if (rc > 0 && !png(p, n)) { pl_log("picture of %s: %s is not a PNG", a->name, a->icon); pl_free(p); p = 0; rc = 0; }
+  if (rc > 0 && !icon_png(p, n)) { pl_log("picture of %s: %s is not a PNG", a->name, a->icon); pl_free(p); p = 0; rc = 0; }
   if (!rc) rc = vbf_url(a->url) ? search_vbf(a, tmp, &p, &n, err, sizeof err) : search_zip(a, tmp, &p, &n, err, sizeof err);
-  if (rc > 0 && !png(p, n)) rc = 0;
+  if (rc > 0 && !icon_png(p, n)) rc = 0;
   if (rc >= 0) pl_write_all(path, rc ? p : (const u8 *)"", rc ? n : 0);
   pl_log("picture of %s: %s %s", a->name, rc > 0 ? "found" : rc ? "could not be fetched:" : "none", err);
   pl_free(p);

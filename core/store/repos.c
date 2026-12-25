@@ -398,5 +398,5 @@ static void refresh_thread(void *arg)
 
 int store_start_refresh(void)
 {
-  return job_start("refresh", refresh_thread);
+  return job_start("refresh", refresh_thread, 0);
 }

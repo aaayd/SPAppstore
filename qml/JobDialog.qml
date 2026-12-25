@@ -28,10 +28,11 @@ Rectangle {
     }
     function phaseText() {
         var p = phase === "downloading" ? "Downloading" : phase === "verifying" ? "Checking the download"
+              : phase === "reading" ? "Reading and checking the file" : phase === "keeping" ? "Keeping the installed version"
               : phase === "unpacking" ? "Unpacking" : phase === "installing" ? "Putting it into place"
               : phase === "handing over" ? "The unit is installing it"
               : phase === "removing" ? "Uninstalling" : "Starting"
-        if (total > 0 && (phase === "downloading" || phase === "unpacking")) p += "  " + sizeText(done) + " of " + sizeText(total)
+        if (total > 0 && (phase === "downloading" || phase === "reading" || phase === "unpacking")) p += "  " + sizeText(done) + " of " + sizeText(total)
         return p
     }
 

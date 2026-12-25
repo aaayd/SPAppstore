@@ -11,9 +11,9 @@ is added to it (`tools/ci-version.py`). All branches share the one count:
 
 | | in `app.conf` | build 12, of `main` | build 13, of `beta/carplay` |
 |---|---|---|---|
-| What people see | `VersionName = 1.0.2` | 1.0.14 | 1.0.15-carplay |
-| What cars compare | `Version = 1002` | 1014 | 1015 |
-| USB version letters | after `BJ` | `BV` | `BW` |
+| What people see | `VersionName = 1.0.3` | 1.0.15 | 1.0.16-carplay |
+| What cars compare | `Version = 1003` | 1015 | 1016 |
+| USB version letters | after `BK` | `BW` | `BX` |
 
 Nothing is committed back, so there is nothing to pull. A failed build leaves a gap, which is fine.
 

@@ -10,8 +10,8 @@ void save_repos(void);
 void save_installed(void);
 
 /* jobs.c */
-u32 job_begin(const char *kind, const char *app);              /* its number; 0: another job is running */
-int job_start(const char *kind, void (*thread)(void *));       /* the same, and a thread that gets the number */
+u32 job_begin(const char *kind, const char *app, int offline); /* its number; 0: another job is running. offline: takes the place of a refresh */
+int job_start(const char *kind, void (*thread)(void *), int offline);     /* the same, and a thread that gets the number */
 void job_phase(u32 job, const char *phase, u32 total);         /* these four do nothing for a job no longer shown */
 void job_app(u32 job, const char *app);
 void job_done(u32 job, u32 bytes);
@@ -49,8 +49,38 @@ int ihu_ok(const st_app *a);                                   /* the same, unle
 void ihu_text(u32 m, char *out, u32 cap);
 
 /* package.c */
-typedef struct { char icon[128], icon_ota[128]; u32 files, total, version_code; } pkg_info;
+typedef struct { char id[32], version[32], view[128], icon[128], icon_ota[128], name[64], build[24]; } st_manifest;   /* as written; "" = not there */
+void manifest_read(const u8 *raw, u32 n, st_manifest *m);
+void utf8_trim(char *s);                                       /* drops a character that was cut in two at the end */
+/* app->url is an address, or a path that begins with '\\': a VBF on a USB stick, or a zip that previous.c kept */
+typedef struct { char icon[128], icon_ota[128], view[128]; u32 files, total, version_code; } pkg_info;
 const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u32 errcap);
+
+/* arbiter.c */
+#define HANDOFF_DIR "\\HDD3\\homebrew\\Store"               /* the Store's files outside its own folder */
+int pack_app(const char *zip, const char *base, const char *over);     /* an app folder as a package; over: the Store itself, with these files on top */
+
+/* where an installation comes from, if not from a repository */
+#define FROM_USB 1
+#define FROM_KEPT 2
+int store_start_install_from(const st_app *app, const char *repo, int from, int replace);
+int store_start_selfupdate_from(const st_app *app, int from);
+
+/* previous.c */
+int previous_pack(u32 id);                                     /* packs the installed version; it counts only after ... */
+int previous_commit(u32 id, const char *name, const char *version, u32 code, const char *repo);     /* ... this */
+void previous_unpack(u32 id);                                  /* or forget it, and leave the one before */
+void previous_drop(u32 id);
+void previous_json(st_buf *b, u32 id);
+void trial_begin(u32 code);
+
+/* usb.c */
+typedef struct { char names[4][24]; u32 n; } sticks_t;         /* the USB sticks, as folders of the root */
+void sticks_find(sticks_t *s);
+void usb_json(st_buf *b);
+
+/* icons.c */
+int icon_png(const u8 *p, u32 n);
 
 /* install.c */
 void copy_icon(const char *appdir, const char *file, const char *kind, u32 id);

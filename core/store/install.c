@@ -8,6 +8,8 @@
  *     other tools, is never replaced or removed;
  *   - another app that the Store installed under the same PackageID is replaced only
  *     when the user said so, and then nothing of it stays.
+ * A package can also be a VBF on a USB stick (usb.c). Then the version it takes the place of is kept, and can be
+ * gone back to (previous.c).
  * An app is handed to the unit's own app manager (arbiter.c). When that does not
  * take it, its files are moved into place here and it appears after a restart. */
 #include "util/util.h"
@@ -15,7 +17,7 @@
 #include "store/store.h"
 #include "store/internal.h"
 
-static struct { u32 repo, id, version; int replace; } g_arg;    /* what the running job is about */
+static struct { u32 repo, id, version; int replace, from; st_app app; char url[300]; } g_arg;    /* what the running job is about; app, url: with "from" */
 
 void copy_icon(const char *appdir, const char *file, const char *kind, u32 id)
 {
@@ -34,6 +36,7 @@ static void forget(u32 id)
   u32 i;
   icon_path(path, sizeof path, "APPICON", id); pl_delete(path);
   icon_path(path, sizeof path, "OTAICON", id); pl_delete(path);
+  previous_drop(id);
   pl_lock();
   for (i = 0; i < g_st.ninst; i++) {
     if (g_st.inst[i].id != id) continue;
@@ -52,7 +55,8 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   const char *why;
   pkg_info info;
   st_inst *rec;
-  int updating, other = 0, live = 0;                  /* other: another app has the ID now, and makes room */
+  int updating, other = 0, live = 0, keep;            /* other: another app has the ID now, and makes room; keep: it can be gone back to */
+  st_inst was;
 
   if (app->id == ST_STORE_ID) return "The Store cannot replace itself. It is updated from its own update source.";
   if (!ihu_ok(app)) return g_st.ihu ? "Your IHU is not supported for this application. Nothing was installed."
@@ -76,6 +80,16 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   why = get_package(job, app, &info, err, errcap);
   if (why) return why;
   data_path(tmp, sizeof tmp, "tmp");
+  memset(&was, 0, sizeof was);
+  pl_lock();
+  rec = store_installed(app->id);
+  if (rec) was = *rec;
+  pl_unlock();
+  keep = g_arg.from == FROM_USB && updating && !other;
+  if (keep) {
+    job_phase(job, "keeping", 0);
+    if (previous_pack(app->id)) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
+  }
   st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", tmp);
   st_fmt(old, sizeof old, "%s\\old", tmp);
 
@@ -91,7 +105,9 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   st_fmt(path, sizeof path, "%s\\package.zip", tmp);
   switch (arbiter_install(app->id, path, info.version_code)) {
     case ARB_DONE: live = 1; break;
-    case ARB_STUCK: return "The unit started to install the app and has not finished. Restart the unit, then look again.";
+    case ARB_STUCK:
+      if (keep) previous_commit(app->id, was.name, was.version, was.version_code, was.repo);
+      return "The unit started to install the app and has not finished. Restart the unit, then look again.";
   }
   pl_delete(path);
   st_fmt(path, sizeof path, "%s\\app", target);
@@ -104,11 +120,14 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
 
   /* 4b. or it is moved into place and appears after a restart; on an update the app's data folder is kept */
   job_phase(job, "installing", 0);
-  if (updating && pl_exists(target) && pl_rename(target, old))
+  if (updating && pl_exists(target) && pl_rename(target, old)) {
+    previous_unpack(app->id);
     return "The installed version could not be moved aside. If the app is open, restart the unit and try again.";
+  }
   st_fmt(path, sizeof path, "%s\\app", target);
   if (pl_mkdirs(target) || pl_rename(stage_app, path)) {
     pl_rmtree(target);
+    previous_unpack(app->id);
     if (updating && pl_exists(old)) pl_rename(old, target);
     return other && !updating ? "The app could not be moved into place. The one that had its ID is removed." : "The app could not be moved into place. Nothing was changed.";
   }
@@ -118,6 +137,8 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   pl_rmtree(old);
 placed:
   if (other) forget(app->id);                         /* what is still known of it */
+  if (keep) previous_commit(app->id, was.name, was.version, was.version_code, was.repo);
+  else previous_drop(app->id);                        /* older versions are in the repository; and this may be the one that was kept */
   copy_icon(path, info.icon, "APPICON", app->id);
   copy_icon(path, info.icon_ota, "OTAICON", app->id);
 
@@ -129,7 +150,9 @@ placed:
     memset(rec, 0, sizeof *rec);
     rec->id = app->id;
     rec->version_code = app->version_code;
-    st_copy(rec->name, sizeof rec->name, app->name);
+    /* one app stays one app: a VBF does not say which repository updates it */
+    if (keep) repo_url = was.repo;
+    st_copy(rec->name, sizeof rec->name, keep ? was.name : app->name);
     st_copy(rec->version, sizeof rec->version, app->version);
     st_copy(rec->repo, sizeof rec->repo, repo_url);
     save_installed();
@@ -150,10 +173,13 @@ static void install_thread(void *arg)
   char *err = pl_alloc(256), *repo_url = pl_alloc(300);
   const char *res = "Out of memory.";
   u32 job = (u32)(size_t)arg, i;
-  int found = 0;
-  net_begin();
+  int found = 0, from;
+  pl_lock(); from = g_arg.from; pl_unlock();
+  if (!from) net_begin();
   if (app && err && repo_url) {
     pl_lock();
+    if (from) { *app = g_arg.app; st_copy(repo_url, 300, g_arg.url); found = 1; }
+    else {
     for (i = 0; i < g_st.napps; i++) {
       if (g_st.apps[i].repo == g_arg.repo && g_st.apps[i].id == g_arg.id) { *app = g_st.apps[i]; found = 1; break; }
     }
@@ -162,11 +188,12 @@ static void install_thread(void *arg)
         if (g_st.old[i].repo == g_arg.repo && g_st.old[i].id == g_arg.id && g_st.old[i].version_code == g_arg.version) { *app = g_st.old[i]; found = 1; }
     }
     if (found) st_copy(repo_url, 300, g_st.repos[app->repo].url);
+    }
     pl_unlock();
     if (found) job_app(job, app->name);
     res = found ? do_install(job, app, repo_url, err, 256) : "That app is no longer in the repository list. Refresh and try again.";
   }
-  net_end();
+  if (!from) net_end();
   job_end(job, res);
   pl_free(app); pl_free(err); pl_free(repo_url);
 }
@@ -175,8 +202,19 @@ int store_start_install(u32 repo, u32 id, u32 version, int replace)
 {
   int rc;
   pl_lock();                                          /* the thread reads what it is about after this */
-  rc = job_start("install", install_thread);
-  if (!rc) { g_arg.repo = repo; g_arg.id = id; g_arg.version = version; g_arg.replace = replace; }
+  rc = job_start("install", install_thread, 0);
+  if (!rc) { g_arg.repo = repo; g_arg.id = id; g_arg.version = version; g_arg.replace = replace; g_arg.from = 0; }
+  pl_unlock();
+  return rc;
+}
+
+/* the same with a file: app->url is its path */
+int store_start_install_from(const st_app *app, const char *repo, int from, int replace)
+{
+  int rc;
+  pl_lock();
+  rc = job_start("install", install_thread, 1);
+  if (!rc) { g_arg.app = *app; g_arg.id = app->id; g_arg.replace = replace; g_arg.from = from; st_copy(g_arg.url, sizeof g_arg.url, repo); }
   pl_unlock();
   return rc;
 }
@@ -215,7 +253,7 @@ int store_start_uninstall(u32 id)
 {
   int rc;
   pl_lock();
-  rc = job_start("uninstall", uninstall_thread);
+  rc = job_start("uninstall", uninstall_thread, 1);
   if (!rc) g_arg.id = id;
   pl_unlock();
   return rc;

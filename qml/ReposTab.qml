@@ -5,6 +5,7 @@ import "Material.js" as M
 Item {
     id: repos
     signal addAsked()
+    signal usbAsked()
     signal editAsked(int index, string address)
     signal branchAsked(var repo)
     property var store                            // Store.qml: the state, and what can be asked of it
@@ -25,6 +26,13 @@ Item {
             label: "Refresh"; icon: "icon-refresh.png"
             active: !store.busy
             onClicked: store.act("/api/refresh")
+        }
+        StoreButton {                             // apps from VBFs on a stick
+            u: store.u
+            width: 300 * u; height: 72 * u; kind: "tonal"
+            label: "Install from USB"
+            visible: store.usb !== null; active: store.online
+            onClicked: repos.usbAsked()
         }
     }
     property alias slip: tabList.slip

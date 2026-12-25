@@ -1,13 +1,15 @@
-/* selfupdate.c - downloading a newer version of the Store itself. */
+/* selfupdate.c - another version of the Store itself: downloaded, from a USB stick, or the one that was kept. */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "store/store.h"
 #include "store/internal.h"
 
-/* Downloads and checks the newer Store exactly like any app, then leaves it in
+/* Gets and checks the other Store exactly like any app, then leaves it in
  * <data>\update for the next service process to put into place (update.c).
  * The installed files are not touched here. */
 static u32 g_version;                                 /* the number of the older one asked for; 0: the newest */
+static int g_from;                                    /* or FROM_USB, FROM_KEPT: it is this one */
+static st_app g_app;
 
 static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errcap)
 {
@@ -21,19 +23,25 @@ static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errc
   if (why) return why;
   data_path(path, sizeof path, "tmp");
   st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", path);
-  if (g_version ? info.version_code != g_version : info.version_code <= ST_VERSION_CODE)
-    return g_version ? "The package is not the version the repository lists. Nothing was changed." : "That is not a newer version of the Store. Nothing was changed.";
+  if (g_from ? info.version_code == ST_VERSION_CODE : g_version ? info.version_code != g_version : info.version_code <= ST_VERSION_CODE)
+    return g_from ? "This is the version that is installed already. Nothing was changed." : g_version ? "The package is not the version the repository lists. Nothing was changed." : "That is not a newer version of the Store. Nothing was changed.";
   st_fmt(path, sizeof path, "%s\\" ST_SVC_EXE, stage_app);
   if (!pl_exists(path)) return "The update does not contain the Store's service. Nothing was changed.";
   st_fmt(path, sizeof path, "%s\\qml\\main.qml", stage_app);
   if (!pl_exists(path)) return "The update does not contain the Store's screen. Nothing was changed.";
+  if (g_from != FROM_KEPT) {                          /* the installed one can be gone back to */
+    job_phase(job, "keeping", 0);
+    if (!previous_pack(ST_STORE_ID)) previous_commit(ST_STORE_ID, "Homebrew", ST_VERSION, ST_VERSION_CODE, "");
+    else if (g_from) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
+  }
   job_phase(job, "installing", 0);
   st_fmt(path, sizeof path, "%s\\app", dir);
   if (pl_mkdirs(dir) || pl_rename(stage_app, path)) { pl_rmtree(dir); return "The update could not be stored. Nothing was changed."; }
   st_fmt(path, sizeof path, "%s\\older", dir);          /* lets update.c and the screen's program put an older one in place */
-  if (g_version && pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The version could not be stored. Nothing was changed."; }
+  if ((g_version || info.version_code < ST_VERSION_CODE) && pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The version could not be stored. Nothing was changed."; }
   st_fmt(path, sizeof path, "%s\\ready", dir);          /* written last: only a complete, checked update is ever used */
   if (pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The update could not be stored. Nothing was changed."; }
+  if (g_from != FROM_KEPT) trial_begin(info.version_code);
   pl_log("Store update %s is ready (%u files); the service starts again to use it", app->version, info.files);
   return 0;
 }
@@ -44,10 +52,13 @@ static void selfupdate_thread(void *arg)
   char *err = pl_alloc(256);
   const char *res = "Out of memory.";
   u32 job = (u32)(size_t)arg, i;
-  net_begin();
+  int from;
+  pl_lock(); from = g_from; pl_unlock();
+  if (!from) net_begin();
   if (app && err) {
     pl_lock();
-    if (!g_version) *app = g_st.update;
+    if (from) *app = g_app;
+    else if (!g_version) *app = g_st.update;
     else for (i = 0; i < g_st.nold; i++) if (g_st.old[i].repo == ST_REPO_SELF && g_st.old[i].version_code == g_version) *app = g_st.old[i];
     pl_unlock();
     job_app(job, "Homebrew");
@@ -71,7 +82,7 @@ static void selfupdate_thread(void *arg)
     g_st.relaunch = 1;
     pl_unlock();
   }
-  net_end();
+  if (!from) net_end();
   job_end(job, res);
   if (!res) { pl_sleep(1500); g_st.quit = 1; }        /* time for the screen to read the result */
   pl_free(app); pl_free(err);
@@ -87,7 +98,7 @@ static void finish_thread(void *arg)
   int rc;
   (void)arg;
   pl_sleep(3000);                                     /* the screen sees the new version first */
-  for (i = 0; i < 90 && !(job = job_begin("selfupdate", "Homebrew")); i++) pl_sleep(1000);
+  for (i = 0; i < 90 && !(job = job_begin("selfupdate", "Homebrew", 0)); i++) pl_sleep(1000);
   if (!job) return;
   job_phase(job, "handing over", 0);
   pl_sleep(2500);
@@ -114,8 +125,19 @@ int store_start_selfupdate(u32 version)
 {
   int rc;
   pl_lock();                                          /* the thread reads the number after this */
-  rc = job_start("selfupdate", selfupdate_thread);
-  if (!rc) g_version = version;
+  rc = job_start("selfupdate", selfupdate_thread, 0);
+  if (!rc) { g_version = version; g_from = 0; }
+  pl_unlock();
+  return rc;
+}
+
+/* the same with a file: app->url is its path */
+int store_start_selfupdate_from(const st_app *app, int from)
+{
+  int rc;
+  pl_lock();
+  rc = job_start("selfupdate", selfupdate_thread, 1);
+  if (!rc) { g_app = *app; g_version = 0; g_from = from; }
   pl_unlock();
   return rc;
 }

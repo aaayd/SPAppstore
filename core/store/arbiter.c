@@ -15,8 +15,8 @@
 #include "platform/platform.h"
 #include "util/zip.h"
 #include "store/store.h"
+#include "store/internal.h"
 
-#define HANDOFF_DIR "\\HDD3\\homebrew\\Store"
 #define UNPACK_DIR "\\HDD7\\Qt"
 #define START_MS 20000u
 #define ROLLBACK_MS 8000u
@@ -124,15 +124,16 @@ int arbiter_remove(u32 id)
 
 /* ---- the Store itself ------------------------------------------------------------------- */
 
-typedef struct { zip_out *z; const char *base, *over; char rel[260]; int depth, only_new, bad; } pack_ctx;
+typedef struct { zip_out *z; const char *base, *over; char rel[260]; u8 *buf; int depth, only_new, bad; } pack_ctx;
+#define PACK_BUF 65536u
 
 static void pack_one(void *vctx, const char *name, int isdir)
 {
   pack_ctx *c = vctx;
-  u32 len = st_len(c->rel), n = st_len(name), i, size = 0;
+  u32 len = st_len(c->rel), n = st_len(name), i, size, sum;
   char *path = pl_alloc(600);
   if (!path || len + n + 2 > sizeof c->rel) { c->bad = 1; pl_free(path); return; }
-  if (!isdir && n > 4 && (st_ieq(name + n - 4, ".old") || st_ieq(name + n - 4, ".new"))) { pl_free(path); return; }
+  if (c->over && !isdir && n > 4 && (st_ieq(name + n - 4, ".old") || st_ieq(name + n - 4, ".new"))) { pl_free(path); return; }
   if (len) st_cat(c->rel, sizeof c->rel, "\\");
   st_cat(c->rel, sizeof c->rel, name);
   if (isdir) {
@@ -140,17 +141,19 @@ static void pack_one(void *vctx, const char *name, int isdir)
     if (c->depth < 12) { c->depth++; pl_list(path, pack_one, c); c->depth--; }
     else c->bad = 1;
   } else {
-    void *data;
-    int newer;
-    st_fmt(path, 600, "%s\\%s", c->over, c->rel);
-    newer = pl_exists(path);
+    pl_file f;
+    int newer = 0, got = 0;
+    if (c->over) { st_fmt(path, 600, "%s\\%s", c->over, c->rel); newer = pl_exists(path); }
     if (!(c->only_new && newer)) {                    /* second round: only what the first did not have */
       if (!newer) st_fmt(path, 600, "%s\\%s", c->base, c->rel);
-      data = pl_read_all(path, &size, ST_PKG_MAX);
+      f = pl_open(path, 0);
+      size = f ? pl_size(f) : 0;
       for (i = 0; c->rel[i]; i++) if (c->rel[i] == '\\') c->rel[i] = '/';
-      if (!data || zip_out_add(c->z, c->rel, data, size)) c->bad = 1;
+      if (!f || zip_out_begin(c->z, c->rel)) c->bad = 1;
+      for (sum = 0; !c->bad && (got = pl_read(f, c->buf, PACK_BUF)) > 0; sum += (u32)got) if (zip_out_data(c->z, c->buf, (u32)got)) c->bad = 1;
+      if (c->bad || got < 0 || sum != size || zip_out_end(c->z)) c->bad = 1;
       for (i = 0; c->rel[i]; i++) if (c->rel[i] == '/') c->rel[i] = '\\';
-      pl_free(data);
+      pl_close(f);
     }
   }
   c->rel[len] = 0;
@@ -158,20 +161,22 @@ static void pack_one(void *vctx, const char *name, int isdir)
 }
 
 /* The published update leaves the pictures out, so a whole package is made of the installed app folder
- * with the staged files on top. */
-static int pack_self(const char *zip, const char *staged)
+ * with the staged files on top. Without any, it is an app folder as it is. */
+int pack_app(const char *zip, const char *base, const char *over)
 {
   zip_out z;
   pack_ctx *c = pl_alloc(sizeof *c);
   int rc = -1;
-  if (c && zip_out_open(&z, zip) == 0) {
+  if (c) c->buf = pl_alloc(PACK_BUF);
+  if (c && c->buf && zip_out_open(&z, zip) == 0) {
     c->z = &z;
-    c->base = g_st.app_dir; c->over = staged;
+    c->base = base; c->over = over;
     rc = pl_list(c->base, pack_one, c);
-    c->base = staged; c->over = g_st.app_dir; c->only_new = 1;
-    if (!rc && pl_exists(staged)) rc = pl_list(c->base, pack_one, c);
+    c->base = over; c->over = base; c->only_new = 1;
+    if (!rc && over && pl_exists(over)) rc = pl_list(c->base, pack_one, c);
     if (zip_out_close(&z) || c->bad) rc = -1;
   }
+  if (c) pl_free(c->buf);
   pl_free(c);
   if (rc) pl_delete(zip);
   return rc;
@@ -213,7 +218,7 @@ int arbiter_install_self(const char *staged, u32 version)
   dir[0] = g_st.data_dir; dir[1] = HANDOFF_DIR "\\keep";
   zip_path(zip, sizeof zip, ST_STORE_ID);
   pl_rmtree(dir[1]);
-  if (pl_mkdirs(HANDOFF_DIR "\\qta") || pl_mkdirs(dir[1]) || pack_self(zip, staged)) { pl_log("arbiter: the Store's own package could not be made"); return ARB_REFUSED; }
+  if (pl_mkdirs(HANDOFF_DIR "\\qta") || pl_mkdirs(dir[1]) || pack_app(zip, g_st.app_dir, staged)) { pl_log("arbiter: the Store's own package could not be made"); return ARB_REFUSED; }
   pl_list(dir[0], keep_one, dir);
   return arbiter_install(ST_STORE_ID, zip, version);
 }

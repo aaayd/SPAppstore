@@ -1,4 +1,4 @@
-/* package.c - downloading a package, checking it and unpacking it. */
+/* package.c - getting a package, from a repository or a file, checking it and unpacking it. */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "util/zip.h"
@@ -29,14 +29,20 @@ static int safe_rel(const char *name, char *out, u32 cap)
   return 1;
 }
 
-/* ManifestFile.ini is UTF-16LE with a BOM in the factory packages; plain text also occurs */
-static char *manifest_text(u8 *raw, u32 n)
+/* ManifestFile.ini is UTF-16LE with a BOM in the factory packages; plain text also occurs. Given as UTF-8. */
+static char *manifest_text(const u8 *raw, u32 n)
 {
-  char *t = pl_alloc(n + 2);
+  char *t = pl_alloc(n / 2u * 3u + 4u);
   u32 i, o = 0;
   if (!t) return 0;
   if (n >= 2 && raw[0] == 0xFF && raw[1] == 0xFE) {
-    for (i = 2; i + 1 < n; i += 2) t[o++] = (raw[i + 1] == 0 && raw[i] && raw[i] < 128) ? (char)raw[i] : '?';
+    for (i = 2; i + 1 < n; i += 2) {
+      u32 c = raw[i] | ((u32)raw[i + 1] << 8);
+      if (!c || (c >= 0xD800u && c < 0xE000u)) t[o++] = '?';
+      else if (c < 0x80u) t[o++] = (char)c;
+      else if (c < 0x800u) { t[o++] = (char)(0xC0u | (c >> 6)); t[o++] = (char)(0x80u | (c & 63u)); }
+      else { t[o++] = (char)(0xE0u | (c >> 12)); t[o++] = (char)(0x80u | ((c >> 6) & 63u)); t[o++] = (char)(0x80u | (c & 63u)); }
+    }
   } else {
     for (i = 0; i < n; i++) t[o++] = raw[i] ? (char)raw[i] : '?';
   }
@@ -74,6 +80,51 @@ static int ini_get(const char *text, const char *key, char *out, u32 cap)
   return 0;
 }
 
+void utf8_trim(char *s)
+{
+  u32 n = st_len(s), i = n, need;
+  while (i && ((u8)s[i - 1] & 0xC0u) == 0x80u && n - i < 3) i--;
+  if (!i) return;
+  need = (u8)s[i - 1] >= 0xF0u ? 3 : (u8)s[i - 1] >= 0xE0u ? 2 : (u8)s[i - 1] >= 0xC0u ? 1 : 0;
+  if (n - i < need) s[i - 1] = 0;
+}
+
+void manifest_read(const u8 *raw, u32 n, st_manifest *m)
+{
+  char *t = manifest_text(raw, n);
+  memset(m, 0, sizeof *m);
+  if (!t) return;
+  ini_get(t, "PackageID", m->id, sizeof m->id);
+  ini_get(t, "ApplicationVersion", m->version, sizeof m->version);
+  ini_get(t, "ViewProcessName", m->view, sizeof m->view);
+  /* "IconPath" is also the start of IconPathOTA / IconPathMinimized: ini_get wants '=' right after the key */
+  ini_get(t, "IconPath", m->icon, sizeof m->icon);
+  ini_get(t, "IconPathOTA", m->icon_ota, sizeof m->icon_ota);
+  ini_get(t, "ApplicationName", m->name, sizeof m->name);        /* the first one: those for the languages come later */
+  utf8_trim(m->name);
+  ini_get(t, "BuildVersion", m->build, sizeof m->build);         /* the version for people, where there is one: "v1.0.2" */
+  if ((m->build[0] == 'v' || m->build[0] == 'V') && m->build[1] >= '0' && m->build[1] <= '9') { u32 i; for (i = 0; m->build[i]; i++) m->build[i] = m->build[i + 1]; }
+  utf8_trim(m->build);
+  pl_free(t);
+}
+
+/* is the file a program for the unit: a Windows program for ARM */
+static int runs_here(const char *path)
+{
+  u8 h[64], p[6];
+  pl_file f = pl_open(path, 0);
+  u32 at, cpu;
+  int yes = f && pl_read(f, h, 64) == 64 && h[0] == 'M' && h[1] == 'Z';
+  if (yes) {
+    at = h[60] | ((u32)h[61] << 8) | ((u32)h[62] << 16) | ((u32)h[63] << 24);
+    yes = at < 0x100000u && pl_seek(f, at) == 0 && pl_read(f, p, 6) == 6 && p[0] == 'P' && p[1] == 'E' && !p[2] && !p[3];
+    cpu = yes ? p[4] | ((u32)p[5] << 8) : 0;
+    yes = cpu == 0x1C0u || cpu == 0x1C2u || cpu == 0x1C4u;
+  }
+  pl_close(f);
+  return yes;
+}
+
 static int zip_has(zip_t *z, const char *name)
 {
   zip_entry e;
@@ -104,21 +155,34 @@ u32 store_manifest_version(const char *path)
   return v;
 }
 
-/* Downloads the package of "app", checks it against the index and against what a
+/* 1b. the package is a file: a VBF on a USB stick, or a zip that was kept */
+static const char *read_file(u32 job, const st_app *app, const char *pkg, char *err, u32 errcap)
+{
+  static const char *const GONE = "The file is not there any more. Was the USB stick taken out? Nothing was changed.";
+  if (!pl_exists(app->url)) return GONE;
+  job_phase(job, "reading", app->size);
+  if (vbf_is(app->url)) {
+    if (!vbf_to_zip(app->url, pkg, ST_PKG_MAX, &g_st.job.done, err, errcap)) return 0;
+    return pl_exists(app->url) ? err : GONE;
+  }
+  return pl_copy(app->url, pkg) ? "The kept version could not be read. Nothing was changed." : 0;
+}
+
+/* Gets the package of "app", checks it against the index and against what a
  * package must be, and unpacks it into <data>\tmp\stage\app. Nothing outside the
  * Store's work folder is touched. Returns 0, or why not. */
 const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u32 errcap)
 {
   char pkg[300], stage_app[320], path[600], rel[260], tmp[300];
-  char sha[65], view[128], idtext[32], vertext[32];
+  char sha[65];
+  st_manifest *mf = 0;
   zip_t z;
   zip_entry e;
   dl_ctx dl;
   st_sink sink;
   u8 *raw = 0;
-  char *mf = 0;
   u32 pos, mid = 0;
-  int have_manifest = 0, freemb, rc;
+  int freemb, rc, local = app->url[0] == '\\';
 
   memset(info, 0, sizeof *info);
   data_path(tmp, sizeof tmp, "tmp");
@@ -129,6 +193,12 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
 
   freemb = pl_free_mb(g_st.qt_root);
   if (freemb >= 0 && (u32)freemb < app->size / (1024u * 1024u) * 3u + 16u) return "Not enough free space on the unit.";
+
+  if (local) {
+    const char *why = read_file(job, app, pkg, err, errcap);
+    if (why) return why;
+    goto look;
+  }
 
   /* 1. download, then check size and SHA-256 against the repository index */
   job_phase(job, "downloading", app->size);
@@ -152,39 +222,37 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
     st_fmt(vbf, sizeof vbf, "%s\\package.vbf", tmp);
     job_phase(job, "unpacking", 0);
     if (pl_rename(pkg, vbf)) return "The package could not be moved.";
-    if (vbf_to_zip(vbf, pkg, ST_PKG_MAX, err, errcap)) return err;
+    if (vbf_to_zip(vbf, pkg, ST_PKG_MAX, 0, err, errcap)) return err;
     pl_delete(vbf);
     pl_log("the package is a VBF; the app was taken out of it");
   }
 
+look:
   /* 2. look before unpacking: names, sizes, and a manifest for this very app */
   if (zip_open(&z, pkg, err, errcap)) return err;
   for (pos = 0; (rc = zip_entry_at(&z, &pos, &e)) == 0; ) {
-    if (!safe_rel(e.name, rel, sizeof rel)) { zip_close(&z); return "The package contains a file name that is not allowed."; }
+    if (!safe_rel(e.name, rel, sizeof rel)) { pl_free(mf); zip_close(&z); return "The package contains a file name that is not allowed."; }
     if (e.isdir) continue;
-    if (e.usize > ST_PKG_MAX - info->total) { zip_close(&z); return "The package unpacks to more than is allowed."; }
+    if (e.usize > ST_PKG_MAX - info->total) { pl_free(mf); zip_close(&z); return "The package unpacks to more than is allowed."; }
     info->total += e.usize;
     info->files++;
-    if (st_ieq(e.name, "ManifestFile.ini")) {
+    if (!mf && st_ieq(e.name, "ManifestFile.ini")) {
       if (zip_extract(&z, &e, 0, &raw, 256u * 1024u, err, errcap)) { zip_close(&z); return err; }
-      mf = manifest_text(raw, e.usize);
+      mf = pl_alloc(sizeof *mf);
+      if (mf) manifest_read(raw, e.usize, mf);
       pl_free(raw);
-      have_manifest = 1;
     }
   }
   if (rc < 0 || !info->files) { pl_free(mf); zip_close(&z); return "The package's file list is damaged."; }
-  if (!have_manifest || !mf) { pl_free(mf); zip_close(&z); return "The package has no ManifestFile.ini at its top level."; }
-  view[0] = idtext[0] = vertext[0] = 0;
-  ini_get(mf, "PackageID", idtext, sizeof idtext);
-  ini_get(mf, "ApplicationVersion", vertext, sizeof vertext);
-  ini_get(mf, "ViewProcessName", view, sizeof view);
-  ini_get(mf, "IconPathOTA", info->icon_ota, sizeof info->icon_ota);
-  /* "IconPath" is also the start of IconPathOTA / IconPathMinimized: ini_get wants '=' right after the key */
-  ini_get(mf, "IconPath", info->icon, sizeof info->icon);
+  if (!mf) { zip_close(&z); return "The package has no ManifestFile.ini at its top level."; }
+  st_copy(info->icon, sizeof info->icon, mf->icon);
+  st_copy(info->icon_ota, sizeof info->icon_ota, mf->icon_ota);
+  st_copy(info->view, sizeof info->view, mf->view);
+  st_parse_u32(mf->version, &info->version_code);
+  rc = st_parse_u32(mf->id, &mid) && mid == app->id;
   pl_free(mf);
-  st_parse_u32(vertext, &info->version_code);
-  if (!st_parse_u32(idtext, &mid) || mid != app->id) { zip_close(&z); return "The package is for a different app ID than the repository lists."; }
-  if (!view[0] || !zip_has(&z, view)) { zip_close(&z); return "The package does not contain the program its manifest names."; }
+  if (!rc) { zip_close(&z); return "The package is for a different app ID than the repository lists."; }
+  if (!info->view[0] || !zip_has(&z, info->view)) { zip_close(&z); return "The package does not contain the program its manifest names."; }
   if (!safe_rel(info->icon[0] ? info->icon : "x", rel, sizeof rel) || !safe_rel(info->icon_ota[0] ? info->icon_ota : "x", rel, sizeof rel)) {
     zip_close(&z);
     return "The package's manifest names an icon outside the app.";
@@ -207,5 +275,11 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
     pl_lock(); g_st.job.done += e.usize; pl_unlock();
   }
   zip_close(&z);
+  if (local && vbf_is(app->url)) {                    /* nobody checked this one before */
+    if (info->version_code != app->version_code) return "The file is not the one that was listed. Look at the USB stick again. Nothing was changed.";
+    if (!safe_rel(info->view, rel, sizeof rel)) return "The package's manifest names a program outside the app.";
+    st_fmt(path, sizeof path, "%s\\%s", stage_app, rel);
+    if (!runs_here(path)) return "The app's program is not made for this unit. Nothing was changed.";
+  }
   return 0;
 }

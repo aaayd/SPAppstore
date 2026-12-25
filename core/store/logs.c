@@ -1,20 +1,10 @@
 /* logs.c - saves the Store's log files to a USB stick, when asked to.
  *
- * The unit shows a stick as a folder \UH<number>, which is there only while it is plugged in. Every time gets a
- * folder of its own there, SPAppstore-logs\0001 and so on, so nothing saved earlier is lost. */
+ * Every time gets a folder of its own there, SPAppstore-logs\0001 and so on, so nothing saved earlier is lost. */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "store/store.h"
 #include "store/internal.h"
-
-typedef struct { char names[4][24]; u32 n; } sticks_t;
-
-static void stick(void *ctx, const char *name, int isdir)
-{
-  sticks_t *s = ctx;
-  if (isdir && s->n < 4 && st_len(name) < sizeof s->names[0] && st_starts(name, "UH") && name[2] >= '0' && name[2] <= '9')
-    st_copy(s->names[s->n++], sizeof s->names[0], name);
-}
 
 /* 0: saved, and "said" says where; -1: "said" says why not */
 int store_save_logs(char *said, u32 cap)
@@ -24,8 +14,7 @@ int store_save_logs(char *said, u32 cap)
   sticks_t sticks;
   char dir[80], from[300], to[340];
   u32 i, k, saved = 0, failed = 0;
-  memset(&sticks, 0, sizeof sticks);
-  pl_list("", stick, &sticks);
+  sticks_find(&sticks);
   if (!sticks.n) {
     pl_log("logs: no USB stick");
     st_copy(said, cap, "No USB stick found. Plug one in, wait a few seconds and tap again.");

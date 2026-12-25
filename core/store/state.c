@@ -53,7 +53,10 @@ void store_state_json(st_buf *b)
   for (p = g_st.channels, sep = ""; branch_next(&p, label, sizeof label); sep = ",") { sb_str(b, sep); sb_json(b, label); }
   sb_str(b, "]");
   versions_json(b, "older", ST_REPO_SELF, ST_STORE_ID);
-  sb_str(b, "},\"repos\":[");
+  previous_json(b, ST_STORE_ID);
+  sb_str(b, "}");
+  usb_json(b);
+  sb_str(b, ",\"repos\":[");
   for (i = 0; i < g_st.nrepos; i++) {
     st_repo *r = &g_st.repos[i];
     sb_fmt(b, "%s{\"index\":%u,\"apps\":%u,\"loaded\":%s,\"on\":%s,\"url\":", i ? "," : "", i, r->apps, r->loaded ? "true" : "false", r->off ? "false" : "true");
@@ -103,6 +106,7 @@ void store_state_json(st_buf *b)
     repo_label(s->repo, label, sizeof label);
     sb_str(b, ",\"repoLabel\":"); sb_json(b, label);
     icon_json(b, 0, s);
+    previous_json(b, s->id);
     sb_str(b, "}");
   }
   sb_str(b, "]}");

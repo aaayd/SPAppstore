@@ -3,15 +3,15 @@
 
   python tools/ci-version.py <build number> [branch]
 
-app.conf holds the version that the builds count on from. Build number 12 of 1.0.2 (Version 1002) is 1.0.14, with
-Version 1014 and the USB version letters 12 after FIRST. A build of the branch beta/<name> is 1.0.14-<name>. It writes the first two into app.conf (not committed) and
+app.conf holds the version that the builds count on from. Build number 12 of 1.0.3 (Version 1003) is 1.0.15, with
+Version 1015 and the USB version letters 12 after FIRST. A build of the branch beta/<name> is 1.0.15-<name>. It writes the first two into app.conf (not committed) and
 prints all three and the beta it belongs to, also to $GITHUB_OUTPUT. GitHub's build number only ever goes up, so no version comes twice."""
 import os
 import re
 import sys
 
 CONF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.conf")
-FIRST = "BJ"                        # the last letters used by hand
+FIRST = "BK"                        # the last letters used by hand
 
 
 def letters(n):

@@ -23,10 +23,28 @@ st_inst *store_installed(u32 id)
 
 /* Nobody hands out PackageIDs, so two apps can have the same one. It is another app when both its name and its
  * repository are others: an app may be renamed, and may move to another repository. The branch does not count. */
+static int tile_is(st_inst *s, const char *name)
+{
+  if (!s->tile_looked) {                              /* the name on its tile; that of its repository may be another */
+    char path[300];
+    u32 n = 0;
+    st_manifest *m = pl_alloc(sizeof *m);
+    u8 *raw;
+    app_root(path, sizeof path, s->id);
+    st_cat(path, sizeof path, "\\app\\ManifestFile.ini");
+    raw = pl_read_all(path, &n, 256u * 1024u);
+    if (m && raw) { manifest_read(raw, n, m); st_copy(s->tile, sizeof s->tile, m->name); }
+    pl_free(raw); pl_free(m);
+    s->tile_looked = 1;
+  }
+  return s->tile[0] && st_ieq(s->tile, name);
+}
+
 st_inst *store_conflict(const st_app *a, const char *repo_url)
 {
   char was[200], is[200];
   st_inst *s = store_installed(a->id);
+  if (s && a->url[0] == '\\') return st_ieq(s->name, a->name) || !a->name[0] || tile_is(s, a->name) ? 0 : s;    /* from a USB stick: there is only the name */
   if (!s || !s->repo[0] || st_ieq(s->name, a->name) || st_ieq(s->repo, repo_url)) return 0;
   if (github_name(s->repo, was, sizeof was) && github_name(repo_url, is, sizeof is) && st_ieq(was, is)) return 0;
   return s;
@@ -206,5 +224,6 @@ void store_init(void)
   detect_ihu();
   ihu_load_any();
   own_icons();
+  trial_load();
   pl_log("store ready: %u repositories, %u apps installed by the Store", g_st.nrepos, g_st.ninst);
 }

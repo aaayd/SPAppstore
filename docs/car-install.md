@@ -87,7 +87,7 @@ over 1.0.0; Homebrew went on working.
 So for a unit that has Homebrew, update inside the app, or build the other kind:
 
 ```sh
-python build.py car BJ update   # build/car/Homebrew_v1.0.2_update.vbf
+python build.py car BK update   # build/car/Homebrew_v1.0.3_update.vbf
 ```
 
 It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when the
@@ -112,6 +112,25 @@ a trip to the car.
 On the unit: insert the stick, open the software-download / installation screen,
 and let it install. Expect one prompt. After it finishes, the app
 is at `\HDD3\Qt\0x000000C1\app\` and its launcher icon is on the home screen.
+
+## Once Homebrew is on the unit: installing from a stick without the software download
+
+Since 1.0.3 Homebrew reads VBFs itself. Put them in the root of the stick, open Homebrew, **Repositories**,
+**Install from USB**. Each file is listed with the name on its tile, its picture and version (a file that holds no app
+with its file name and the reason). An app goes in through the unit's app manager, so there is no wait and no
+restart; Homebrew itself is updated like that too, from either of its VBFs. No part number or version letters are
+looked at, and no internet is needed.
+
+Before anything is changed: every checksum in the file (each block's, and that of the whole), one app in it, under the
+ID its manifest names, the program there and made for this kind of unit, room on the unit. A VBF says nothing about which
+IHUs it is for, unless a repository lists the same app, and nothing about who made it.
+
+**Going back.** The version that is replaced is kept in `\HDD3\homebrew\Store\previous` first; if that fails, nothing is
+installed. *Versions* on the Installed tab (for Homebrew: on the info page) goes back to it. One version is kept for each
+app, without its saved data, and it goes when the app is uninstalled or gets an update from a repository. Homebrew goes
+back by itself as well: see [updating.md](updating.md).
+
+Tested on a PC only (`tests/part_usb.py`, `tests/part_usbself.py`); not tried in a car yet.
 
 ## Reading back what happened
 
