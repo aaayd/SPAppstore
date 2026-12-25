@@ -11,7 +11,8 @@
  *   POST /api/repo/branch?index=N&name=B look at another branch of a GitHub repository
  *   POST /api/install?repo=N&id=0x...    install or update an app; &version=V: the older version with this number;
  *                                        &replace=1: also in the place of another app that has its ID
- *   POST /api/usb/look                   read the list of VBFs on the USB sticks again: "usb" in the state
+ *   POST /api/usb/look                   read the VBFs and folders on the USB stick again: "usb" in the state;
+ *                                        ?look=L&open=K: go into folder K of list L; ?up=1: into the one above
  *   POST /api/usb/install?look=L&n=K     install file K of list L; &replace=1: as above
  *   POST /api/previous?id=0x...          go back to the version that was kept when a new one took its place
  *   POST /api/shown                      the screen has come up: an updated Store is not on trial any more
@@ -157,7 +158,12 @@ static void handle(int s)
       if (!query(q, "version", arg, sizeof arg) || !st_parse_u32(arg, &n)) n = 0;
       result(&out, store_start_install(v, id, n, query(q, "replace", arg, sizeof arg) && st_eq(arg, "1")) ? "Another job is running." : 0);
     }
-  } else if (st_eq(path, "/api/usb/look")) result(&out, usb_look());
+  } else if (st_eq(path, "/api/usb/look")) {
+    if (query(q, "up", arg, sizeof arg)) result(&out, usb_look(USB_UP, 0, 0));
+    else if (!query(q, "open", arg, sizeof arg)) result(&out, usb_look(USB_AGAIN, 0, 0));
+    else if (!st_parse_u32(arg, &n) || !query(q, "look", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "Which folder?");
+    else result(&out, usb_look(USB_OPEN, v, n));
+  }
   else if (st_eq(path, "/api/usb/install")) {
     if (!query(q, "look", arg, sizeof arg) || !st_parse_u32(arg, &v) || !query(q, "n", arg, sizeof arg) || !st_parse_u32(arg, &n)) result(&out, "No file given.");
     else result(&out, usb_install(v, n, query(q, "replace", arg, sizeof arg) && st_eq(arg, "1")));

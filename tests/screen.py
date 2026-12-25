@@ -55,7 +55,9 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["channel"] = self.path.split("name=")[1]
         if self.path.startswith("/api/autostart"):
             svc["auto"] = self.path.split("id=")[1]
-        if self.path == "/api/usb/look":
+        if self.path.startswith("/api/usb/look"):
+            if "open=" in self.path or "up=" in self.path:
+                svc.update(dir="My apps\\Games" if "open=" in self.path else "")
             svc["look"] = svc.get("look", 0) + 1
         if self.path == "/api/logs/save":
             self.answer({"ok": True, "said": "2 logs saved"} if svc.get("stick") else {"ok": False, "error": "No USB stick found."})
@@ -77,7 +79,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             "job": {"running": time.time() < svc["until"], "live": False, "done": 0, "total": 0, "kind": svc["kind"], "phase": "x", "app": "A", "error": ""},
             "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []), "previous": svc.get("before"),
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
-            "storeId": "0x000000C1", "usb": {"stick": svc.get("plugged", False), "looking": False, "look": svc.get("look", 0), "more": 0, "files": svc.get("files", [])},
+            "storeId": "0x000000C1", "usb": {"stick": svc.get("plugged", False), "looking": False, "look": svc.get("look", 0), "more": 0, "dir": svc.get("dir", ""), "folders": svc.get("folders", []), "files": svc.get("files", [])},
             "repos": [{"index": 0, "on": svc.get("on", True), "apps": 1, "loaded": not bad, "url": "u", "label": "a/b", "name": "n", "branch": svc["branch"], "defaultBranch": "main", "noBranches": False, "branches": svc.get("branches", ["main"]), "error": "Cannot reach x" if bad else ""}],
             "apps": [{"repo": 0, "id": "0x%x" % (i + 1), "size": 1, "versionCode": 1, "state": svc.get("state", "available"), "name": "A", "version": "1", "summary": "", "author": "",
                       "installedVersion": "", "conflict": "B" if svc.get("state") == "conflict" else "", "supported": True, "madeFor": not svc["any"], "ihu": "", "icon": svc.get("icon", ""), "versions": svc.get("versions", [])} for i in range(svc.get("many", 1))],
@@ -200,6 +202,21 @@ def main():
         svc["plugged"] = True
         wait(6)
         check("USB: it looks again by itself; a stick without VBFs is something else", "no .vbf files" in said(), said())
+        svc["folders"] = ["Games", "Music"]
+        wait(6)
+        check("USB: folders are listed", said() == "" and "Games" in texts(plane) and not there("Back"), texts(plane))
+        tap("Open")
+        wait(2)
+        check("USB: the folder that was tapped is opened, its place is shown, and there is a way back", [p for p in svc["posts"] if "&open=1" in p] and there("Back") and
+              named("usbDir").property("text") == "My apps / Games", (svc["posts"][-3:], texts(plane)))
+        svc["folders"] = ["Games"]
+        svc["files"] = [usb_file(0, "available", icon="/api/icon?usb=0&look=1")]
+        wait(2)
+        picture("usb-folder")
+        tap("Back")
+        wait(2)
+        check("USB: and back", "/api/usb/look?up=1" in svc["posts"] and not there("Back"), svc["posts"][-3:])
+        svc["folders"] = []
         svc["files"] = [usb_file(0, "available", icon="/api/icon?usb=0&look=1"), usb_file(1, "update", installedVersion="1.9"), usb_file(2, "older", installedVersion="3.0"),
                         usb_file(3, "installed", installedVersion="2.3"), usb_file(4, "bad", name="file4.vbf", version="", problem="The VBF is damaged: it ends too early. Was it copied completely?"),
                         usb_file(5, "conflict", conflict="Radio"), usb_file(6, "update", id="0x000000C1", self=True, name="Homebrew", version="9.9", installedVersion="1")]

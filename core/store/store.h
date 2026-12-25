@@ -126,7 +126,10 @@ void icon_json(st_buf *b, const st_app *a, st_inst *s);
 u8 *icon_bytes(u32 repo, u32 id, u32 *n);
 
 /* ---- from a USB stick (usb.c) ----------------------------------------------- */
-const char *usb_look(void);                           /* reads the list again, in the background; these two: 0, or why not */
+#define USB_AGAIN 0
+#define USB_OPEN 1
+#define USB_UP 2
+const char *usb_look(int how, u32 look, u32 k);       /* reads the folder shown, or goes to another, in the background; these two: 0, or why not */
 const char *usb_install(u32 look, u32 k, int replace);           /* file k of the list with this number */
 u8 *usb_icon(u32 look, u32 k, u32 *n);
 

@@ -87,7 +87,7 @@ over 1.0.0; Homebrew went on working.
 So for a unit that has Homebrew, update inside the app, or build the other kind:
 
 ```sh
-python build.py car BK update   # build/car/Homebrew_v1.0.3_update.vbf
+python build.py car BL update   # build/car/Homebrew_v1.0.4_update.vbf
 ```
 
 It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when the
@@ -115,8 +115,9 @@ is at `\HDD3\Qt\0x000000C1\app\` and its launcher icon is on the home screen.
 
 ## Once Homebrew is on the unit: installing from a stick without the software download
 
-Since 1.0.3 Homebrew reads VBFs itself. Put them in the root of the stick, open Homebrew, **Repositories**,
-**Install from USB**. Each file is listed with the name on its tile, its picture and version (a file that holds no app
+Since 1.0.4 Homebrew reads VBFs itself. Put them anywhere on the stick; in a folder the car's own software download does
+not offer them. Open Homebrew, **Repositories**,
+**Install from USB**, and go to the folder. Each file is listed with the name on its tile, its picture and version (a file that holds no app
 with its file name and the reason). An app goes in through the unit's app manager, so there is no wait and no
 restart; Homebrew itself is updated like that too, from either of its VBFs. No part number or version letters are
 looked at, and no internet is needed.

@@ -37,9 +37,11 @@ def vbf(folder, to, *more):
     return to
 
 
-def look():
+def look(how=""):
     was = state()["usb"]["look"]
-    api("/api/usb/look", post=True)
+    r = api("/api/usb/look" + how, post=True)
+    if not r["ok"]:
+        raise RuntimeError(r["error"])
     end = time.time() + 20
     while time.time() < end:
         u = api("/api/state")["usb"]
@@ -47,6 +49,11 @@ def look():
             return u
         time.sleep(0.05)
     raise RuntimeError("the look at the stick did not end")
+
+
+def enter(name):
+    u = look()
+    return look("?look=%d&open=%d" % (u["look"], u["folders"].index(name)))
 
 
 def entry(u, file):
@@ -116,6 +123,31 @@ def run(certs):
                 s = install("two.vbf")
                 check(tag + "where the unit rolls back it is done the old way", s["job"]["error"] == "" and same(two) and not s["job"]["live"] and before != tree_hash(os.path.join(folder, "app")), s["job"])
                 continue
+
+            # --- folders
+            deep = os.path.join(stick, "folder", "B\u00fccher")
+            os.makedirs(deep)
+            for d in ("System Volume Information", "$RECYCLE.BIN", ".hidden", "Another", "zoo"):
+                os.makedirs(os.path.join(stick, d))
+            shutil.copy(os.path.join(stick, "two.vbf"), os.path.join(deep, "deep.vbf"))
+            u = look()
+            check(tag + "the folders are listed in order, without the PC's own", (u["dir"], u["folders"]) == ("", ["Another", "folder", "zoo"]) and [f["file"] for f in u["files"]] == ["a file.VBF", "two.vbf"], u)
+            u = enter("folder")
+            check(tag + "a folder is opened", (u["dir"], u["folders"], u["files"]) == ("folder", ["B\u00fccher"], []), u)
+            u = enter("B\u00fccher")
+            check(tag + "and one in it", (u["dir"], u["folders"], [f["file"] for f in u["files"]]) == ("folder\\B\u00fccher", [], ["deep.vbf"]), u)
+            s = install("deep.vbf")
+            check(tag + "an app is installed from there, and the folder stays open", s["job"]["error"] == "" and same(two) and s["usb"]["dir"] == "folder\\B\u00fccher", s["job"])
+            job("/api/previous?id=0x%08X" % ID)
+            open(mine, "w").write("saved")
+            r = api("/api/usb/look?look=%d&open=5" % u["look"], post=True)
+            check(tag + "a folder that is not listed is refused", not r["ok"], r)
+            up = [look("?up=1")["dir"] for _ in range(3)]
+            check(tag + "back goes up to the top, and stays there", up == ["folder", "", ""], up)
+            enter("zoo")
+            os.rmdir(os.path.join(stick, "zoo"))
+            u = look()
+            check(tag + "a folder that is gone brings the top back", u["dir"] == "" and len(u["files"]) == 2, u)
 
             # --- another app, damage, and what is no app
             vbf(other, os.path.join(stick, "other.vbf"))
