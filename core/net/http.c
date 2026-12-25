@@ -19,7 +19,15 @@ void http_test_web(u16 port) { g_test_web = port; }
 
 /* ---- connection ---------------------------------------------------------------- */
 
-#define IO_TIMEOUT 30000u
+static int (*g_stopped)(void);
+static struct { char host[128], err[160]; u16 port; } g_dead[18];      /* servers that did not answer */
+static u32 g_ndead;
+
+void http_background(int (*stopped)(void)) { g_stopped = stopped; g_ndead = 0; pl_net_stop(stopped); }
+int http_stopped(void) { return g_stopped && g_stopped(); }
+
+#define IO_TIMEOUT (g_stopped ? 12000u : 30000u)
+#define CONNECT_TIMEOUT (g_stopped ? 5000u : 20000u)
 #define URL_CAP 2048u                                 /* where GitHub sends a release download is about 930 characters long */
 #define LINE_CAP (URL_CAP + 64u)
 
@@ -31,9 +39,19 @@ typedef struct {
   u8 *iobuf;
 } conn;
 
+/* pl_recv, which can be stopped */
+static int recv_some(int sock, void *buf, u32 n)
+{
+  u32 t0 = pl_ticks();
+  int r;
+  do r = http_stopped() ? -1 : pl_recv(sock, buf, n, 250);
+  while (r == -2 && pl_ticks() - t0 < IO_TIMEOUT);
+  return r;
+}
+
 static int low_read(void *ctx, unsigned char *buf, size_t len)
 {
-  int r = pl_recv(*(int *)ctx, buf, (u32)len, IO_TIMEOUT);
+  int r = recv_some(*(int *)ctx, buf, (u32)len);
   return r > 0 ? r : -1;
 }
 
@@ -72,8 +90,8 @@ static int conn_open(conn *c, const char *host, u16 port, int tls, char *err, u3
   memset(c, 0, sizeof *c);
   c->tls = tls;
   refused = permit_acquire(host, permit, sizeof permit);     /* refused: try all the same, the firewall rules may do */
-  if (g_test_web && !is_local(host)) c->sock = pl_connect("127.0.0.1", g_test_web, 20000, why, sizeof why);
-  else c->sock = pl_connect(host, port, 20000, why, sizeof why);
+  if (g_test_web && !is_local(host)) c->sock = pl_connect("127.0.0.1", g_test_web, CONNECT_TIMEOUT, why, sizeof why);
+  else c->sock = pl_connect(host, port, CONNECT_TIMEOUT, why, sizeof why);
   if (c->sock < 0) {
     if (refused) st_fmt(err, errcap, "Cannot reach %s (%s; network permit: %s).", host, why, permit);
     else st_fmt(err, errcap, "Cannot reach %s (%s).", host, why);
@@ -116,7 +134,7 @@ static int conn_write(conn *c, const char *p, u32 n)
 static int conn_read(conn *c, u8 *buf, u32 n)
 {
   int r;
-  if (!c->tls) { r = pl_recv(c->sock, buf, n, IO_TIMEOUT); return r < 0 ? -1 : r; }
+  if (!c->tls) { r = recv_some(c->sock, buf, n); return r < 0 ? -1 : r; }
   r = br_sslio_read(&c->io, buf, n);
   if (r > 0) return r;
   /* closed: clean (close_notify) or the transport just went away after the data */
@@ -340,6 +358,7 @@ typedef struct { char cur[URL_CAP], loc[URL_CAP], next[URL_CAP]; url_t u; } get_
 static int get(get_t *g, const char *url, st_sink *sink, char *err, u32 errcap)
 {
   int hop;
+  u32 i;
   st_copy(g->cur, sizeof g->cur, url);
   sink->got = sink->total = sink->status = 0;
   for (hop = 0; hop < 6; hop++) {
@@ -349,7 +368,16 @@ static int get(get_t *g, const char *url, st_sink *sink, char *err, u32 errcap)
       st_copy(err, errcap, "Only https:// addresses are allowed.");
       return -1;
     }
+    if (http_stopped()) { st_copy(err, errcap, "Stopped."); return -1; }
+    for (i = 0; i < g_ndead; i++)
+      if (g_dead[i].port == g->u.port && st_ieq(g_dead[i].host, g->u.host)) { st_copy(err, errcap, g_dead[i].err); return -1; }
+    sink->status = 0;
     rc = one_request(&g->u, sink, g->loc, sizeof g->loc, err, errcap);
+    if (rc < 0 && !sink->status && g_stopped && g_ndead < sizeof g_dead / sizeof g_dead[0]) {
+      st_copy(g_dead[g_ndead].host, sizeof g_dead[0].host, g->u.host);
+      st_copy(g_dead[g_ndead].err, sizeof g_dead[0].err, err);
+      g_dead[g_ndead++].port = g->u.port;
+    }
     if (rc <= 0) return rc;
     http_resolve(g->cur, g->loc, g->next, sizeof g->next);
     st_copy(g->cur, sizeof g->cur, g->next);

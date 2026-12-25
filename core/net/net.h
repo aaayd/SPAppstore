@@ -21,6 +21,10 @@ typedef struct {
 } st_sink;
 int http_load_roots(const char *pem_path);            /* number of trusted roots, <=0 on failure */
 int http_get(const char *url, st_sink *sink, char *err, u32 errcap);  /* 0 ok */
+/* For what goes on in the background (a refresh, the pictures): short timeouts, a server that did not answer is not
+ * tried again until the next call of this, and everything ends soon once stopped() says so. 0: back to normal. */
+void http_background(int (*stopped)(void));
+int http_stopped(void);
 int http_url_ok(const char *url);                     /* https://, or http:// when testing on a PC */
 void http_allow_plain(int on);
 void http_test_web(u16 port);                         /* test on a PC: every other host is this port of the PC, by its own name */

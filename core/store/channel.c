@@ -69,8 +69,8 @@ const char *store_channel_set(const char *name)
   data_path(path, sizeof path, "channel.txt");
   pl_lock();
   for (p = g_st.channels; !known && branch_next(&p, one, sizeof one); ) known = st_eq(one, name);
-  if (g_st.job.running) why = "Another job is running.";
-  else if (!known || (name[0] && !name_ok(name))) why = "There is no such beta.";
+  if (!known || (name[0] && !name_ok(name))) why = "There is no such beta.";
+  else if (job_busy()) why = "Another job is running.";
   else if (name[0] ? pl_write_all(path, name, st_len(name)) : (pl_exists(path) && pl_delete(path))) why = "The choice could not be saved.";
   else {
     st_copy(g_st.channel, sizeof g_st.channel, name);

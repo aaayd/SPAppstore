@@ -36,7 +36,9 @@ typedef void (*pl_list_fn)(void *ctx, const char *name, int isdir);
 int pl_list(const char *dir, pl_list_fn fn, void *ctx);
 
 int pl_net_init(void);
-int pl_connect(const char *host, u16 port, u32 timeout_ms, char *why, u32 whycap);   /* socket or -1 */
+int pl_connect(const char *host, u16 port, u32 timeout_ms, char *why, u32 whycap);   /* socket or -1; the timeout is for the name and
+                                                       * for each address, all addresses together get twice that */
+void pl_net_stop(int (*stopped)(void));               /* pl_connect gives up when this says so; 0: never */
 int pl_allow_out(int on);                             /* adds / takes back the two rules of net/allow.c; 0 ok */
 int pl_net_blocked(void);                             /* 1 and clears if a connection was refused by the unit's firewall */
 int pl_listen_loopback(u16 port);

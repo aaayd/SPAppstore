@@ -10,8 +10,10 @@ void save_repos(void);
 void save_installed(void);
 
 /* jobs.c */
-u32 job_begin(const char *kind, const char *app, int offline); /* its number; 0: another job is running. offline: takes the place of a refresh */
-int job_start(const char *kind, void (*thread)(void *), int offline);     /* the same, and a thread that gets the number */
+u32 job_begin(const char *kind, const char *app);              /* its number; 0: another job is running. A refresh gives way */
+int job_start(const char *kind, void (*thread)(void *));       /* the same, and a thread that gets the number */
+int job_busy(void);                                            /* is another job running than a refresh, which is stopped by this */
+int job_stopped(u32 job);                                      /* a refresh: something else took its place */
 void job_phase(u32 job, const char *phase, u32 total);         /* these four do nothing for a job no longer shown */
 void job_app(u32 job, const char *app);
 void job_done(u32 job, u32 bytes);
@@ -33,6 +35,10 @@ void branch_of(const st_repo *repo, char *out, u32 cap);
 int branch_url(const st_repo *repo, const char *branch, char *out, u32 cap);
 
 int tags_read(const char *name, const char *prefix, char *list, u32 cap);
+
+/* listed.c */
+void listed_load(void);                                        /* what the repositories listed the last time */
+void listed_save(const st_repo *repos, u32 nrepos, const st_app *apps, u32 napps, const st_app *old, u32 nold);
 
 /* channel.c */
 void channel_load(void);

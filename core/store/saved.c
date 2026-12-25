@@ -220,6 +220,7 @@ void store_init(void)
   load_installed();
   load_update_source();
   channel_load();
+  listed_load();
   autostart_load();
   detect_ihu();
   ihu_load_any();

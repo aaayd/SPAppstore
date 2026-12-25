@@ -98,7 +98,7 @@ static void finish_thread(void *arg)
   int rc;
   (void)arg;
   pl_sleep(3000);                                     /* the screen sees the new version first */
-  for (i = 0; i < 90 && !(job = job_begin("selfupdate", "Homebrew", 0)); i++) pl_sleep(1000);
+  for (i = 0; i < 90 && !(job = job_begin("selfupdate", "Homebrew")); i++) pl_sleep(1000);
   if (!job) return;
   job_phase(job, "handing over", 0);
   pl_sleep(2500);
@@ -125,7 +125,7 @@ int store_start_selfupdate(u32 version)
 {
   int rc;
   pl_lock();                                          /* the thread reads the number after this */
-  rc = job_start("selfupdate", selfupdate_thread, 0);
+  rc = job_start("selfupdate", selfupdate_thread);
   if (!rc) { g_version = version; g_from = 0; }
   pl_unlock();
   return rc;
@@ -136,7 +136,7 @@ int store_start_selfupdate_from(const st_app *app, int from)
 {
   int rc;
   pl_lock();
-  rc = job_start("selfupdate", selfupdate_thread, 1);
+  rc = job_start("selfupdate", selfupdate_thread);
   if (!rc) { g_app = *app; g_version = 0; g_from = from; }
   pl_unlock();
   return rc;

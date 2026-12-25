@@ -6,6 +6,9 @@
 #define ST_FIONBIO 0x8004667Eu
 
 static int g_net_blocked;
+static int (*g_stopped)(void);
+
+void pl_net_stop(int (*stopped)(void)) { g_stopped = stopped; }
 
 int pl_net_blocked(void) { int b = g_net_blocked; g_net_blocked = 0; return b; }
 
@@ -55,6 +58,51 @@ int parse_ip(const char *s, u32 *out)
   return 1;
 }
 
+/* A name is looked up on a thread of its own: without a connection the system may take minutes to say no, and
+ * cannot be told to stop. Whoever comes last, the thread or the one that waits, frees the memory. */
+#define LOOKUPS_MAX 6
+typedef struct { char host[256]; u32 ips[8], n; int e, done, left; } lookup;
+static int g_lookups;
+
+static void lookup_thread(void *arg)
+{
+  lookup *l = arg;
+  struct hostent *he = gethostbyname(l->host);
+  int left;
+  if (!he || !he->h_addr_list || !he->h_addr_list[0] || he->h_length != 4) { l->e = WSAGetLastError(); if (!l->e) l->e = 11001; }
+  else for (; l->n < 8 && he->h_addr_list[l->n]; l->n++) memcpy(&l->ips[l->n], he->h_addr_list[l->n], 4);
+  pl_lock();
+  l->done = 1; left = l->left; g_lookups--;
+  pl_unlock();
+  if (left) pl_free(l);
+}
+
+/* how many addresses; 0 with the reason in *err */
+static u32 look_up(const char *host, u32 *ips, u32 timeout_ms, int *err)
+{
+  lookup *l;
+  u32 n = 0, t0 = pl_ticks();
+  int done, many;
+  *err = -2;
+  pl_lock(); many = g_lookups >= LOOKUPS_MAX; if (!many) g_lookups++; pl_unlock();
+  if (many) return 0;                                 /* that many still wait for an answer */
+  l = pl_alloc(sizeof *l);
+  if (l) st_copy(l->host, sizeof l->host, host);
+  if (!l || pl_thread(lookup_thread, l)) { pl_free(l); pl_lock(); g_lookups--; pl_unlock(); *err = 8; return 0; }
+  for (;;) {
+    pl_lock();
+    done = l->done;
+    if (!done && (pl_ticks() - t0 >= timeout_ms || (g_stopped && g_stopped()))) { l->left = 1; pl_unlock(); return 0; }
+    pl_unlock();
+    if (done) break;
+    pl_sleep(20);
+  }
+  n = l->n; *err = l->e;
+  memcpy(ips, l->ips, sizeof l->ips);
+  pl_free(l);
+  return n;
+}
+
 /* what the numbers mean that a blocked or missing connection gives */
 static const char *net_reason(int e)
 {
@@ -80,7 +128,9 @@ static int connect_one(u32 ip, u16 port, u32 timeout_ms, int phone, int *err)
   if (connect(s, (void *)&sa, sizeof sa) != 0) {
     e = WSAGetLastError();
     if (e == 10035) {
-      e = wait_sock(s, 1, timeout_ms);
+      u32 t0 = pl_ticks();
+      do e = wait_sock(s, 1, 250);
+      while (e == -2 && pl_ticks() - t0 < timeout_ms && !(g_stopped && g_stopped()));
       if (e == -1) {                                  /* the socket holds the reason */
         int so = 0, n = sizeof so;
         if (getsockopt(s, 0xffff, 0x1007, (void *)&so, &n) == 0 && so) e = so;
@@ -97,20 +147,18 @@ static int connect_one(u32 ip, u16 port, u32 timeout_ms, int phone, int *err)
  * phone's Bluetooth internet) is a route added and the socket bound to that adapter. */
 int pl_connect(const char *host, u16 port, u32 timeout_ms, char *why, u32 whycap)
 {
-  u32 ips[8], n = 0, i;
+  u32 ips[8], n = 0, i, t0;
   int e = 0, s;
   if (pl_net_init()) { st_copy(why, whycap, "the network could not be started"); return -1; }
   if (parse_ip(host, &ips[0])) n = 1;
   else {
-    struct hostent *he = gethostbyname(host);
-    if (!he || !he->h_addr_list || !he->h_addr_list[0] || he->h_length != 4) {
-      e = WSAGetLastError();
+    n = look_up(host, ips, timeout_ms, &e);
+    if (!n) {
       st_fmt(why, whycap, "name lookup: %s, error %d", net_reason(e), e);
       return -1;
     }
-    for (; n < 8 && he->h_addr_list[n]; n++) memcpy(&ips[n], he->h_addr_list[n], 4);
   }
-  for (i = 0; i < n; i++) {
+  for (i = 0, t0 = pl_ticks(); i < n; i++) {
     const u8 *b = (const u8 *)&ips[i];
     s = connect_one(ips[i], port, timeout_ms, 0, &e);
     if (s < 0 && (e == 10050 || e == 10051 || e == 10065) && add_host_route(ips[i]) == 0)
@@ -122,6 +170,7 @@ int pl_connect(const char *host, u16 port, u32 timeout_ms, char *why, u32 whycap
     if (e == 10013) g_net_blocked = 1;                /* WSAEACCES: the unit's firewall refused it */
     st_fmt(why, whycap, "connection to %u.%u.%u.%u: %s, error %d", (u32)b[0], (u32)b[1], (u32)b[2], (u32)b[3], net_reason(e), e);
     if (n > 1) pl_log("%s, address %u of %u: %s", host, i + 1, n, why);
+    if (pl_ticks() - t0 >= 2 * timeout_ms || (g_stopped && g_stopped())) break;
   }
   return -1;
 }

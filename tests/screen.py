@@ -596,7 +596,7 @@ def main():
     svc.update(offline=True, kind="refresh", until=time.time() + 60)
     tap("Installed")
     wait(2)
-    check("offline: the refresh is seen running", store.property("busy"))
+    check("offline: a refresh in the background keeps nothing waiting", store.property("looking") and not store.property("busy") and not [t for t in texts(plane) if "Reading repositories" in t], texts(plane))
     picture("installed")
     tap("Uninstall")
     picture("confirm")

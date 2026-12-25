@@ -1,9 +1,9 @@
 /* jobs.c - one job at a time, and what it is doing.
  *
- * A job that needs no network ("offline": removing an app, installing from a USB stick) does not wait for a
- * refresh: without a connection a refresh hangs in timeouts for minutes and is tried again and again. The job
- * takes its place, and the refresh goes on unseen (its number is no longer that of the job shown).
- * The network has one user at a time, so the next job that needs it waits for that. */
+ * Nothing waits for a refresh, which can take a while without a connection: any other job, and any change to the
+ * list of repositories, takes its place. Its number is then no longer that of the job shown, by which it knows
+ * that it has to stop (job_stopped); nothing it read is used. The network has one user at a time, so a job that
+ * needs it waits for the moment that takes. */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "net/net.h"
@@ -13,11 +13,33 @@
 static u32 g_shown;                                   /* number of the job g_st.job is about */
 static int g_net_used;
 
-u32 job_begin(const char *kind, const char *app, int offline)
+int job_stopped(u32 job)
+{
+  int gone;
+  pl_lock(); gone = job != g_shown; pl_unlock();
+  return gone;
+}
+
+int job_busy(void)
+{
+  int busy;
+  pl_lock();
+  if (g_st.job.running && st_eq(g_st.job.kind, "refresh")) {
+    pl_log("job %u: stopped for something else", g_shown);
+    if (!++g_shown) g_shown = 1;
+    g_st.job.running = 0;
+    st_copy(g_st.job.phase, sizeof g_st.job.phase, "done");
+  }
+  busy = g_st.job.running;
+  pl_unlock();
+  return busy;
+}
+
+u32 job_begin(const char *kind, const char *app)
 {
   u32 job;
   pl_lock();
-  if (g_st.job.running && !(offline && st_eq(g_st.job.kind, "refresh"))) { pl_unlock(); return 0; }
+  if (st_eq(kind, "refresh") ? g_st.job.running : job_busy()) { pl_unlock(); return 0; }
   memset(&g_st.job, 0, sizeof g_st.job);
   st_copy(g_st.job.kind, sizeof g_st.job.kind, kind);
   st_copy(g_st.job.app, sizeof g_st.job.app, app);
@@ -30,9 +52,9 @@ u32 job_begin(const char *kind, const char *app, int offline)
   return job;
 }
 
-int job_start(const char *kind, void (*thread)(void *), int offline)
+int job_start(const char *kind, void (*thread)(void *))
 {
-  u32 job = job_begin(kind, "", offline);
+  u32 job = job_begin(kind, "");
   if (!job) return -1;
   if (pl_thread(thread, (void *)(size_t)job)) { job_end(job, "Could not start the job."); return -1; }
   return 0;

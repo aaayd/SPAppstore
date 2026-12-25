@@ -42,6 +42,7 @@ int permit_acquire(const char *host, char *why, u32 whycap)
   if (!g_block) { st_copy(why, whycap, "no connection to the Store's screen"); return -1; }
   if (st_len(host) >= sizeof g_held) { st_copy(why, whycap, "the host name is too long"); return -1; }
   for (t = pl_ticks(); !view_alive(); pl_sleep(100)) {
+    if (http_stopped()) { g_held[0] = 0; st_copy(why, whycap, "stopped"); return -1; }
     if (pl_ticks() - t > VIEW_WAIT_MS) {
       g_held[0] = 0;
       st_copy(why, whycap, "open the Store's screen: the network permit is registered by it");
@@ -54,6 +55,7 @@ int permit_acquire(const char *host, char *why, u32 whycap)
   pl_log("permit: asking the screen to register %s", host);
   seq = ask(host);
   for (t = pl_ticks(); PERMIT_LOAD(g_block->done) != seq; pl_sleep(50)) {
+    if (http_stopped()) { st_copy(why, whycap, "stopped"); return -1; }      /* the next request takes the place of this one */
     if (!view_alive()) { st_copy(why, whycap, "the Store's screen closed during the network request"); pl_log("permit: %s", why); return -1; }
     if (pl_ticks() - t > ANSWER_MS) { st_copy(why, whycap, "the Store's screen did not answer the network request"); pl_log("permit: %s", why); return -1; }
   }

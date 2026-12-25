@@ -41,41 +41,72 @@ def permit(certs, repo):
 
 
 def offline(certs, repo):
-    """a refresh that gets no answer, as on a unit without a connection, must not be in the way of a removal"""
+    """a refresh that gets no answer, as on a unit without a connection, is in the way of nothing"""
     root, app = make_unit("unit-offline", certs)
     silent = socket.create_server(("127.0.0.1", SILENT_PORT))        # takes connections and never says a word
     target = os.path.join(root, "HDD3", "Qt", "0x00000010")
+    listed = os.path.join(app, "..", "data", "listed.bin")
+    good, dead = "https://localhost:%d/spappstore.json" % WEB_PORT, "https://localhost:%d/spappstore.json" % SILENT_PORT
     proc = start_service(root)
-    try:
-        state()
-        add_repo("https://localhost:%d/spappstore.json" % WEB_PORT)
-        job("/api/refresh")
-        err = job("/api/install?repo=0&id=0x10")["job"]["error"]
-        check("offline: an app is there to be removed", err == "" and os.path.isdir(target), err)
-        add_repo("https://localhost:%d/spappstore.json" % SILENT_PORT)
+
+    def hang():
         api("/api/refresh", post=True)
         time.sleep(1)
+        j = api("/api/state")["job"]
+        return j["running"] and j["kind"] == "refresh"
+
+    def quick(path):
+        """asked for while a refresh hangs: the answer, the state when the job is over, and was it soon"""
+        hung, t0 = hang(), time.time()
+        r = api(path, post=True)
+        return r, wait_job(), hung and time.time() - t0 < 6
+    try:
+        state()
+        add_repo(good)
+        job("/api/refresh")
+        add_repo(dead)
+        r, s, soon = quick("/api/install?repo=0&id=0x10")
+        check("offline: an app can be installed while a refresh hangs", r["ok"] and soon and s["job"]["kind"] == "install" and s["job"]["error"] == "" and os.path.isdir(target), (r, soon, s["job"]))
+        r, s, soon = quick("/api/uninstall?id=0x10")
+        check("offline: and removed", r["ok"] and soon and s["job"]["kind"] == "uninstall" and s["job"]["error"] == "" and
+              s["job"]["app"] == "Hello Test" and not s["installed"] and not os.path.exists(target), (r, soon, s["job"]))
+        time.sleep(1)
         s = api("/api/state")
-        check("offline: the refresh hangs", s["job"]["running"] and s["job"]["kind"] == "refresh", s["job"])
+        check("offline: the refresh that was stopped does not disturb the outcome", not s["job"]["running"] and s["job"]["kind"] == "uninstall" and s["job"]["phase"] == "done" and len(s["apps"]) == 1, s["job"])
         t0 = time.time()
-        r = api("/api/uninstall?id=0x10", post=True)
-        s = wait_job()
-        check("offline: an app can be removed while a refresh hangs", r["ok"] and s["job"]["kind"] == "uninstall" and s["job"]["error"] == "" and
-              s["job"]["app"] == "Hello Test" and not s["installed"] and not os.path.exists(target) and time.time() - t0 < 5, (r, s["job"]))
-        time.sleep(1)
-        s = api("/api/state")
-        check("offline: the refresh behind it does not disturb the outcome", not s["job"]["running"] and s["job"]["kind"] == "uninstall" and s["job"]["phase"] == "done", s["job"])
+        s = job("/api/refresh")
+        took = time.time() - t0
+        check("offline: a refresh gives up after seconds, and keeps what the others list", took < 16 and s["repos"][0]["loaded"] and not s["repos"][1]["loaded"] and s["repos"][1]["error"] and len(s["apps"]) == 1, (took, s["repos"]))
+        r, s, soon = quick("/api/repo/remove?index=1")
+        check("offline: the list of repositories can be changed while a refresh hangs", r["ok"] and soon and len(s["repos"]) == 1 and s["repos"][0]["loaded"] and len(s["apps"]) == 1, (r, soon, s["repos"]))
+        job("/api/refresh")
+
+        def again():
+            proc.terminate(); proc.wait()
+            return start_service(root)
+        add_repo(dead)
+        proc = again()
+        s = state()
+        check("the apps are listed at once when the service starts", [a["name"] for a in s["apps"]] == ["Hello Test"] and s["repos"][0]["loaded"] and s["repos"][0]["name"] == "Network test" and
+              not s["repos"][1]["loaded"] and s["repos"][1]["error"] == "" and not s["job"]["running"], (s["apps"], s["repos"]))
+        s = job("/api/install?repo=0&id=0x10")
+        check("and one of them can be installed without a refresh", s["job"]["error"] == "" and os.path.isdir(target), s["job"])
+        api("/api/repo/switch?index=0&on=0", post=True)
+        proc = again()
+        s = state()
+        check("a repository that is off lists nothing at the start either", s["apps"] == [], s["apps"])
+        api("/api/repo/switch?index=0&on=1", post=True)
+        whole = open(listed, "rb").read()
+        for what, data in (("damaged", whole[:-1] + bytes([whole[-1] ^ 1])), ("cut off", whole[:len(whole) // 2]), ("empty", b"")):
+            proc.terminate(); proc.wait()
+            open(listed, "wb").write(data)
+            proc = start_service(root)
+            check("a list that is %s is not used" % what, state()["apps"] == [], "")
         api("/api/repo/remove?index=1", post=True)
-        api("/api/install?repo=0&id=0x10", post=True)
-        time.sleep(1)
-        check("offline: a job that needs the network waits for the refresh", api("/api/state")["job"]["phase"] == "starting", api("/api/state")["job"])
-        r = api("/api/uninstall?id=0x10", post=True)
-        check("offline: an install is not pushed aside by a removal", not r["ok"], r)
-        silent.close()                                               # the hanging connection ends when the service gives up on it
-        s = wait_job(90)
-        check("offline: and then runs", s["job"]["error"] == "" and os.path.isdir(target), s["job"])
-        check("offline: a list changed meanwhile is not overwritten by the refresh", len(s["repos"]) == 1 and s["repos"][0]["loaded"] and len(s["apps"]) == 1, s["repos"])
+        s = job("/api/refresh")
+        check("and a refresh writes a good one", len(s["apps"]) == 1 and len(open(listed, "rb").read()) > 100, len(s["apps"]))
     finally:
+        silent.close()
         proc.terminate(); proc.wait()
 
 

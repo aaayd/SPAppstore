@@ -30,9 +30,12 @@ Rectangle {
     property string tab: "apps"
     property var tabs: ["apps", "installed", "repos"]
     property string notice: ""                    // one-line message under the header
-    property bool busy: !!(st && st.job.running)
-    // a removal needs no network and does not wait for a refresh, which can hang for minutes without a connection
-    property bool canRemove: online && (!busy || st.job.kind === "refresh")
+    // A refresh goes on in the background: what was listed the last time is there to be used, and anything the user
+    // does takes the place of the refresh. Only the other jobs make the buttons wait.
+    property bool looking: !!(st && st.job.running && st.job.kind === "refresh")
+    property bool busy: !!(st && st.job.running) && !looking
+    property bool canRemove: online && !busy
+    property bool lookAsked: false                // the user tapped Refresh: show how it goes
     property var apps: []
     property var installed: []
     property var repos: []
@@ -91,6 +94,7 @@ Rectangle {
             } else if (seenJob) {
                 seenJob = false
                 if (s.job.kind === "refresh") {
+                    lookAsked = false
                     if (!lookFailed(s)) lookTries = 0
                     else if (lookTries > 0 && lookTries < 6) lookAgain.restart()
                 } else if (lookTries > 0 && lookTries < 6) lookAgain.restart()      // it may have taken the place of a look
@@ -145,8 +149,14 @@ Rectangle {
         return false
     }
 
+    function look() {
+        lookAsked = true
+        if (!looking) act("/api/refresh")
+    }
+
     function act(path) {
         notice = ""
+        if (looking && path.indexOf("/api/repo/") === 0) lookWanted = true         // it stops the refresh: do that again
         request("POST", path, function (r) {
             if (!r) notice = "The Store service did not answer."
             else if (!r.ok) notice = r.error
@@ -242,6 +252,7 @@ Rectangle {
     // uses a repository and reads it straight away, or keeps it in the list without its apps
     function switchRepo(index, on) {
         notice = ""
+        if (looking && !on) lookWanted = true
         request("POST", "/api/repo/switch?index=" + index + "&on=" + (on ? 1 : 0), function (r) {
             if (!r || !r.ok) { notice = r ? r.error : "The Store service did not answer."; return }
             if (on) act("/api/refresh")
@@ -312,7 +323,8 @@ Rectangle {
     }
 
     function jobText() {
-        if (!busy || (progress.visible && !root.compact)) return ""
+        if (!(busy || looking) || (progress.visible && !root.compact)) return ""
+        if (looking && !lookAsked && !channelLook && (apps.length > 0 || root.compact)) return ""      // nobody waits for it
         var j = st.job
         var what = j.kind === "refresh" ? "Reading repositories" : j.kind === "install" ? "Installing " + j.app
                    : j.kind === "selfupdate" ? "Updating Homebrew" : "Uninstalling " + j.app
@@ -320,7 +332,7 @@ Rectangle {
         return what + ": " + j.phase + pct
     }
 
-    Timer { interval: root.busy ? 300 : 1500; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.poll() }
+    Timer { interval: root.busy || root.looking || !root.online ? 500 : 1500; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.poll() }
 
     // not in the place on the home screen: the unit's own banner has the name there, and every line counts
     StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onInfoAsked: info.open() }

@@ -8,6 +8,8 @@
 static u32 g_refresh;                                 /* the refresh that has the network */
 static u32 g_edits;                                   /* counts the changes to the list */
 
+static int stopped(void) { return job_stopped(g_refresh); }
+
 int store_repo_add(const char *input, char *err, u32 errcap)
 {
   char url[300];
@@ -16,11 +18,11 @@ int store_repo_add(const char *input, char *err, u32 errcap)
   expand_repo(input, url, sizeof url);
   if (!http_url_ok(url)) { st_copy(err, errcap, "Enter a GitHub repository as user/repo, or a web address. Only https is allowed."); return -1; }
   pl_lock();
-  if (g_st.job.running) { pl_unlock(); st_copy(err, errcap, "Wait for the current job to finish."); return -1; }
   for (i = 0; i < g_st.nrepos; i++) {
     if (st_ieq(g_st.repos[i].url, url)) { pl_unlock(); st_copy(err, errcap, "That repository is already in the list."); return -1; }
   }
   if (g_st.nrepos >= ST_MAX_REPOS) { pl_unlock(); st_copy(err, errcap, "The repository list is full."); return -1; }
+  if (job_busy()) { pl_unlock(); st_copy(err, errcap, "Wait for the current job to finish."); return -1; }
   memset(&g_st.repos[g_st.nrepos], 0, sizeof(st_repo));
   st_copy(g_st.repos[g_st.nrepos].url, sizeof g_st.repos[0].url, url);
   g_st.nrepos++;
@@ -48,7 +50,7 @@ int store_repo_remove(u32 idx)
 {
   u32 i;
   pl_lock();
-  if (g_st.job.running || idx >= g_st.nrepos) { pl_unlock(); return -1; }
+  if (idx >= g_st.nrepos || job_busy()) { pl_unlock(); return -1; }
   pl_log("repository removed: %s", g_st.repos[idx].url);
   for (i = idx; i + 1 < g_st.nrepos; i++) g_st.repos[i] = g_st.repos[i + 1];
   g_st.nrepos--;
@@ -65,7 +67,7 @@ const char *store_repo_switch(u32 idx, int on)
   const char *why = 0;
   pl_lock();
   if (idx >= g_st.nrepos) why = "That repository is no longer in the list.";
-  else if (g_st.job.running) why = "Wait for the current job to finish.";
+  else if (job_busy()) why = "Wait for the current job to finish.";
   else if (g_st.repos[idx].off == !!on) {
     st_repo *r = &g_st.repos[idx];
     pl_log("repository %s: switched %s", r->url, on ? "on" : "off");
@@ -90,7 +92,7 @@ const char *store_repo_branch(u32 idx, const char *branch)
   pl_lock();
   r = &g_st.repos[idx < ST_MAX_REPOS ? idx : 0];
   if (idx >= g_st.nrepos) why = "That repository is no longer in the list.";
-  else if (g_st.job.running) why = "Wait for the current job to finish.";
+  else if (job_busy()) why = "Wait for the current job to finish.";
   else {
     for (p = r->branches; branch_next(&p, name, sizeof name); ) if (st_eq(name, branch)) known = 1;
     if (!known || !branch_url(r, branch, url, sizeof url)) why = "That repository has no such branch.";
@@ -296,6 +298,7 @@ static void check_update(old_list *olds)
       if (list[i].id == ST_STORE_ID && list[i].version_code > ST_VERSION_CODE && list[i].version_code > best.version_code && ihu_made_for(&list[i])) best = list[i];
     }
     pl_lock();
+    if (stopped()) { pl_unlock(); pl_free(list); pl_free(src); return; }      /* the updates may come from elsewhere now */
     if (src->loaded) { g_st.update = best; g_st.update_newest = newest; }     /* not reached: an update found earlier is still there */
     else if (channel_possible() && st_find(src->error, "answered 404"))
       st_copy(src->error, sizeof src->error, g_st.channel[0] ? "This beta is not there any more. Choose another one." : "The latest release has no update for cars.");
@@ -312,7 +315,7 @@ static void read_branches(u32 job, st_repo *repos, u32 nrepos, u32 edits)
 {
   u32 i;
   int rc = 0;
-  for (i = 0; i < nrepos && rc >= 0; i++) {
+  for (i = 0; i < nrepos && rc >= 0 && !stopped(); i++) {
     if (repos[i].off || !github_name(repos[i].url, 0, 0) || (!repos[i].loaded && !repos[i].picked)) continue;
     job_phase(job, "looking for branches", 0);
     job_app(job, repos[i].name);
@@ -336,17 +339,19 @@ static void refresh_thread(void *arg)
   old_list *olds = pl_alloc(sizeof *olds);
   u32 job = (u32)(size_t)arg, i, k, nrepos, nfound = 0, attempt, edits;
   char asked[300];
-  int changed = 0;
+  int changed = 0, used = 0;
   if (!found || !repos || !olds) { pl_free(found); pl_free(repos); pl_free(olds); job_end(job, "Out of memory."); return; }
   net_begin();
   g_refresh = job;
+  http_background(stopped);
   pl_lock();
   edits = g_edits;
   detect_ihu();
   nrepos = g_st.nrepos;
   memcpy(repos, g_st.repos, nrepos * sizeof(st_repo));
   pl_unlock();
-  for (attempt = 0; attempt < 2; attempt++) {
+  for (attempt = 0; attempt < 2 && !stopped(); attempt++) {
+    http_background(stopped);
     pl_net_blocked();                                 /* clear, so we only see this pass's result */
     nfound = olds->n = 0;
     for (i = 0; i < nrepos; i++) {
@@ -379,24 +384,28 @@ static void refresh_thread(void *arg)
   check_update(olds);
   icons_known(found, nfound);
   pl_lock();
-  if (edits == g_edits) {
+  if (edits == g_edits && !stopped()) {
+    used = 1;
     memcpy(g_st.repos, repos, nrepos * sizeof(st_repo));
     if (changed) save_repos();
     memcpy(g_st.apps, found, nfound * sizeof(st_app));
     g_st.napps = nfound;
     memcpy(g_st.old, olds->old, olds->n * sizeof(st_app));
     g_st.nold = olds->n;
-  } else pl_log("the repository list was changed meanwhile, what was read is not used");   /* only once a removal took this job's place */
+  } else pl_log("something else took the place of this refresh, what was read is not used");
   pl_unlock();
   read_branches(job, repos, nrepos, edits);           /* last: the apps can be seen already, and it is another host */
+  for (i = k = 0; i < nrepos; i++) k |= repos[i].loaded;
+  if (used && k) listed_save(repos, nrepos, found, nfound, olds->old, olds->n);
   pl_free(found); pl_free(repos); pl_free(olds);
   channels_read();
+  http_background(0);
   net_end();
   job_end(job, 0);
-  icons_start();                                      /* the pictures come in after the list */
+  if (used && k) icons_start();                       /* the pictures come in after the list */
 }
 
 int store_start_refresh(void)
 {
-  return job_start("refresh", refresh_thread, 0);
+  return job_start("refresh", refresh_thread);
 }

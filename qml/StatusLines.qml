@@ -66,7 +66,8 @@ Column {
         Text {
             id: netText
             x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - (allowButton.visible ? 330 : 32) * u
-            wrapMode: Text.Wrap; color: M.danger; font.pixelSize: 22 * u; text: store.netError()
+            wrapMode: Text.Wrap; color: M.danger; font.pixelSize: 22 * u
+            text: (store.apps.length > 0 ? "No connection. The apps are those listed the last time. " : "") + store.netError()
         }
         StoreButton {
             u: store.u

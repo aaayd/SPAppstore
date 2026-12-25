@@ -87,11 +87,11 @@ over 1.0.0; Homebrew went on working.
 So for a unit that has Homebrew, update inside the app, or build the other kind:
 
 ```sh
-python build.py car BL update   # build/car/Homebrew_v1.0.4_update.vbf
+python build.py car BM update   # build/car/Homebrew_v1.0.5_update.vbf
 ```
 
 It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when the
-unit starts the next time (`core/store/update.c`). Tested on a PC with the 1.0.0 service, not yet on the car. It does
+unit starts the next time (`core/store/update.c`). It put 1.0.2 over a running 1.0.0 in a car (IHU 3.2). It does
 nothing on a unit without Homebrew.
 
 ## Building and putting it on the stick

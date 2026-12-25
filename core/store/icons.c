@@ -212,12 +212,14 @@ static void tidy_one(void *ctx, const char *name, int isdir)
 
 static int g_running;
 
+static int job_waits(void) { int b; pl_lock(); b = g_st.job.running; pl_unlock(); return b; }
+
 static void icons_thread(void *arg)
 {
   st_app *list = pl_alloc(ST_MAX_APPS * sizeof(st_app));
   char dir[260];
   u32 i, k, n = 0;
-  int fails = 0, whole = 1;
+  int fails = 0, whole = 1, rc;
   (void)arg;
   data_path(dir, sizeof dir, "icons");
   if (list && !pl_mkdirs(dir)) {
@@ -228,15 +230,14 @@ static void icons_thread(void *arg)
     pl_unlock();
     for (i = 0; i < n && fails < FAILS_MAX && !g_st.quit; i++) {
       if (list[i].has_icon) continue;
-      for (;;) {                                      /* what the user asks for goes first */
-        int busy;
-        pl_lock(); busy = g_st.job.running; pl_unlock();
-        if (!busy) break;
-        pl_sleep(200);
-      }
+      while (job_waits()) pl_sleep(200);              /* what the user asks for goes first */
       net_begin();
-      fails = get_icon(&list[i]) ? fails + 1 : 0;
+      http_background(job_waits);
+      rc = get_icon(&list[i]);
+      http_background(0);
       net_end();
+      if (rc && job_waits()) { i--; continue; }       /* it was stopped for a job: once more after that */
+      fails = rc ? fails + 1 : 0;
       icons_known(&list[i], 1);
       if (!list[i].has_icon) continue;
       pl_lock();

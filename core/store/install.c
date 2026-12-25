@@ -202,7 +202,7 @@ int store_start_install(u32 repo, u32 id, u32 version, int replace)
 {
   int rc;
   pl_lock();                                          /* the thread reads what it is about after this */
-  rc = job_start("install", install_thread, 0);
+  rc = job_start("install", install_thread);
   if (!rc) { g_arg.repo = repo; g_arg.id = id; g_arg.version = version; g_arg.replace = replace; g_arg.from = 0; }
   pl_unlock();
   return rc;
@@ -213,7 +213,7 @@ int store_start_install_from(const st_app *app, const char *repo, int from, int 
 {
   int rc;
   pl_lock();
-  rc = job_start("install", install_thread, 1);
+  rc = job_start("install", install_thread);
   if (!rc) { g_arg.app = *app; g_arg.id = app->id; g_arg.replace = replace; g_arg.from = from; st_copy(g_arg.url, sizeof g_arg.url, repo); }
   pl_unlock();
   return rc;
@@ -253,7 +253,7 @@ int store_start_uninstall(u32 id)
 {
   int rc;
   pl_lock();
-  rc = job_start("uninstall", uninstall_thread, 1);
+  rc = job_start("uninstall", uninstall_thread);
   if (!rc) g_arg.id = id;
   pl_unlock();
   return rc;

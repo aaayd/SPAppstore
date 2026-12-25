@@ -105,6 +105,11 @@ a GitHub repository as `user/repo`, or a web address such as `example.org/apps`.
 the repository straight away. An address that fails is listed with the reason
 and an *Edit* button. Only HTTPS is accepted.
 
+**Without a connection.** What the repositories listed is kept in `data\listed.bin` (`core/store/listed.c`), so the apps
+are there at once when Homebrew opens. Reading the repositories goes on in the background and keeps nobody waiting:
+anything the user does takes its place (`core/store/jobs.c`). A server that does not answer is given up on after about ten
+seconds and is not asked again in the same refresh.
+
 **Making one.** A repository is a folder on any HTTPS host: `spappstore.json`
 and one zip or `.vbf` per app.
 

@@ -25,7 +25,7 @@ Item {
             width: 72 * u; height: 72 * u; kind: "tonal"
             label: "Refresh"; icon: "icon-refresh.png"
             active: !store.busy
-            onClicked: store.act("/api/refresh")
+            onClicked: store.look()
         }
         StoreButton {                             // apps from VBFs on a stick
             u: store.u
