@@ -9,7 +9,9 @@ repositories, then install, update and remove apps from the centre display.
 > [!CAUTION]
 > **Installing unofficial software can permanently damage your car's head unit.** This software is provided as is, with no warranty. You use it entirely at your own risk, and the authors accept no responsibility for any damage. It is only known to work on an **IHU 3.2**.
 >
-> **IHU 3.0 and 3.1: do not install 1.1.2 or anything older.** Owners report that the unit then restarts again and again. If yours does, see [A unit that keeps restarting](docs/car-install.md#a-unit-that-keeps-restarting).
+> **IHU 3.0 and 3.1: never install 1.1.3 or anything older.** Owners report that the unit then restarts again and again. Later versions are made to prevent that, but **have not been tried on a 3.0 or 3.1 yet**.
+>
+> **Does your unit keep restarting?** See [A unit that keeps restarting](docs/car-install.md#a-unit-that-keeps-restarting).
 >
 > Apps have full access to the head unit. Only add repositories from people you trust.
 

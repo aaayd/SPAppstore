@@ -27,9 +27,16 @@ def run(certs):
             time.sleep(0.2)
         return open(asked).read()
 
+    manifest = os.path.join(app, "ManifestFile.ini")
+    shipped = open(manifest, "rb").read()
+    line = 'ServiceProcessName1\t\t= "SPAppstoreService.exe"'
+    text = lambda: open(manifest, "rb").read().decode("utf-16")
+    common = lambda: text().split("[ApplicationName")[0]
+
     subprocess.Popen(cmd, **QUIET)
     try:
         state()
+        check("start at boot: off as shipped", "ServiceProcessName" not in text() and open(manifest, "rb").read() == shipped)
         add_repo("https://localhost:%d/spappstore.json" % WEB_PORT)
         job("/api/refresh")
         check("autostart: an app that is not installed cannot be chosen", api("/api/autostart?id=0x71", post=True)["ok"] is False)
@@ -38,6 +45,8 @@ def run(certs):
         check("autostart: nothing is opened without a choice", start(8) == "" and state()["autostart"] == "0x00000000")
         ok = api("/api/autostart?id=0x71", post=True)["ok"]
         check("autostart: an installed app can be chosen, for the next start", ok and state()["autostart"] == "0x00000071" and open(asked).read() == "")
+        check("start at boot: on with the choice, one line in [Common] and nothing else changed", common().count(line) == 1 and
+              text().replace(line + "\r\r\n", "") == shipped.decode("utf-16"), common()[-300:])
         got = start(12)
         check("autostart: the app manager is asked to open it", got == "3 0x00000071 -" and state()["autostart"] == "0x00000071", got)
         time.sleep(0.5)
@@ -51,6 +60,40 @@ def run(certs):
         os.remove(asked)
         job("/api/uninstall?id=0x71")
         check("autostart: removing the app ends it", state()["autostart"] == "0x00000000" and not os.path.exists(os.path.join(data, "autostart")))
+        check("start at boot: off with it, and the manifest is the shipped one again", open(manifest, "rb").read() == shipped)
+
+        job("/api/install?repo=0&id=0x71")
+        with open(manifest, "rb"):                      # in use: it cannot be changed
+            r = api("/api/autostart?id=0x71", post=True)
+        check("start at boot: no choice without it", r["ok"] is False and state()["autostart"] == "0x00000000" and
+              not os.path.exists(os.path.join(data, "autostart")) and open(manifest, "rb").read() == shipped, r)
+
+        # an update that waits for the start of the service, with a manifest that names no service
+        new = store_package(os.path.join(WORK, "next"), SVC_NEXT, store_version() + 1000, b"NEW", certs)
+        for chosen in (True, False):
+            api("/api/autostart?id=" + ("0x71" if chosen else "0"), post=True)
+            stop_services()
+            time.sleep(0.4)
+            shutil.copy(SVC, os.path.join(app, "SPAppstoreService.exe"))
+            shutil.copytree(new, os.path.join(data, "update", "app"))
+            open(os.path.join(data, "update", "ready"), "w").write("9")
+            subprocess.Popen(cmd, **QUIET)
+            end = time.time() + 30
+            while time.time() < end and (os.path.exists(os.path.join(data, "update")) or not state()["version"].endswith("-next")):
+                time.sleep(0.2)
+            s = state()
+            check("start at boot: an update keeps it %s" % ("on" if chosen else "off"), s["version"].endswith("-next") and not s["update"]["pending"] and
+                  common().count("ServiceProcessName") == chosen and "= %d" % (store_version() + 1000) in common(), (s["version"], s["update"], common()[-300:]))
+
+        # from 1.1.2 or before, whose manifest always had the line
+        stop_services()
+        time.sleep(0.4)
+        shutil.copy(os.path.join(store_package(os.path.join(WORK, "before"), SVC, store_version(), b"x", certs, boot=True), "ManifestFile.ini"), manifest)
+        had = "ServiceProcessName1" in common()
+        subprocess.Popen(cmd, **QUIET)
+        state()
+        check("start at boot: a manifest of an earlier version loses the line", had and "Service" not in common().replace("SPAppstoreService", "") and
+              text().count("[TTSName") == shipped.decode("utf-16").count("[TTSName"), common()[-300:])
     finally:
         stop_services()
         time.sleep(0.5)

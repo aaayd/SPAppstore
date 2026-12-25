@@ -170,6 +170,7 @@ int update_on_start(void)
     return 0;
   }
 
+  boot_sync();
   pl_log("update: putting the downloaded version into place");
   apply(&t);
   /* the screen still shows the old version's files, unless the unit's app manager put them all there */

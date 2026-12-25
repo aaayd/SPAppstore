@@ -53,11 +53,14 @@ static bool stick_there()
 DWORD helper(void *)
 {
   wchar_t path[320];
-  logs_to_stick(true);
-  Sleep(6000);
-  /* the unit starts the service from the manifest; if it has not, this does. It ends by itself if one runs. */
+  /* The unit starts the service only while an app is chosen to start with the car (core/store/autostart.c). Then it gets
+   * the time to; else this is what starts it, at once. A second one ends by itself. */
+  wsprintfW(path, L"%sdata\\autostart", g_base);
+  bool by_unit = ihu_file_exists(path);
+  if (by_unit) { logs_to_stick(true); Sleep(6000); }
   wsprintfW(path, L"%sapp\\SPAppstoreService.exe", g_base);
   ihu_log(L"[store] service start: %d", (int)ihu_spawn(path, 0));
+  if (!by_unit) logs_to_stick(true);
   /* every ten seconds for two minutes, and again for two minutes whenever a stick is plugged in later */
   bool there = false;
   for (int left = 12; ; Sleep(10000)) {

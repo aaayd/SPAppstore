@@ -59,6 +59,7 @@ jobs:
           python build.py car "$LETTERS"
           mv build/*_update.vbf build/car/
           for f in build/car/*.vbf; do python tools/deploy-vbf.py info "$f"; done
+          python build.py rescue BT && cp build/rescue/Homebrew_rescue.vbf build/car/     # always the same letters: see tools/ci-version.py
           python tests/emulate.py     # the unit's programs, on the processors of the IHU 3.0 and 3.2
           # The update for cars: the package and the index, which goes on from the last one of the same kind and so lists
           # the earlier builds as older versions.
@@ -167,6 +168,7 @@ jobs:
             [ -z "$BETA" ] || printf 'A beta: it may not work.\n\n'
             printf '**In a car without Homebrew:** `Homebrew_v%s.vbf` on a USB stick, see the [README](https://github.com/%s#install).\n' "$NAME" "$GITHUB_REPOSITORY"
             printf '**In a car with Homebrew:** update inside the app. `Homebrew_v%s_update.vbf` does it from a USB stick.\n\n' "$NAME"
+            printf '**A unit that keeps restarting:** `Homebrew_rescue.vbf`, see [the steps](https://github.com/%s/blob/main/docs/car-install.md#a-unit-that-keeps-restarting). Not for any other car.\n\n' "$GITHUB_REPOSITORY"
             printf 'The `.zip` and `spappstore.json` are for cars that update themselves, the `.sha256` files are the checksums. Built from %s, USB version letters %s, tested on a PC.\n' "$GITHUB_SHA" "$LETTERS"
           } > notes.md
           publish() { gh release create "$NAME" files/*.vbf files/*.zip files/*.sha256 "$@" --target "$GITHUB_SHA" --title "Homebrew $NAME" --notes-file notes.md; }

@@ -79,7 +79,12 @@ IPI_RESULT IPI_QtArbiter::RequestActivateQtApplication(NString id, int)
 Same library and same rules: `id` goes by reference and the function destroys it. QtArbiter refuses while it installs.
 It keeps the number with the request; what it is for was not found, and 0 is sent.
 
-**Start with car** in the Installed list uses it (`core/store/autostart.c`). The unit starts the Store's service about
+**Start with car** in the Installed list uses it (`core/store/autostart.c`). Only while an app is chosen there does Homebrew's
+own manifest name its service (`ServiceProcessName1`), which is what has the unit start it by itself; as shipped it does not, so a
+Homebrew that crashes cannot take the unit down at every start. The line is put in and taken out in the installed manifest, and
+in that of an update that waits. It is not known yet whether a unit reads a manifest changed like that at its next start.
+
+With the line, the unit starts the Store's service about
 60 s after it was switched on; 75 s after, the service asks once for the chosen app. The choice is `data\autostart`. If the
 unit goes down within a minute of the request, the next start goes without it, so that an app that takes the unit
 down can be deselected. A service that starts later than 180 s does nothing.

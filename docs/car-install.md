@@ -80,8 +80,9 @@ container: the files had arrived, or nothing of Homebrew could have been started
 
 An IHU 3.0 is an R-Car H1 with a Cortex-A9, a 3.2 an R-Car H2 with a Cortex-A15. The A9 has no instruction for dividing whole
 numbers (`sdiv`, `udiv`) and no fused multiply (`vfma`). Up to 1.1.2 everything was built for the A15, and the service divides
-in its first log line: on an emulated A9 it ends right there with an invalid instruction, on an A15 it runs. The unit starts that
-service by itself after each start, which fits the restarts that owners report. It has not been confirmed with a log from such a
+in its first log line: on an emulated A9 it ends right there with an invalid instruction, on an A15 it runs. Up to 1.1.2 the
+unit starts that service by itself after each start, which fits the restarts that owners report. Later versions are only started
+that way while an app is set to start with the car. It has not been confirmed with a log from such a
 unit, and the processor of the 3.1 is not known.
 
 `ihu/toolchain.py` now builds for the A9, with the division in `ihu/divide.s`, and stops the build when a program holds one of
@@ -89,14 +90,16 @@ those instructions. The A15 runs the same programs.
 
 ## A unit that keeps restarting
 
-**Not tried in a car yet.** `Homebrew_rescue.vbf` (`build.py rescue <XX>`, 11 kB) goes in the same way Homebrew did. Its
-first file is a manifest that names no service, so the unit has nothing of Homebrew to start by itself; the other two put a
-program that does nothing in the place of Homebrew's. It deletes nothing.
+**Not tried in a car yet.** [`Homebrew_rescue.vbf`](https://github.com/aaayd/SPAppstore/releases/latest/download/Homebrew_rescue.vbf)
+(`build.py rescue <XX>`, 2.5 kB) goes in the same way Homebrew did. It is
+one file, a manifest that names no service, so the unit has nothing of Homebrew to start by itself. It deletes nothing, and the
+programs stay as they are: opening Homebrew can still make the unit restart once.
 
 1. FAT32 stick, only this file on it, in the root. Not `_update.vbf`: that kind needs the service that does not run.
 2. Put it in with the car off, then start the car and accept the update as soon as it is offered.
 3. Leave the stick in, lock the car, wait 5 minutes.
-4. When the unit stays on, leave Homebrew closed until there is a version for the 3.0 and 3.1.
+4. Start the car. When the unit stays on, it worked. Do not open Homebrew: it is still the version that crashes.
+5. Whether a later version runs on a 3.0 or 3.1 is not known yet. To try one, put `Homebrew_v<version>.vbf` in the same way.
 
 It can only work if the offer comes before the next restart. If it does not: **Settings, System, Factory reset**, if the unit
 stays up long enough for it. That erases personal data, and it is not known whether it removes `\HDD3\Qt`. After that it is a
@@ -115,15 +118,15 @@ installed"* message. So:
 
 * **Every car build must use letters higher than any you have installed before.**
   `build.py car <XX>` makes you pass them so you can't forget.
-* Keep climbing, never reuse. Used so far: up to `BG`.
+* Keep climbing, never reuse. Automatic builds take the next ones by themselves ([releasing.md](releasing.md)).
 
 If the car ever says *"a newer version is installed"*, you reused letters. Pick
 higher ones and rebuild.
 
 ## Over a Homebrew that is on the unit
 
-The unit writes the files one by one over the old ones. Homebrew's service runs from soon after the start of the unit,
-and its program cannot be written over then. The unit stops there with *"could not be read, check the USB memory"*, on
+The unit writes the files one by one over the old ones. Up to 1.1.2 Homebrew's service runs from soon after the start
+of the unit, later ones from the first time Homebrew is opened, and its program cannot be written over then. The unit stops there with *"could not be read, check the USB memory"*, on
 every try, and leaves a mix: the files before `SPAppstoreService.exe` are new, the rest is old. Seen on the car with 1.0.2
 over 1.0.0; Homebrew went on working.
 
@@ -133,8 +136,9 @@ So for a unit that has Homebrew, update inside the app, or build the other kind:
 python build.py car <XX> update   # build/car/Homebrew_v1.1.0_update.vbf
 ```
 
-It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when the
-unit starts the next time (`core/store/update.c`). It put 1.0.2 over a running 1.0.0 in a car (IHU 3.2). It does
+It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when it
+starts the next time (`core/store/update.c`): with the unit up to 1.1.2 and when an app starts with the car, else when Homebrew
+is opened. Homebrew may close by itself once then; open it again. It put 1.0.2 over a running 1.0.0 in a car (IHU 3.2). It does
 nothing on a unit without Homebrew.
 
 ## Building and putting it on the stick

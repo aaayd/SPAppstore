@@ -14,11 +14,12 @@ import sys
 
 CONF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.conf")
 FIRST = "BM"                        # the last letters used by hand: never change this
+RESCUE_BUILD = 7                    # it would have got BT, which Homebrew_rescue.vbf has: one letter further from here on
 BASE_BUILD = 3                      # the build that gets the version in app.conf as it is
 
 
 def letters(n):
-    i = (ord(FIRST[0]) - 65) * 26 + ord(FIRST[1]) - 65 + n
+    i = (ord(FIRST[0]) - 65) * 26 + ord(FIRST[1]) - 65 + n + (n >= RESCUE_BUILD)
     if i >= 26 * 26:
         sys.exit("the version letters are used up (ZZ): tools/ci-version.py needs another scheme")
     return chr(65 + i // 26) + chr(65 + i % 26)

@@ -23,6 +23,8 @@ is `BASE_BUILD` in that file; each later one is one higher. All branches share t
 | What cars compare | 1100 | 1101 | 1102 |
 | USB version letters | `BP` | `BQ` | `BR` |
 
+From build 7 on the letters are one further (`BU`): `BT` is that of `Homebrew_rescue.vbf` ([car-install.md](car-install.md#a-unit-that-keeps-restarting)).
+
 Nothing is committed back, so there is nothing to pull. A failed build leaves a gap, which is fine.
 
 For a bigger step, change both lines in `app.conf`, `1.2.0` with `1200` for example, and set `BASE_BUILD` to the number the

@@ -214,24 +214,15 @@ def car(sw_version, kind=""):
 
 
 def rescue(sw_version):
-    """build/rescue: a small VBF that takes the place of a Homebrew that makes the unit restart. The manifest is the first
-    file and names no service, so the unit has nothing of Homebrew to start; both programs become one that does nothing"""
+    """build/rescue: a VBF of one file for a unit that Homebrew makes restart: the manifest without a service, so that the
+    unit has nothing of Homebrew to start by itself. It leaves the programs alone, which may be in use"""
     out = os.path.join(OUT, "rescue")
     shutil.rmtree(out, ignore_errors=True)
-    tc = ihu_tools(os.path.join(out, "ihu"))
-    objs = compile_all(tc.cc, tc.cflags + ["-Wall"], [os.path.join(HERE, "ihu", "rescue.c")], os.path.join(out, "ihu", "obj"), "the rescue VBF")
-    objs += compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-I", os.path.join(HERE, "view")], [os.path.join(HERE, "view", "svc_qt.cpp")],
-                        os.path.join(out, "ihu", "obj"), "the rescue VBF")
-    exe = tc.link("rescue.exe", objs, ["coredll", "qtcore"])
     pkg = os.path.join(out, "pkg")
     os.makedirs(pkg)
-    conf = manifest.read_conf(CONF)
-    del conf["ServiceProcess1"]
-    manifest.write_manifest(conf, os.path.join(pkg, "ManifestFile.ini"))
-    for name in ("SPAppstoreService.exe", "SPAppstore.exe"):
-        shutil.copy(exe, os.path.join(pkg, name))
-    subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "pack", pkg, out,
-                           "--sw-version", sw_version, "--app-version", version()[0], "--rescue"])
+    # always this version: the programs it goes on top of are older ones, and so the file is the same in every release
+    manifest.write_manifest(dict(manifest.read_conf(CONF), Version="1100", VersionName="1.1.0"), os.path.join(pkg, "ManifestFile.ini"))
+    subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "pack", pkg, out, "--sw-version", sw_version, "--rescue"])
 
 
 def release(letters, *folders):

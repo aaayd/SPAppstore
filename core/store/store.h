@@ -117,6 +117,7 @@ void autostart_load(void);
 void autostart_tick(void);
 u32 autostart_id(void);                               /* 0 = none */
 const char *autostart_set(u32 id);
+int boot_sync(void);                                  /* the unit starts the service by itself only while an app is chosen */
 
 /* ---- pictures of the apps (icons.c) ---------------------------------------- */
 #define ST_ICON_MAX (1024u * 1024u)

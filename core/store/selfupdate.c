@@ -41,6 +41,7 @@ static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errc
   if ((g_version || info.version_code < ST_VERSION_CODE) && pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The version could not be stored. Nothing was changed."; }
   st_fmt(path, sizeof path, "%s\\ready", dir);          /* written last: only a complete, checked update is ever used */
   if (pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The update could not be stored. Nothing was changed."; }
+  boot_sync();
   if (g_from != FROM_KEPT) trial_begin(info.version_code);
   pl_log("Store update %s is ready (%u files); the service starts again to use it", app->version, info.files);
   return 0;

@@ -16,7 +16,8 @@ and what the app has to do to live inside it. This is the environment
 The app is two programs, both named by the manifest: the **view**
 (`SPAppstore.exe`, the QML screen) and the **service**
 (`SPAppstoreService.exe`, the C core that does the network and installs). The
-unit starts both; should the service not run, the view starts it.
+unit starts the view when the tile is opened, and the view starts the service. Only while an app is set to start with the car
+does the unit start the service by itself ([qtarbiter.md](qtarbiter.md#opening-an-app)).
 
 ## The manifest (`ManifestFile.ini`)
 

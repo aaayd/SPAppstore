@@ -218,6 +218,11 @@ def make_pkg(folder, pid, name, version, extra=None):
 
 
 def file_hash(path):
+    for _ in range(20):                                  # a file that is being replaced cannot be read for a moment
+        try:
+            return hashlib.sha256(open(path, "rb").read()).hexdigest()
+        except PermissionError:
+            time.sleep(0.1)
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
@@ -228,13 +233,14 @@ def stop_services():
                    env=dict(os.environ, PART_FOLDER=os.path.abspath(WORK) + os.sep), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def store_package(folder, service, code, mark, certs):
-    """the Store's own app folder, as `build.py release` publishes it, with this service program"""
+def store_package(folder, service, code, mark, certs, boot=False):
+    """the Store's own app folder, as `build.py release` publishes it, with this service program. boot: with the manifest
+    of 1.1.2 and before, which had the unit start the service by itself"""
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(os.path.join(folder, "qml"))
     conf = os.path.join(folder, "app.conf")
     open(conf, "w").write("PackageID = 0x000000C1\nPartNumber = 99535041AA\nApplicationName = SPAppstore\n"
-                          "ViewProcess = SPAppstore.exe\nServiceProcess1 = SPAppstoreService.exe\nVersion = %d\n" % code)
+                          "ViewProcess = SPAppstore.exe\n%sVersion = %d\n" % ("ServiceProcess1 = SPAppstoreService.exe\n" if boot else "", code))
     subprocess.check_call([sys.executable, os.path.join(SDK, "tools", "ihu-manifest.py"), conf,
                            os.path.join(folder, "ManifestFile.ini")], stdout=subprocess.DEVNULL)
     os.remove(conf)
