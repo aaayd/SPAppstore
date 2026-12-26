@@ -7,7 +7,7 @@ certificate authority, then drives it through the same API the QML view uses:
 add a repository, refresh, install, update, refuse bad packages, uninstall.
 
   python tests/selftest.py          every part, side by side (about a minute)
-  python tests/selftest.py <part>   one of them: store, network, selfupdate, ihu, arbiter, handover, branches, versions, pictures, autostart, updates, betas, conflicts, usb, usbself, discover, cache, oldlogs, queue, queuelive
+  python tests/selftest.py <part>   one of them: store, network, selfupdate, ihu, arbiter, handover, branches, versions, pictures, autostart, updates, betas, conflicts, usb, usbself, discover, cache, oldlogs, queue, queuelive, damaged
 
   UNIT=3.0 python tests/selftest.py [part]    the same with the car's own programs, on an emulated IHU 3.0 (or 3.2): see tests/arm_unit.py
 

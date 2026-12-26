@@ -56,7 +56,7 @@ qml/            Store.qml (state and requests) and one file for each part of the
 ihu/            the unit's compiler set-up, import lists and manifest
 ihu/openihu/    the few files of the OpenIHU SDK that the build needs
 tools/          repo-tool.py (for repository makers), deploy-vbf.py, preview.py (the Store in a window on a PC)
-tests/          selftest.py and its parts, screen.py, emulate.py
+tests/          selftest.py and its parts, screen.py; arm_unit.py, arm_view.py, names.py, emulate.py for the unit's programs
 ```
 
 ## Build
@@ -70,8 +70,26 @@ python build.py all        # PC service, unit executables, package folder
 python tests/selftest.py   # the end-to-end test (needs the openssl command)
 python tests/screen.py     # the screen, against a stand-in service (needs PySide6)
 python tools/preview.py --demo   # try it by hand in a window, with made-up repositories for Discover (needs PySide6)
-python tests/emulate.py    # the unit's service on an emulated Cortex-A9 and A15 (needs unicorn 2)
 ```
+
+`python tests/screen51.py` opens the screen on the Qt that a unit has, 5.1 (it downloads that once), with the real service:
+does each list show its rows, does Qt complain. Qt 6 is not the same: in 1.1.6-test the list of repositories was empty in a car.
+
+`python tests/strict_build.py`, then `STRICT=1 python tests/selftest.py`: the service made so that it ends where the C code
+does something undefined, such as reading a number from an address that does not fit it.
+
+The unit's own programs, on an emulated IHU 3.0 (Cortex-A9) and 3.2 (Cortex-A15). Needs `pip install unicorn==2.1.4`:
+
+```sh
+python tests/names.py      # only functions, QML types and processor instructions that both units have
+python tests/arm_view.py   # the screen's program: opened, collapsed, opened again; and that planted faults are found
+UNIT=3.0 python tests/selftest.py   # the end-to-end test again, with the programs that go into the car (or 3.2)
+python tests/emulate.py    # the division routines and the start of the service
+```
+
+`tests/arm_unit.py` is that unit. It stops at an instruction the processor lacks, at memory that is not the program's own, at a
+write past the end of a piece of memory or into one given back, at a used-up stack and at a function without a stand-in.
+Windows CE, Qt and the HMI are stand-ins in it, so a pass there does not prove that a car runs the program.
 
 Results:
 
@@ -175,7 +193,8 @@ updates. [updating.md](updating.md) has the steps on the unit and what is still 
 | Deployment VBF writer | rebuilds VBFs that a car has installed **byte for byte**; its own output is read back by two independent readers |
 | Repository tool: `add`, `remove`, `check` of a folder and of a published repository, `test` | tested on a PC, in the same self-test |
 | Self-update: refusal of a version that is not newer, replacing the running service both ways, a file in use, power-cut-safe staging | tested on a PC, in the same self-test |
-| Screen (QML) | driven on a PC with Qt 6 (`tests/screen.py`); the unit has Qt 5.1 |
+| The unit's programs: the same installs, updates, Discover, queue and USB as above, damaged files at the start, repositories that are wrong on purpose | run on an **emulated IHU 3.0 and 3.2** (`tests/arm_unit.py`), not in a car |
+| Screen (QML) | driven on a PC with Qt 6 (`tests/screen.py`) and, for less of it, with the unit's Qt 5.1 (`tests/screen51.py`) |
 | `SPAppstoreService.exe`, `SPAppstore.exe` for the unit | **run on one car**: opened from the tile, went online, installed and removed apps without a restart |
 
 ## Still open

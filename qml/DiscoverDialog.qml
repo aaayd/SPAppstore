@@ -198,7 +198,7 @@ Rectangle {
             Repeater {
                 model: store.widget ? 1 : 3
                 Rectangle {
-                    width: parent.width; height: 148 * u; radius: 24 * u; color: M.card
+                    width: dialog.width - 40 * u; height: 148 * u; radius: 24 * u; color: M.card     // not of "parent": gone while the number changes
                     Rectangle { x: 24 * u; y: 24 * u; width: parent.width * 0.42; height: 22 * u; radius: 11 * u; color: M.raised }
                     Rectangle { x: 24 * u; y: 62 * u; width: parent.width * 0.32; height: 16 * u; radius: 8 * u; color: M.raised }
                     Rectangle { x: 24 * u; y: 96 * u; width: parent.width * 0.56; height: 16 * u; radius: 8 * u; color: M.raised }

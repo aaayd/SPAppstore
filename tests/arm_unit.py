@@ -18,6 +18,7 @@ import ctypes.wintypes as wt
 import json
 import os
 import random
+import re
 import select
 import socket
 import struct
@@ -666,7 +667,10 @@ def set_callback(p, t):
 
 def stream_connection(p, t):
     a = p.arg(1)
-    p.unit.registered.append(p.uc.mem_read(p.u32(a), p.u32(a + 4)).decode())
+    host = bytes(p.uc.mem_read(p.u32(a), p.u32(a + 4))).decode("latin-1")
+    if not re.fullmatch(r"https://[A-Za-z0-9._-]+:\d+/", host):
+        raise Crash("the unit's network framework was given a name that is none: %r" % host[:200])
+    p.unit.registered.append(host)
     return 1
 
 

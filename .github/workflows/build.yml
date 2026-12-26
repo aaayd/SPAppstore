@@ -60,7 +60,10 @@ jobs:
           mv build/*_update.vbf build/car/
           for f in build/car/*.vbf; do python tools/deploy-vbf.py info "$f"; done
           python build.py rescue BT && cp build/rescue/Homebrew_rescue.vbf build/car/     # always the same letters: see tools/ci-version.py
-          python tests/emulate.py     # the unit's programs, on the processors of the IHU 3.0 and 3.2
+          # the unit's programs, on the processors of the IHU 3.0 and 3.2: what both units have, and that the emulator finds faults
+          python tests/emulate.py
+          python tests/names.py
+          python tests/arm_view.py faults
           # The update for cars: the package and the index, which goes on from the last one of the same kind and so lists
           # the earlier builds as older versions.
           mkdir -p build/feed
@@ -90,6 +93,12 @@ jobs:
             build/host-next/*.exe
           if-no-files-found: error
           retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-programs
+          path: build/pkg/
+          if-no-files-found: error
+          retention-days: 3
 
   service-tests:
     needs: build
@@ -116,6 +125,67 @@ jobs:
           for f in out/*.txt; do echo "---- $f"; cat "$f"; done
           exit $failed
 
+  # the very programs that go into the car, on an emulated unit of each kind
+  unit-tests:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        ihu: ["3.0", "3.2"]
+    env:
+      UNIT: ${{ matrix.ihu }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check unicorn==2.1.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pc-service
+          path: build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unit-programs
+          path: build/pkg
+      - run: python tools/ci-version.py "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME"
+      - run: python tests/arm_view.py "$UNIT"
+      - name: Test the service on the emulated unit
+        run: |
+          mkdir -p out
+          failed=0
+          python -c "import sys; sys.path.insert(0, 'tests'); import harness; print(*harness.UNIT_PARTS, sep='\n')" | tr -d '\r' |
+            xargs -P 3 -I{} sh -c 'python tests/selftest.py {} > out/{}.txt 2>&1' || failed=1
+          for f in out/*.txt; do echo "---- $f"; cat "$f"; done
+          exit $failed
+
+  # the screen on Qt 5.1, which is what a unit has. Not needed for a release yet: whether it runs on GitHub's machines has to show
+  old-qt:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check certifi==2026.2.25
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pc-service
+          path: build
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/qt51/*.exe
+          key: ${{ hashFiles('tests/screen51.py') }}
+      - run: python tests/screen51.py
+
   screen-tests:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -140,7 +210,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push'
-    needs: [build, service-tests, screen-tests]
+    needs: [build, service-tests, unit-tests, screen-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency: publish-${{ github.ref }}

@@ -158,6 +158,17 @@ void sb_fmt(st_buf *b, const char *fmt, ...)
   sb_str(b, tmp);
 }
 
+/* the bytes of the UTF-8 character at s, 0 if it is none: cut off, or never one */
+static u32 utf8_len(const char *s)
+{
+  const u8 *p = (const u8 *)s;
+  u32 n = p[0] < 0x80 ? 1 : p[0] >= 0xC2 && p[0] < 0xE0 ? 2 : (p[0] & 0xF0) == 0xE0 ? 3 : p[0] >= 0xF0 && p[0] < 0xF5 ? 4 : 0, i;
+  for (i = 1; i < n; i++) if ((p[i] & 0xC0) != 0x80) return 0;
+  if ((p[0] == 0xE0 && p[1] < 0xA0) || (p[0] == 0xED && p[1] > 0x9F) || (p[0] == 0xF0 && p[1] < 0x90) || (p[0] == 0xF4 && p[1] > 0x8F)) return 0;
+  return n;
+}
+
+/* what is no text becomes a "?": one bad name must not make the whole answer unreadable */
 void sb_json(st_buf *b, const char *s)
 {
   sb_add(b, "\"", 1);
@@ -166,7 +177,11 @@ void sb_json(st_buf *b, const char *s)
     if (c == '"' || c == '\\') { char e[2] = { '\\', (char)c }; sb_add(b, e, 2); }
     else if (c == '\n') sb_add(b, "\\n", 2);
     else if (c < 0x20) sb_add(b, " ", 1);
-    else sb_add(b, s, 1);
+    else {
+      u32 n = utf8_len(s);
+      sb_add(b, n ? s : "?", n ? n : 1);
+      if (n) s += n - 1;
+    }
   }
   sb_add(b, "\"", 1);
 }

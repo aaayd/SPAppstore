@@ -167,7 +167,8 @@ static int url_parse(const char *u, url_t *o)
   else if (st_istarts(u, "http://")) { o->tls = 0; p = u + 7; o->port = 80; }
   else return 0;
   while (*p && *p != '/' && *p != ':' && *p != '?' && *p != '#') {
-    if (i + 1 >= sizeof o->host || (u8)*p <= ' ' || *p == '@') return 0;
+    char c = st_lower(*p);                             /* the unit's network framework gets the name: nothing but a real one */
+    if (i + 1 >= sizeof o->host || !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_')) return 0;
     o->host[i++] = *p++;
   }
   o->host[i] = 0;

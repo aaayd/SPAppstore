@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""The screen's program and the emulated unit itself (tests/arm_unit.py), on an IHU 3.0 and an IHU 3.2.
+
+  python tests/arm_view.py [3.0] [3.2] [faults]    after python build.py package; about half a minute. Needs: pip install unicorn==2.1.4
+
+What the unit's HMI does to the program is played here: it is opened, moved, collapsed and opened again. The QML itself is
+not run: for that there are tests/screen.py and the list in ihu/on-both-units.txt (tests/names.py).
+The last checks plant faults into small programs, to see that the emulator does find them."""
+import contextlib
+import io
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+import arm_unit
+from arm_unit import HERE, Crash, Unit
+
+results, ports = [], [48800 + os.getpid() % 40 * 20]
+
+
+def check(what, ok, more=""):
+    results.append(bool(ok))
+    print("%s  %s%s" % ("ok   " if ok else "FAIL ", what, "" if ok else "\n      " + str(more)), flush=True)
+
+
+def unit(ihu, folder, **more):
+    root = tempfile.mkdtemp(dir=folder)
+    for d in ("HDD3\\Qt\\0x000000C1\\app", "SD", "Windows"):
+        os.makedirs(os.path.join(root, d))
+    open(os.path.join(root, "Windows", arm_unit.DRIVERS[ihu]), "w").close()
+    if ihu == "3.2":
+        open(os.path.join(root, "board"), "w").write("5 0x00010000")           # what a 3.2 says of itself
+    ports[0] += 1                                                          # those before it still have theirs
+    return Unit(ihu, root, port=ports[0], quiet=True, **more)
+
+
+def screen(ihu, folder):
+    says = lambda u, t: any(t in line for line in u.log)
+    u = unit(ihu, folder)
+    v = u.open_store()
+    main = v.threads[0]
+    u.run(20, until=lambda: main.inside == "exec")
+    order = [o.split()[0] for o in v.qt["order"]]
+    check("IHU %s: it starts: Qt, the HMI, the screen, the event loop" % ihu, order == ["app", "hmi", "source", "exec"], (order, u.log[-5:]))
+    check("IHU %s: main.qml is loaded and the window is shown" % ihu, v.qt["sources"][-1].endswith("\\qml\\main.qml") and "show" in v.qt["told"], (v.qt["sources"], v.qt["told"]))
+    check("IHU %s: the place that the unit gave the app is passed on" % ihu, [v.qt["props"].get(k) for k in ("safeX", "safeY", "safeWidth", "safeHeight", "layoutState")] == [8, 320, 748, 576, 3], v.qt["props"])
+    u.run(20, until=lambda: says(u, "listening on"))
+    check("IHU %s: the service is started and listens" % ihu, says(u, "listening on") and len(u.processes) == 2, u.log[-5:])
+    check("IHU %s: the unit is recognised" % ihu, says(u, "this unit: IHU %s" % ihu), [x for x in u.log if "this unit" in x])
+    u.emit(v, "frameSwapped()")
+    check("IHU %s: the first frame is noticed" % ihu, says(u, "first frame drawn"), u.log[-3:])
+
+    def change(state, y=320, h=576):
+        v.qt["told"] = []
+        u.emit(v, "notifyWillSetWidgetState()")
+        u.layout = (8, y, 748, h, 8, 499, state)
+        u.emit(v, "notifyDidSetWidgetState()")
+        return v.qt["told"]
+    told = change(2, 0, 0)
+    answers = [t.split()[0] for t in told if t.startswith("report")]
+    check("IHU %s: collapsed: both changes are answered, the window goes, the tile has a name" % ihu,
+          answers == ["reportWillSetWidgetStateCompleted", "reportDidSetWidgetStateCompleted"] and "hide" in told and v.qt["tile"][0] == "Homebrew" and v.qt["tile"][1].endswith("tile_icon.png"), (told, v.qt["tile"]))
+    told = change(3)
+    check("IHU %s: opened again: the window is back, the tile's name is gone" % ihu, "show" in told and v.qt["tile"] == ("", ""), (told, v.qt["tile"]))
+    told = change(4, 0, 1024)
+    check("IHU %s: full screen: the new place is passed on" % ihu, v.qt["props"]["safeHeight"] == 1024 and v.qt["props"]["layoutState"] == 4, v.qt["props"])
+    v.qt["told"] = []
+    u.emit(v, "fullScreenAsked()")
+    u.emit(v, "notifyImageOperationOnTile(GestureOperation)")
+    u.emit(v, "notifySwitchImageOperationOnTile(bool)")
+    check("IHU %s: the button for full screen asks the unit for it" % ihu, any(t.startswith("requestFullScreenView") for t in v.qt["told"]), v.qt["told"])
+    for i in range(40):
+        change(2 + i % 3)
+    u.run(1)
+    for p in u.processes:
+        p.check_all()
+        m = u.measure(p)
+        check("IHU %s: %s uses little of its stack (%d of %d kB) and memory (%d kB)" % (ihu, p.name, max(m["stacks"].values()) >> 10, m["stack"] >> 10, m["memory"] >> 10),
+              max(m["stacks"].values()) < m["stack"] // 4 and m["memory"] < 12 << 20, m)
+
+    # what can be missing
+    u = unit(ihu, folder, no_qml=True)
+    v = u.open_store()
+    main = v.threads[0]
+    u.run(20, until=lambda: main.inside == "exec")
+    check("IHU %s: a main.qml that Qt refuses: the plain screen instead" % ihu, main.inside == "exec" and v.qt["sources"][-1].endswith("Rescue.qml"), v.qt["sources"])
+    u.run(1)
+    for missing in ("iviextension.dll", "qtvictoriaif.dll"):
+        u = unit(ihu, folder)
+        had = missing in u.dlls
+        u.dlls.discard(missing)
+        v = u.open_store()
+        main = v.threads[0]
+        u.run(20, until=lambda: main.inside == "exec")
+        u.run(1)
+        check("IHU %s: without %s it still opens" % (ihu, missing), had and main.inside == "exec" and "show" in v.qt["told"], (had, v.qt["told"], u.log[-4:]))
+    u = unit(ihu, folder)
+    open(u.root + "\\HDD3\\homebrew", "w").close()                          # in the way of the folder for the logs
+    os.makedirs(u.root + "\\HDD3\\Qt\\0x000000C1\\data\\view.log")
+    v = u.open_store()
+    main = v.threads[0]
+    u.run(20, until=lambda: main.inside == "exec" and says(u, "listening on"))
+    check("IHU %s: where no log can be written it still opens" % ihu, main.inside == "exec" and says(u, "listening on"), u.log[-4:])
+
+
+FAULTS = (                                       # what is done, what the report has to say
+    ("a write past the end of its memory", "past the end of", "p = LocalAlloc(0x40, 10); p[10 + zero] = 1; LocalFree(p);"),
+    ("a write into memory given back", "after it was given back", "p = LocalAlloc(0x40, 10); LocalFree(p); p[3 + zero] = 1;"),
+    ("memory given back twice", "a second time", "p = LocalAlloc(0x40, 10); LocalFree(p); LocalFree(p);"),
+    ("a read through 0", "UNMAPPED", "return *(volatile int *)(unsigned long)zero;"),
+    ("a stack that is used up", "UNMAPPED", "return deep(1 << 20);"),
+    ("a handle closed twice", "not open", "h = CreateMutexW(0, 0, 0); CloseHandle(h); CloseHandle(h);"),
+    ("a division instruction, which only the IHU 3.0 lacks", "INSN", '__asm__ volatile(".short 0x23A5, 0x235A, 0xF3AF, 0x8000" ::: "r3");'),
+    ("nothing wrong", "", "p = LocalAlloc(0x40, 10); p[9] = 1; LocalFree(p); Sleep(20);"))
+
+
+def faults(folder):
+    """a program made like the real ones, which does what its command line says"""
+    sys.path.insert(0, os.path.join(HERE, "ihu"))
+    import toolchain
+    src = os.path.join(folder, "faults.c")
+    open(src, "w").write("""#include <ihu/ihu.h>
+volatile int zero;
+__attribute__((noinline)) int deep(int n) { volatile char a[512]; a[n & 511] = 1; return n ? deep(n - 1) + a[1] : 0; }
+int ihu_main(void)
+{
+  volatile char *q; char *p; HANDLE h; (void)q; (void)p; (void)h;
+  switch (ihu_cmdline[0] - '0') {
+""" + "".join("  case %d: { %s } break;\n" % (i, code) for i, (_, _, code) in enumerate(FAULTS)) + "  }\n  return 0;\n}\n")
+    sdk = os.path.join(HERE, "ihu", "openihu")
+    tc = toolchain.Ihu(sdk, os.path.join(folder, "out"))
+    tc.imports("coredll", [os.path.join(sdk, "spec", "coredll.spec"), os.path.join(HERE, "ihu", "coredll_store.spec")])
+    subprocess.check_call(tc.cc + tc.cflags + ["-w", "-c", src, "-o", src + ".o"])
+    exe = tc.link("faults.exe", [src + ".o"], ["coredll"])
+    b = open(exe, "rb").read()                                              # the toolchain would refuse the instruction, so it comes in afterwards
+    mark = struct.pack("<4H", 0x23A5, 0x235A, 0xF3AF, 0x8000)
+    assert b.count(mark) == 1
+    open(exe, "wb").write(b.replace(mark, struct.pack("<4H", 0x23A5, 0x235A, 0xFBB3, 0xF3F3)))       # udiv r3, r3, r3
+    for ihu in ("3.0", "3.2"):
+        for i, (what, word, _) in enumerate(FAULTS):
+            u = unit(ihu, folder)
+            u.start("\\faults.exe", exe, str(i))
+            said = ""
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    u.run(10)
+                said = "it is still running" if u.processes else ""
+            except Crash as e:
+                said = str(e)
+            fine = not word or "only the IHU 3.0" in what and ihu == "3.2"
+            check("the emulated IHU %s %s %s" % (ihu, "lets pass" if fine else "stops at", what), said == "" if fine else word in said, said or "nothing was noticed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        for ihu in sys.argv[1:] or ("3.0", "3.2", "faults"):
+            if ihu == "faults":
+                faults(tmp)
+                continue
+            try:
+                screen(ihu, tmp)
+            except Crash as e:
+                check("IHU %s: no crash" % ihu, False, e)
+    print("%d of %d checks passed" % (sum(results), len(results)))
+    sys.stdout.flush()
+    os._exit(0 if all(results) else 1)

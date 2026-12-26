@@ -1,6 +1,4 @@
-# Winsock on the IHU (ws2.dll). The unit is known to export every name
-# except listen and accept; those two are
-# standard ws2.dll exports but have not been cross-checked yet.
+# Winsock on the IHU (ws2.dll). Both the 3.0 and the 3.2 export every name (ihu/on-both-units.txt).
 @dll WS2.dll
 int WSAStartup(WORD ver, void *data);
 int WSAGetLastError(void);
