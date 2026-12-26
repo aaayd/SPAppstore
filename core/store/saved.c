@@ -221,9 +221,12 @@ void store_init(void)
   load_update_source();
   channel_load();
   listed_load();
+  discover_load();
   autostart_load();
   detect_ihu();
   ihu_load_any();
+  asks_load();
+  logs_load();
   own_icons();
   trial_load();
   pl_log("store ready: %u repositories, %u apps installed by the Store", g_st.nrepos, g_st.ninst);

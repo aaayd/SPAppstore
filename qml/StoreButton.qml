@@ -7,15 +7,15 @@ Rectangle {
     property real u: 1
     property string label: ""
     property string icon: ""                       // a picture in place of the label (tools/make-icons.py)
-    property string kind: "filled"                 // filled: the main thing to do; tonal; text: no background; good; danger; red: removes something
-    property color ink: !active ? M.text3 : kind === "tonal" ? M.onTonal : kind === "text" ? M.primary
+    property string kind: "filled"                 // filled: the main thing to do; tonal; text, icon: no background; good; danger; red: removes something
+    property color ink: !active ? M.text3 : kind === "tonal" ? M.onTonal : kind === "text" ? M.primary : kind === "icon" ? M.text2
                         : kind === "good" ? M.onGood : kind === "danger" ? M.onDanger : kind === "red" ? M.onRed : M.onPrimary
     property real textSize: 26
     property bool active: true
     signal clicked()
 
     radius: height / 2
-    color: kind === "text" ? "transparent" : !active ? "#2b2c2e" : kind === "tonal" ? M.tonal
+    color: kind === "text" || kind === "icon" ? "transparent" : !active ? "#2b2c2e" : kind === "tonal" ? M.tonal
            : kind === "good" ? M.good : kind === "danger" ? M.danger : kind === "red" ? M.red : M.primary
     Rectangle {                                    // under the finger
         anchors.fill: parent; radius: parent.radius; color: button.ink

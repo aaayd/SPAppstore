@@ -30,7 +30,10 @@ next to it in a store.json, so that the package says it all itself:
 
   { "version": "1.0.0", "summary": "What it does", "author": "Me", "ihu": ["3.0"] }
 
-"name" may be given there too; "ihu" left out means every IHU version."""
+"name" may be given there too; "ihu" left out means every IHU version.
+
+Homebrew's Discover page shows public GitHub repositories to everyone. For one that should not be there, set
+"discoverable": false at the top of spappstore.json. It can still be added by its address."""
 import argparse
 import binascii
 import hashlib
@@ -442,6 +445,8 @@ def index_problems(index, size):
         out.append('"apps" must be a list')
     elif len(index["apps"]) > MAX_APPS:
         out.append("more than %d apps: the Store lists %d in all" % (MAX_APPS, MAX_APPS))
+    if not isinstance(index.get("discoverable", True), bool):
+        out.append('"discoverable" must be true or false, without quotation marks')
     if size > INDEX_MAX:
         out.append("the index is larger than the Store reads (%d kB)" % (INDEX_MAX >> 10))
     return out
@@ -537,6 +542,10 @@ def save(repo, index):
         f.write("\n")
 
 
+def print_discoverable(index):
+    print("Discover in Homebrew: " + ("shown, if it is a public GitHub repository" if index.get("discoverable", True) is True else "not shown (\"discoverable\" is not true)"))
+
+
 def share_hint(repo):
     """the shortest thing users can type for this folder, if it is a checkout of a GitHub repository"""
     def git(*a):
@@ -593,7 +602,7 @@ def cmd_init(o):
     if os.path.isfile(os.path.join(o.repo, INDEX)):
         sys.exit("this folder already has an " + INDEX)
     name = o.name or os.path.basename(os.path.abspath(o.repo)) or "Apps"
-    index = {"format": 1, "name": name}
+    index = {"format": 1, "name": name, "discoverable": True}
     if o.maintainer:
         index["maintainer"] = o.maintainer
     index["apps"] = []
@@ -776,6 +785,7 @@ def cmd_check(o):
     if fatal:
         sys.exit("BAD   " + "; ".join(fatal))
     print("%s (%d apps)" % (index.get("name", ""), len(index["apps"])))
+    print_discoverable(index)
     bad, seen, rows = 0, set(), []
     for a in index["apps"]:
         errs, notes = entry_problems(a, seen)

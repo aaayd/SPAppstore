@@ -3,6 +3,7 @@
 // QtQuick 2.0 items only (no Canvas, no Shapes), as everything on this screen.
 import QtQuick 2.0
 import "Material.js" as M
+import "Phases.js" as Phases
 
 Rectangle {
     id: dlg
@@ -21,20 +22,6 @@ Rectangle {
 
     function start(what) { title = what; phase = "starting"; done = 0; total = 0; failed = false; result = ""; running = true; visible = true }
     function finish(text, isError) { result = text; failed = isError; running = false; visible = true }
-
-    function sizeText(n) {
-        if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB"
-        return Math.max(1, Math.round(n / 1024)) + " kB"
-    }
-    function phaseText() {
-        var p = phase === "downloading" ? "Downloading" : phase === "verifying" ? "Checking the download"
-              : phase === "reading" ? "Reading and checking the file" : phase === "keeping" ? "Keeping the installed version"
-              : phase === "unpacking" ? "Unpacking" : phase === "installing" ? "Putting it into place"
-              : phase === "handing over" ? "The unit is installing it"
-              : phase === "removing" ? "Uninstalling" : "Starting"
-        if (total > 0 && (phase === "downloading" || phase === "reading" || phase === "unpacking")) p += "  " + sizeText(done) + " of " + sizeText(total)
-        return p
-    }
 
     MouseArea { anchors.fill: parent }                     // nothing behind the dialog can be touched
 
@@ -93,7 +80,7 @@ Rectangle {
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text; font.pixelSize: 34 * u
                            text: dlg.title }
                     Text { width: parent.width; elide: Text.ElideRight; color: M.text2; font.pixelSize: 24 * u
-                           visible: dlg.running; text: dlg.phaseText() }
+                           visible: dlg.running; text: Phases.text(dlg.phase, dlg.done, dlg.total) }
                 }
             }
 

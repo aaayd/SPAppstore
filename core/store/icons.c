@@ -148,7 +148,11 @@ static int named(const st_app *a, u8 **out, u32 *n, char *err, u32 errcap)
   if (!m.p) return -1;
   s.data = sink_part; s.ctx = &m; s.max = ST_ICON_MAX;
   rc = http_get(a->icon, &s, err, errcap);
-  if (rc) { pl_free(m.p); return s.status >= 400 || s.status == 200 ? 0 : -1; }       /* not there, or too large: look in the package */
+  if (rc) {
+    int large = s.status == 200 && (s.total ? s.total > s.max : s.got + 8192u > s.max);
+    pl_free(m.p);
+    return s.status >= 400 || large ? 0 : -1;         /* not there, or too large: look in the package. Else it broke off: another time */
+  }
   *out = m.p; *n = m.n;
   return 1;
 }
@@ -210,17 +214,18 @@ static void tidy_one(void *ctx, const char *name, int isdir)
   pl_delete(path);
 }
 
-static int g_running;
-
-static int job_waits(void) { int b; pl_lock(); b = g_st.job.running; pl_unlock(); return b; }
+static int g_running, g_again;                        /* g_again: there is a newer list */
 
 static void icons_thread(void *arg)
 {
   st_app *list = pl_alloc(ST_MAX_APPS * sizeof(st_app));
   char dir[260];
   u32 i, k, n = 0;
-  int fails = 0, whole = 1, rc;
+  int fails = 0, whole = 1, mine = 0, rc;
   (void)arg;
+once_more:
+  pl_lock(); g_again = 0; pl_unlock();
+  fails = 0; whole = 1; n = 0;
   data_path(dir, sizeof dir, "icons");
   if (list && !pl_mkdirs(dir)) {
     pl_lock();
@@ -228,14 +233,12 @@ static void icons_thread(void *arg)
     memcpy(list, g_st.apps, n * sizeof(st_app));
     for (i = 0; i < g_st.nrepos; i++) whole &= g_st.repos[i].loaded || g_st.repos[i].off;
     pl_unlock();
-    for (i = 0; i < n && fails < FAILS_MAX && !g_st.quit; i++) {
+    for (i = 0; i < n && fails < FAILS_MAX && !g_st.quit && !g_again; i++) {
       if (list[i].has_icon) continue;
+      if (mine && (job_waits() || net_wanted())) { http_background(0); net_end(); mine = 0; pl_sleep(300); }
       while (job_waits()) pl_sleep(200);              /* what the user asks for goes first */
-      net_begin();
-      http_background(job_waits);
+      if (!mine) { net_begin(); http_background(job_waits); mine = 1; }
       rc = get_icon(&list[i]);
-      http_background(0);
-      net_end();
       if (rc && job_waits()) { i--; continue; }       /* it was stopped for a job: once more after that */
       fails = rc ? fails + 1 : 0;
       icons_known(&list[i], 1);
@@ -244,16 +247,20 @@ static void icons_thread(void *arg)
       for (k = 0; k < g_st.napps; k++) if (st_eq(g_st.apps[k].sha256, list[i].sha256) && st_eq(g_st.apps[k].icon, list[i].icon)) g_st.apps[k].has_icon = 1;
       pl_unlock();
     }
-    if (whole && n) { tidy_ctx t; t.list = list; t.n = n; pl_list(dir, tidy_one, &t); }
+    if (mine) { http_background(0); net_end(); mine = 0; }
+    if (whole && n && !g_again) { tidy_ctx t; t.list = list; t.n = n; pl_list(dir, tidy_one, &t); }
   }
+  pl_lock();
+  if (list && g_again && !g_st.quit) { pl_unlock(); goto once_more; }
+  g_running = 0;
+  pl_unlock();
   pl_free(list);
-  pl_lock(); g_running = 0; pl_unlock();
 }
 
 void icons_start(void)
 {
   int go;
-  pl_lock(); go = !g_running; g_running = 1; pl_unlock();
+  pl_lock(); go = !g_running; g_running = g_again = 1; pl_unlock();
   if (go && pl_thread(icons_thread, 0)) { pl_lock(); g_running = 0; pl_unlock(); }
 }
 

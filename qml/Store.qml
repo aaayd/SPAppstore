@@ -3,6 +3,7 @@
 // over the loopback API (core/api.c); the parts of the screen are in files of their own.
 import QtQuick 2.0
 import "Material.js" as M
+import "Phases.js" as Phases
 
 Rectangle {
     id: root
@@ -35,6 +36,19 @@ Rectangle {
     property bool looking: !!(st && st.job.running && st.job.kind === "refresh")
     property bool busy: !!(st && st.job.running) && !looking
     property bool canRemove: online && !busy
+    // Apps installed one after the other (queue.c). They have no dialog, and more can be added on the way: "free" is what
+    // may be tapped then too. An older service has no such list.
+    property bool canQueue: !!(st && st.queue)
+    property bool updating: !!(st && st.job.running && st.job.kind === "update")
+    property bool free: !busy || updating
+    property var updates: canQueue ? updatesIn(offers) : []       // what "Update all" does
+    property int updatesListed: {
+        var n = 0
+        for (var i = 0; i < offers.length; i++) if (offers[i].app.state === "update") n++
+        return n
+    }
+    property var outcome: null                    // how it went, for the banner, until it is closed or has been there for a while
+    Timer { interval: 8000; running: !!root.outcome && !root.outcome.failed; onTriggered: root.outcome = null }
     property bool lookAsked: false                // the user tapped Refresh: show how it goes
     property var apps: []
     property var installed: []
@@ -53,6 +67,12 @@ Rectangle {
     // the VBFs on the USB stick, or null with a service that knows nothing of them
     property var usb: (st && st.usb) ? st.usb : null
 
+    // repositories that others have published, or null with a service that does not look for them
+    property var discover: (st && st.discover) ? st.discover : null
+
+    property bool addAsk: !st || st.addAsk !== false              // Discover asks before it adds one
+    property bool installAsk: !st || st.installAsk !== false      // so does the Apps tab before it installs one
+
     // ---- talking to the service ------------------------------------------------
     function request(method, path, done) {
         var xhr = new XMLHttpRequest()
@@ -68,23 +88,27 @@ Rectangle {
         xhr.send()
     }
 
-    function poll() {
+    function poll(done) {
         request("GET", "/api/state", function (s) {
-            if (!s) { misses++; if (misses > 3) online = false; return }
+            if (!s) { misses++; if (misses > 3) online = false; if (done) done(); return }
             misses = 0
             var first = !online
             if (first) request("POST", "/api/shown", function (r) {})      // this screen works: an update is not on trial any more
             st = s                                // before online: the items on the screen look at both
             online = true
+            if (done) done()
             var k = JSON.stringify(s.apps)
             if (k !== appsKey) { appsKey = k; apps = s.apps }
             k = JSON.stringify(s.installed)
             if (k !== installedKey) { installedKey = k; installed = s.installed }
             k = JSON.stringify(s.repos)
             if (k !== reposKey) { reposKey = k; repos = s.repos }
-            var shown = s.job.kind !== "refresh" && s.job.kind !== ""      // jobs that get the dialog
+            k = appsKey + installedKey + reposKey
+            if (k !== offersKey) { offersKey = k; offers = together() }
+            var shown = s.job.kind !== "refresh" && s.job.kind !== "" && s.job.kind !== "update"      // jobs that get the dialog
             if (s.job.running) {
                 seenJob = true
+                if (s.job.kind === "update") outcome = null
                 if (shown) {
                     if (!progress.visible || !progress.running) progress.start(jobTitle(s.job))
                     else progress.title = jobTitle(s.job)
@@ -111,6 +135,7 @@ Rectangle {
                     progress.finish(said, s.job.error !== "")
                     notice = ""
                 } else notice = said
+                if (s.job.kind === "update" && s.queue) outcome = outcomeOf(s.queue)
             }
             if (channelLook && !s.job.running) { channelLook = false; offerChannel(s) }
             // the service is another version than a moment ago: an update of the Store went in
@@ -127,7 +152,7 @@ Rectangle {
                 if (s.repos.length > 0 || (s.update && s.update.source)) {
                     lookedAt = Date.now()
                     lookTries++
-                    request("POST", "/api/refresh", function (r) { if (r && r.ok) seenJob = true; poll() })
+                    request("POST", "/api/refresh?auto=1", function (r) { if (r && r.ok) seenJob = true; poll() })
                 }
             }
         })
@@ -154,14 +179,17 @@ Rectangle {
         if (!looking) act("/api/refresh")
     }
 
-    function act(path) {
+    // "answered", if given, is called when the state after it is there
+    function act(path, answered) {
+        var add = path.indexOf("/api/repo/add") === 0
         notice = ""
-        if (looking && path.indexOf("/api/repo/") === 0) lookWanted = true         // it stops the refresh: do that again
+        if (looking && !add && path.indexOf("/api/repo/") === 0) lookWanted = true         // it stops the refresh: do that again
         request("POST", path, function (r) {
             if (!r) notice = "The Store service did not answer."
             else if (!r.ok) notice = r.error
-            else if (path === "/api/allow?on=1") { act("/api/refresh"); return }      // try again at once
-            poll()
+            else if (add || path === "/api/allow?on=1" || path === "/api/cache/clear") { act("/api/refresh"); return }      // read it, or try again, at once
+            if (r && r.ok && path.indexOf("/api/queue?") === 0) { seenJob = true; outcome = null }      // a quick one may be over before the next look
+            poll(answered)
         })
     }
 
@@ -183,6 +211,113 @@ Rectangle {
         if (to < 0 || to >= root.tabs.length) return
         tab = root.tabs[to]; notice = ""
         entering.stop(); pager.enter = step * 0.4 * width; entering.start()
+    }
+
+    // ---- the same app in several repositories
+    // What the Apps tab lists, each app once. "same": the entries of all repositories that have it; "all": and those of
+    // other apps with its ID; "app": the one that counts; "from": the repository the installed one came from, or -1.
+    // An installed app follows the repository it came from: that another one has a higher number is no update.
+    property var offers: []
+    property string offersKey: ""
+    function together() {
+        var out = [], done = {}
+        for (var i = 0; i < apps.length; i++) {
+            var a = apps[i], key = a.id + " " + a.name.toLowerCase(), same = [], all = []
+            if (done[key]) continue
+            done[key] = true
+            for (var k = 0; k < apps.length; k++) if (apps[k].id === a.id) { all.push(apps[k]); if (apps[k].name.toLowerCase() === a.name.toLowerCase()) same.push(apps[k]) }
+            var inst = installedItem(a.id), from = inst ? sourceOf(inst) : -1, best = null, own = null
+            for (k = 0; k < same.length; k++) {
+                if (same[k].repo === from) own = same[k]
+                if (!best || (same[k].supported !== false && (best.supported === false || same[k].versionCode > best.versionCode))) best = same[k]
+            }
+            out.push({ "app": own ? own : best, "same": same, "all": all, "from": own ? from : -1 })
+        }
+        return out
+    }
+    function installedItem(id) { for (var i = 0; i < installed.length; i++) if (installed[i].id === id) return installed[i]; return null }
+    function sourceOf(item) {                     // another branch of it counts too, where the one it came from is not in the list
+        var near = -1, was = item.repoLabel ? item.repoLabel.split("@")[0].toLowerCase() : ""
+        for (var i = 0; i < repos.length; i++) {
+            if (repos[i].url === item.repo) return i
+            if (near < 0 && was !== "" && repoText(repos[i]).split("@")[0].toLowerCase() === was) near = i
+        }
+        return near
+    }
+    // several repositories could give it, and none of them is the one it came from
+    function hasToChoose(offer) {
+        var list = installedItem(offer.app.id) ? offer.same : offer.all, n = 0
+        for (var i = 0; i < list.length; i++) if (list[i].supported !== false) n++
+        return offer.from < 0 && n > 1
+    }
+    // ---- several apps one after the other
+    function queuedAs(app) {
+        if (!updating) return null
+        for (var i = 0; i < st.queue.length; i++) {
+            var q = st.queue[i]
+            if (parseInt(q.id) === parseInt(app.id) && q.repo === app.repo && (q.state === "waiting" || q.state === "running")) return q
+        }
+        return null
+    }
+    // those that need no question of their own: from the repository they came from, or the only one, and made for this IHU
+    function updatesIn(list) {
+        var out = []
+        for (var i = 0; i < list.length && out.length < 60; i++) {
+            var a = list[i].app, inst = installedItem(a.id)
+            if (a.state !== "update" || a.supported === false || a.madeFor === false || !inst || hasToChoose(list[i])) continue
+            if (inst.repo.indexOf("https://") === 0 && sourceOf(inst) !== a.repo) continue
+            out.push(a)
+        }
+        return out
+    }
+    function namesOf(list, most) {
+        var names = []
+        for (var i = 0; i < list.length && i < most; i++) names.push(list[i].name)
+        return names.join(", ") + (list.length > most ? " and " + (list.length - most) + " more" : "")
+    }
+    function updateAll() {
+        var list = []
+        for (var i = 0; i < updates.length; i++) list.push(updates[i].repo + ":" + updates[i].id)
+        var path = "/api/queue?apps=" + list.join(",")
+        if (!installAsk) { act(path); return }
+        ask("Update " + count(updates.length, "app") + "?", namesOf(updates, 8) + "\n\nThey are updated one after the other, from the repositories they came from. You can go on using Homebrew meanwhile.\n\n"
+            + "Apps run with full access to the head unit. Install only from sources you trust.", path, "", "", "/api/ask?what=install&on=0")
+    }
+    function outcomeOf(queue) {
+        var good = 0, news = 0, later = 0, failed = 0, skipped = 0, bad = []
+        for (var i = 0; i < queue.length; i++) {
+            var q = queue[i]
+            if (!q.update) news++
+            if (q.state === "done") { good++; if (!q.live) later++ }
+            else if (q.state === "failed") { failed++; bad.push(queue.length > 1 ? q.name + ": " + q.error : q.error) }
+            else skipped++
+        }
+        if (queue.length === 0) return null
+        var did = news === 0 ? "updated" : "installed", all = good === queue.length
+        if (skipped > 0) bad.push(count(skipped, "app") + (skipped === 1 ? " was" : " were") + " not started.")
+        return { "title": queue.length === 1 ? queue[0].name + (all ? " is " : " was not ") + did : (all ? "" : good + " of ") + count(queue.length, "app") + " " + did,
+                 "detail": bad.length > 0 ? bad.join("\n") : later > 0 ? "Finished after the next restart of the unit." : "Ready to use.",
+                 "count": "", "part": 1, "failed": failed > 0 }
+    }
+
+    // one entry of the list, after the question that belongs to it
+    function install(app) {
+        var conflict = app.state === "conflict", foreign = app.madeFor === false, source = repoText(repos[app.repo])
+        var inst = conflict ? null : installedItem(app.id)
+        var moves = !!inst && inst.repo.indexOf("https://") === 0 && sourceOf(inst) !== app.repo        // it came from another repository
+        var path = "/api/install?repo=" + app.repo + "&id=" + app.id + (conflict ? "&replace=1" : "")
+        var working = (app.state === "update" ? "Updating " : "Installing ") + app.name
+        if (canQueue && !conflict && (app.state === "update" || updating)) { path = "/api/queue?apps=" + app.repo + ":" + app.id; working = "" }      // in the banner
+        if (!installAsk && !conflict && !foreign && !moves) { goingTo = ""; if (working !== "") actShown(path, working); else act(path); return }
+        ask(conflict ? "This conflicts with an installed app" : moves ? "Get " + app.name + " from another repository?"
+                     : (app.state === "update" ? "Update " : "Install ") + app.name + " " + app.version + "?",
+            (conflict ? app.name + " has the same ID as " + app.conflict + ", which is installed. The unit can have only one of them.\n\n"
+                        + "If you go on, " + app.conflict + " and its saved data are deleted, and " + app.name + " " + app.version + " takes its place.\n\n" : "")
+            + (moves ? "You have version " + inst.version + " from " + repoText({ "label": inst.repoLabel, "url": inst.repo }) + ". Version " + app.version + " from " + source
+                       + " takes its place. The saved data stays, and updates come from there after that." : "From: " + source)
+            + (foreign ? "\n\nThis app is not made for your IHU" + (st.ihu ? " " + st.ihu.replace(", ", " or ") : "") + ". It may not work, or cause trouble." : "")
+            + "\n\nApps run with full access to the head unit. Install only from sources you trust.",
+            path, working, conflict ? "Replace" : "", conflict || foreign || moves ? "" : "/api/ask?what=install&on=0")        // these three always ask
     }
 
     // the versions of an installed app: the one listed now, and the older ones. The repository it came from counts;
@@ -314,28 +449,61 @@ Rectangle {
     }
 
     // asks first; "path" is requested on a yes, followed in the dialog when "working" gives it a title
-    function ask(title, detail, path, working, word) { confirm.ask(title, detail, path, working, word) }
+    function ask(title, detail, path, working, word, unasked) { confirm.ask(title, detail, path, working, word, unasked) }
     function tell(title, detail) { confirm.ask(title, detail, "") }
 
-    function sizeText(n) {
-        if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB"
-        return Math.max(1, Math.round(n / 1024)) + " kB"
-    }
+    function count(n, what) { return n + " " + what + (n === 1 ? "" : "s") }
+    function sizeText(n) { return Phases.size(n) }
 
     function jobText() {
         if (!(busy || looking) || (progress.visible && !root.compact)) return ""
         if (looking && !lookAsked && !channelLook && (apps.length > 0 || root.compact)) return ""      // nobody waits for it
-        var j = st.job
-        var what = j.kind === "refresh" ? "Reading repositories" : j.kind === "install" ? "Installing " + j.app
-                   : j.kind === "selfupdate" ? "Updating Homebrew" : "Uninstalling " + j.app
-        var pct = j.total > 0 ? "  " + Math.floor(j.done * 100 / j.total) + "%" : ""
-        return what + ": " + j.phase + pct
+        var s = jobSays()
+        return s.title + ": " + s.detail + (s.count !== "" ? "  " + s.count : "")
     }
 
-    Timer { interval: root.busy || root.looking || !root.online ? 500 : 1500; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.poll() }
+    // the same in pieces, for JobBanner; part: how much is done, 0 to 1, or -1 if that is not known
+    function jobSays() {
+        var says = { "title": "", "detail": "", "count": "", "part": -1 }
+        if (!st) return says
+        var j = st.job
+        if (j.kind === "update") {
+            var at = 0
+            for (var k = 0; k < st.queue.length; k++) if (st.queue[k].state === "running") at = k
+            var q = st.queue[at], waiting = 0
+            for (k = 0; k < st.queue.length; k++) if (st.queue[k].state === "waiting") waiting++
+            says.title = (q && !q.update ? "Installing " : "Updating ") + (j.app !== "" ? j.app : q ? q.name : "")
+            says.detail = Phases.text(j.phase, j.done, j.total)
+            if (j.total > 0) says.part = Math.min(1, j.done / j.total)
+            if (st.queue.length > 1) says.count = (at + 1) + " of " + st.queue.length
+            says.waiting = waiting
+            says.line = says.title + "  |  " + says.detail
+            return says
+        }
+        if (j.kind !== "refresh") {
+            says.title = j.kind === "install" ? "Installing " + j.app : j.kind === "selfupdate" ? "Updating Homebrew" : "Uninstalling " + j.app
+            says.detail = j.phase
+            if (j.total > 0) { says.part = Math.min(1, j.done / j.total); says.count = Math.floor(says.part * 100) + "%" }
+            return says
+        }
+        says.title = "Refreshing"
+        says.detail = j.phase === "checking for updates" ? "Looking for a newer Homebrew" : j.phase === "allowing internet access" ? "Allowing internet access"
+                      : j.phase === "looking for branches" ? "Looking for branches" + (j.app !== "" ? " of " + j.app : "") : j.phase === "downloading" ? "Reading repositories" : "Starting"
+        if (j.phase !== "downloading") return says
+        var all = 0, at = 0
+        for (var i = 0; i < repos.length; i++) {          // j.app is the address of the one that is read
+            if (repos[i].on === false) continue
+            all++
+            if (repos[i].url === j.app) { at = all; says.detail = "Reading " + (repos[i].name !== "" ? repos[i].name : repoText(repos[i])) }
+        }
+        if (at > 0 && all > 1) says.count = at + " of " + all
+        return says
+    }
+
+    Timer { interval: root.busy || root.looking || !root.online || (root.discover && root.discover.looking) ? 500 : 1500; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.poll() }
 
     // not in the place on the home screen: the unit's own banner has the name there, and every line counts
-    StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onInfoAsked: info.open() }
+    StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onInfoAsked: info.open(); onSettingsAsked: settings.open() }
     BottomBar {
         id: bottomBar
         store: root
@@ -349,7 +517,7 @@ Rectangle {
         wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 26 * u
         text: !root.online ? "Starting the Store service..."
               : root.jobText() !== "" ? root.jobText()
-              : root.installed.length + " app(s) installed, " + root.apps.length + " available. Open to manage."
+              : root.installed.length + " app(s) installed, " + root.offers.length + " available. Open to manage."
     }
 
     Item {
@@ -357,8 +525,15 @@ Rectangle {
         visible: !root.compact
         anchors.top: header.visible ? header.bottom : parent.top; anchors.bottom: bottomBar.top; width: parent.width
 
-        StoreTabs { id: tabs; store: root; width: parent.width - (header.visible ? 0 : 100 * u) }
+        StoreTabs { id: tabs; store: root; width: parent.width - (header.visible ? 0 : 180 * u) }
+        SettingsButton {
+            u: root.u
+            visible: !header.visible
+            anchors.right: infoButton.left; anchors.rightMargin: 20 * u; anchors.verticalCenter: tabs.verticalCenter
+            onClicked: settings.open()
+        }
         InfoButton {
+            id: infoButton
             u: root.u
             visible: !header.visible
             anchors.right: parent.right; anchors.rightMargin: 20 * u; anchors.verticalCenter: tabs.verticalCenter
@@ -374,30 +549,47 @@ Rectangle {
             anchors.top: status.bottom; anchors.topMargin: 14 * u; anchors.bottom: parent.bottom; width: parent.width
           Item {
             x: 20 * u + pager.slip + pager.enter; width: parent.width - 40 * u; height: parent.height
-            AppsTab { id: appsTab; store: root; anchors.fill: parent; visible: root.tab === "apps" }
+            AppsTab { id: appsTab; store: root; anchors.fill: parent; visible: root.tab === "apps"; onSearchAsked: searchKeys.ask(appsTab); onSourcesAsked: sourceChoice.open(offer) }
             InstalledTab { id: installedTab; store: root; anchors.fill: parent; visible: root.tab === "installed"; onVersionsAsked: versionChoice.open(root.versionsOf(item)) }
-            ReposTab { id: reposTab; store: root; anchors.fill: parent; visible: root.tab === "repos"; onUsbAsked: usbList.open(); onAddAsked: keyboard.open(); onEditAsked: keyboard.edit(index, address); onBranchAsked: branchChoice.open(repo) }
+            ReposTab { id: reposTab; store: root; anchors.fill: parent; visible: root.tab === "repos"; onDiscoverAsked: discoverList.open(); onUsbAsked: usbList.open(); onAddAsked: keyboard.open(); onEditAsked: keyboard.edit(index, address); onBranchAsked: branchChoice.open(repo) }
           }
         }
     }
 
     // ---- over everything else ------------------------------------------------------
     UsbDialog { id: usbList; anchors.fill: parent; store: root }
+    DiscoverDialog { id: discoverList; anchors.fill: parent; store: root; onSearchAsked: searchKeys.ask(discoverList) }
+    SourceDialog { id: sourceChoice; anchors.fill: parent; store: root }
     ConfirmDialog {
         id: confirm
         anchors.fill: parent
         u: root.u
-        onAccepted: { root.goingTo = /^\/api\/(selfupdate\?version=|usb\/|previous\?id=0x000000C1)/.test(action) ? root.askedFor : ""; if (doing !== "") root.actShown(action, doing); else root.act(action) }
+        onAccepted: {
+            if (ticked) request("POST", never, function (r) { if (!r || !r.ok) notice = r ? r.error : "The choice could not be saved." })
+            root.goingTo = /^\/api\/(selfupdate\?version=|usb\/|previous\?id=0x000000C1)/.test(action) ? root.askedFor : ""; if (doing !== "") root.actShown(action, doing); else root.act(action)
+        }
     }
     JobDialog { id: progress; anchors.fill: parent; u: root.u }
     BranchDialog { id: branchChoice; anchors.fill: parent; store: root }
     VersionDialog { id: versionChoice; anchors.fill: parent; store: root }
-    InfoDialog { id: info; anchors.fill: parent; store: root; onLogsAsked: logs.open(); onVersionsAsked: versionChoice.open(root.ownVersions); onChannelAsked: branchChoice.open(root.ownBranches()) }
+    InfoDialog { id: info; anchors.fill: parent; store: root; onLogsAsked: logs.open(); onVersionsAsked: versionChoice.open(root.ownVersions) }
+    SettingsDialog { id: settings; anchors.fill: parent; store: root; onChannelAsked: branchChoice.open(root.ownBranches()); onLogDaysAsked: logDays.open() }
+    LogDaysDialog { id: logDays; anchors.fill: parent; store: root }
     Diagnostics { id: logs; anchors.fill: parent; u: root.u; store: root }
     Keyboard {
         id: keyboard
         anchors.fill: parent
         u: Math.min(root.width / 768, root.height / 830)
         onAccepted: { root.tab = "repos"; root.addRepo(text, editIndex) }
+    }
+    Keyboard {
+        id: searchKeys
+        anchors.fill: parent
+        u: keyboard.u
+        searching: true
+        property var where: discoverList          // what is searched
+        function ask(what) { where = what; edit(-1, what.query) }
+        about: where.countText(text)              // what it would find, while it is typed
+        onAccepted: where.search(text)
     }
 }

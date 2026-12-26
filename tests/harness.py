@@ -20,10 +20,12 @@ SDK = os.path.join(APP, "ihu", "openihu")
 REPO_TOOL = [sys.executable, os.path.join(APP, "tools", "repo-tool.py")]
 QUIET = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SVC = os.path.join(APP, "build", "host", "storesvc.exe")
-PARTS = ("store", "network", "selfupdate", "ihu", "arbiter", "handover", "branches", "versions", "pictures", "autostart", "updates", "betas", "conflicts", "usb", "usbself")          # independent of each other: each has its own folder and ports, all run at once
+PARTS = ("store", "network", "selfupdate", "ihu", "arbiter", "handover", "branches", "versions", "pictures", "autostart", "updates", "betas", "conflicts", "usb", "usbself", "discover", "cache", "oldlogs", "queue", "queuelive")          # independent of each other: each has its own folder and ports, all run at once
 PART = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in PARTS else ""
-WORK = os.path.join(APP, "build", "selftest", PART)
-FIRST = 47211 + 20 * (PARTS.index(PART) if PART else 0)
+UNIT = os.environ.get("UNIT", "")                       # 3.0 or 3.2: the car's own programs, on an emulated unit (arm_unit.py)
+UNIT_PARTS = ("store", "discover", "cache", "oldlogs", "queue", "queuelive", "branches", "versions", "conflicts", "pictures", "usb")        # those that can run there: the others need the PC's service
+WORK = os.path.join(APP, "build", "selftest" + ("-" + UNIT if UNIT else ""), PART)
+FIRST = 47211 + 20 * (PARTS.index(PART) if PART else 0) + 1000 * (["", "3.0", "3.2"].index(UNIT))
 API_PORT, WEB_PORT, BAD_PORT, CLEAN_PORT, UPDATE_PORT = range(FIRST, FIRST + 5)
 SILENT_PORT = FIRST + 5
 PERMIT = os.path.join(APP, "build", "host", "permit-test.exe")
@@ -60,7 +62,7 @@ def make_certs(d):
     os.makedirs(d, exist_ok=True)
     env = dict(os.environ, MSYS_NO_PATHCONV="1")
     ext = os.path.join(d, "san.cnf")
-    open(ext, "w").write("subjectAltName=DNS:localhost,DNS:github.com,DNS:raw.githubusercontent.com,DNS:release-assets.githubusercontent.com\nbasicConstraints=CA:FALSE\n")
+    open(ext, "w").write("subjectAltName=DNS:localhost,DNS:github.com,DNS:raw.githubusercontent.com,DNS:release-assets.githubusercontent.com,DNS:www.gitgrep.com\nbasicConstraints=CA:FALSE\n")
     for ca in ("good", "other"):
         def run(*a):
             subprocess.check_call([ssl_exe] + list(a), cwd=d, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -74,11 +76,43 @@ def make_certs(d):
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    asked = []                                          # every path that was asked for
+    log = []                                            # and of those: (number of the connection, host, path, status)
+    conns = 0
+
+    def setup(self):
+        Handler.conns += 1
+        self.conn = Handler.conns
+        super().setup()
+
+    def send_response(self, code, message=None):
+        Handler.log.append((self.conn, self.headers.get("Host", ""), self.path, code))
+        super().send_response(code, message)
 
     def log_message(self, *a):
         pass
 
     def do_GET(self):
+        Handler.asked.append(self.path)
+        status = os.path.join(self.directory, "api", "status")       # the search, out of order: "429 120" = with Retry-After
+        if "/flaky/" in self.path or (self.path.startswith("/api/search") and os.path.isfile(status)):
+            code, *after = open(status).read().split() if "/flaky/" not in self.path else ["500"]
+            self.send_response(int(code))
+            if after:
+                self.send_header("Retry-After", after[0])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        cut = os.path.join(self.directory, "api", "cut")             # of a path with this in it only half comes, once
+        if os.path.isfile(cut) and open(cut).read() in self.path:
+            os.remove(cut)
+            data = open(self.translate_path(self.path), "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data[:len(data) // 2])
+            self.close_connection = True
+            return
         m = re.fullmatch(r"/([^/]+/[^/]+)/releases/(latest/download|download/[^/]+)/([^/]+)", self.path)
         if m:                                           # as github.com sends people to the files of a release
             latest = m.group(2).startswith("latest")
@@ -121,7 +155,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        self.close_connection = True
+        if self.headers.get("Host", "") in ("raw.githubusercontent.com", "github.com"):       # it keeps the connection, and knows what one has already
+            data = open(path, "rb").read() if os.path.isfile(path) else None
+            tag = '"%s"' % hashlib.sha256(data or b"").hexdigest()
+            same = data is not None and self.headers.get("If-None-Match") == tag
+            self.send_response(404 if data is None else 304 if same else 200)
+            if data is not None:
+                self.send_header("ETag", tag)
+            if not same:
+                data = b"404: Not Found" if data is None else data
+                self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(b"" if same else data)
+            return
+        self.close_connection = True                    # without saying so: the Store finds out when it asks again
         super().do_GET()
 
 
@@ -178,6 +225,8 @@ def add_repo(address):
 def start_service(root, *options):
     """the PC service on a stand-in unit; its output goes to service.out"""
     log = open(os.path.join(WORK, "service.out"), "ab")
+    if UNIT:
+        return subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "arm_unit.py"), UNIT, "--root", root, "--port", str(API_PORT)] + list(options), stdout=log, stderr=log)
     return subprocess.Popen([SVC, "--root", root, "--port", str(API_PORT)] + list(options), stdout=log, stderr=log)
 
 
@@ -187,6 +236,9 @@ def make_unit(name, certs):
     app = os.path.join(root, STORE_APP)
     os.makedirs(app)
     os.makedirs(os.path.join(root, "SD"))
+    if UNIT:
+        os.makedirs(os.path.join(root, "Windows"))
+        open(os.path.join(root, "Windows", {"3.0": "DDI_SGX.dll", "3.2": "DDI_RGX.dll"}[UNIT]), "w").close()
     shutil.copy(os.path.join(certs, "good-ca.pem"), os.path.join(app, "cacert.pem"))
     return root, app
 
@@ -215,6 +267,14 @@ def make_pkg(folder, pid, name, version, extra=None):
     for rel, data in (extra or {}).items():
         open(os.path.join(folder, rel), "wb").write(data)
     return folder
+
+
+def soon(what):
+    """what(), for a loop that waits for an update: while a file is being replaced it is not there for a moment, which is "not yet\""""
+    try:
+        return what()
+    except (FileNotFoundError, PermissionError):
+        return False
 
 
 def file_hash(path):

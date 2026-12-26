@@ -1,10 +1,14 @@
 /* http.c - a small HTTPS client on BearSSL.
  *
- * GET only, HTTP/1.1 with "Connection: close", follows redirects, understands
+ * GET only, HTTP/1.1, follows redirects, understands
  * Content-Length and chunked bodies, and hands the body to a sink as it
  * arrives so a package never has to fit in memory. Server certificates are
  * checked against the roots in cacert.pem (shipped next to the service) and
- * against the host name. Plain http:// is refused on the unit. */
+ * against the host name. Plain http:// is refused on the unit.
+ *
+ * The last connection is kept for a moment, since most requests go to the same server as the one before: opening
+ * one takes several round trips and most of the work of the unit's processor. It counts on what net_begin is for,
+ * that one thread at a time uses the network; net_end closes it. */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "net/net.h"
@@ -80,6 +84,15 @@ static const char *tls_error(int e)
 }
 
 static int is_local(const char *host);
+
+#define KEEP_MS 15000u                                /* servers close one that is not used after a while */
+static struct { conn c; char host[128]; u16 port; int open, tls; u32 at; } g_keep;
+
+void http_close(void)
+{
+  if (g_keep.open) conn_close(&g_keep.c);
+  g_keep.open = 0;
+}
 
 static int conn_open(conn *c, const char *host, u16 port, int tls, char *err, u32 errcap)
 {
@@ -261,39 +274,52 @@ static int deliver(rd_t *r, st_sink *sink, u32 want, int until_close, char *err,
   return 0;
 }
 
-static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap, char *err, u32 errcap)
+/* passes over the short text that comes with an answer that is not used. 1: all of it */
+static int drain(rd_t *r, u32 n)
 {
-  conn c;
+  if (n > 16384u) return 0;
+  while (n--) if (rd_byte(r) < 0) return 0;
+  return 1;
+}
+
+/* on g_keep.c, which is open if "kept". *again: the kept one was closed by the server meanwhile, nothing came */
+static int exchange(const url_t *u, st_sink *sink, char *location, u32 loccap, int kept, int *again, char *err, u32 errcap)
+{
+  conn *c = &g_keep.c;
   rd_t r;
   st_buf req;
   char *line;
   u32 status = 0, length = 0;
-  int have_length = 0, chunked = 0, rc = -1, n;
+  int have_length = 0, chunked = 0, keep, rc = -1, n;
 
   location[0] = 0;
-  if (conn_open(&c, u->host, u->port, u->tls, err, errcap)) return -1;
+  *again = 0;
+  if (!kept && conn_open(c, u->host, u->port, u->tls, err, errcap)) return -1;
+  g_keep.open = 0;                                    /* until all of the answer was read */
   memset(&r, 0, sizeof r);
-  r.c = &c;
+  r.c = c;
   r.buf = pl_alloc(8192);
   line = pl_alloc(LINE_CAP);
   sb_init(&req);
   sb_str(&req, "GET "); sb_str(&req, u->path);        /* sb_fmt is for short texts */
   sb_fmt(&req, " HTTP/1.1\r\nHost: %s", u->host);
   if (u->port != (u->tls ? 443 : 80)) sb_fmt(&req, ":%u", (u32)u->port);
-  sb_str(&req, "\r\nUser-Agent: SPAppstore/" ST_VERSION "\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n");
+  sb_str(&req, "\r\nUser-Agent: SPAppstore/" ST_VERSION "\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: keep-alive\r\n");
+  if (sink->etag && sink->etag[0]) { sb_str(&req, "If-None-Match: "); sb_str(&req, sink->etag); sb_str(&req, "\r\n"); }
   if (sink->count) sb_fmt(&req, "Range: bytes=%u-%u\r\n", sink->from, sink->from + sink->count - 1);
   sb_str(&req, "\r\n");
   if (!r.buf || !line || req.failed) { st_copy(err, errcap, "Out of memory."); goto out; }
-  if (conn_write(&c, req.p, req.len)) { conn_fail(&c, err, errcap); goto out; }
+  if (conn_write(c, req.p, req.len)) { *again = kept; conn_fail(c, err, errcap); goto out; }
 
   n = rd_line(&r, line, LINE_CAP);
   if (n < 12 || !st_starts(line, "HTTP/1.")) {
-    if (r.err || r.eof) conn_fail(&c, err, errcap);
+    if (r.err || r.eof) { *again = kept && !r.len; conn_fail(c, err, errcap); }
     else st_copy(err, errcap, "The server did not answer with HTTP.");
     goto out;
   }
   status = (u32)(line[9] - '0') * 100u + (u32)(line[10] - '0') * 10u + (u32)(line[11] - '0');
   sink->status = status;
+  keep = line[7] == '1';
   for (;;) {
     char *v;
     n = rd_line(&r, line, LINE_CAP);
@@ -305,6 +331,9 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
     *v++ = 0;
     while (*v == ' ' || *v == '\t') v++;
     if (st_ieq(line, "Content-Length")) have_length = st_parse_u32(v, &length);
+    else if (st_ieq(line, "Connection")) { if (st_ieq(v, "close")) keep = 0; }
+    else if (st_ieq(line, "ETag")) { if (st_len(v) < sizeof sink->tag) st_copy(sink->tag, sizeof sink->tag, v); }
+    else if (st_ieq(line, "Retry-After")) { if (!st_parse_u32(v, &sink->retry_after)) sink->retry_after = 0; }
     else if (st_ieq(line, "Transfer-Encoding")) chunked = st_find(v, "chunked") != 0;
     else if (st_ieq(line, "Location")) {
       if (n >= (int)LINE_CAP || st_len(v) >= loccap) { st_copy(err, errcap, "The server redirected to an address that is too long."); goto out; }
@@ -314,13 +343,19 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
   if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
     if (location[0]) rc = 1;
     else st_copy(err, errcap, "The server redirected without saying where to.");
+    g_keep.open = keep && have_length && !chunked && drain(&r, length);
     goto out;
   }
+  if (status == 304 && sink->etag && sink->etag[0]) { g_keep.open = keep; rc = 0; goto out; }
   if (sink->count && status == 200) {                 /* it sends everything: what comes before is passed over */
     if (sink->from > sink->skip_max) { st_copy(err, errcap, "The server cannot send parts of a file."); goto out; }
     *sink->skip = sink->from;
   } else if (sink->count && status == 206) *sink->skip = 0;
-  else if (status != 200) { st_fmt(err, errcap, "The server answered %u for %s.", status, u->path); goto out; }
+  else if (status != 200) {
+    st_fmt(err, errcap, "The server answered %u for %s.", status, u->path);
+    g_keep.open = keep && have_length && !chunked && drain(&r, length);
+    goto out;
+  }
 
   sink->total = (have_length && !chunked) ? length : 0;
   if (sink->total > sink->max) { st_copy(err, errcap, "The file is larger than allowed."); goto out; }
@@ -340,17 +375,36 @@ static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap
         size = size * 16 + d;
       }
       if (!digits) { st_copy(err, errcap, "The server sent a malformed reply."); goto out; }
-      if (size == 0) break;
+      if (size == 0) {                                /* nothing but an empty line should follow */
+        while (keep && (n = rd_line(&r, line, LINE_CAP)) != 0) if (n < 0) keep = 0;
+        break;
+      }
       if (deliver(&r, sink, size, 0, err, errcap)) goto out;
       if (rd_line(&r, line, LINE_CAP) != 0) { st_copy(err, errcap, "The server sent a malformed reply."); goto out; }
     }
   } else if (deliver(&r, sink, length, !have_length, err, errcap)) goto out;
+  g_keep.open = keep && (chunked || have_length);
   rc = 0;
 out:
+  if (r.pos < r.len) g_keep.open = 0;                 /* more than was announced */
   sb_free(&req);
   pl_free(r.buf); pl_free(line);
-  conn_close(&c);
+  if (g_keep.open) {
+    st_copy(g_keep.host, sizeof g_keep.host, u->host);
+    g_keep.port = u->port; g_keep.tls = u->tls; g_keep.at = pl_ticks();
+  } else conn_close(c);
   return rc;
+}
+
+static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap, char *err, u32 errcap)
+{
+  int again, rc;
+  if (g_keep.open && g_keep.tls == u->tls && g_keep.port == u->port && st_ieq(g_keep.host, u->host) && pl_ticks() - g_keep.at < KEEP_MS && permit_held(u->host)) {
+    rc = exchange(u, sink, location, loccap, 1, &again, err, errcap);
+    if (!again || http_stopped()) return rc;
+  }
+  http_close();
+  return exchange(u, sink, location, loccap, 0, &again, err, errcap);
 }
 
 typedef struct { char cur[URL_CAP], loc[URL_CAP], next[URL_CAP]; url_t u; } get_t;      /* too much for a stack on the unit */
@@ -360,7 +414,7 @@ static int get(get_t *g, const char *url, st_sink *sink, char *err, u32 errcap)
   int hop;
   u32 i;
   st_copy(g->cur, sizeof g->cur, url);
-  sink->got = sink->total = sink->status = 0;
+  sink->got = sink->total = sink->status = sink->retry_after = 0;
   for (hop = 0; hop < 6; hop++) {
     int rc;
     if (!url_parse(g->cur, &g->u)) { st_copy(err, errcap, "That is not a valid web address."); return -1; }
@@ -371,7 +425,7 @@ static int get(get_t *g, const char *url, st_sink *sink, char *err, u32 errcap)
     if (http_stopped()) { st_copy(err, errcap, "Stopped."); return -1; }
     for (i = 0; i < g_ndead; i++)
       if (g_dead[i].port == g->u.port && st_ieq(g_dead[i].host, g->u.host)) { st_copy(err, errcap, g_dead[i].err); return -1; }
-    sink->status = 0;
+    sink->status = 0; sink->tag[0] = 0;
     rc = one_request(&g->u, sink, g->loc, sizeof g->loc, err, errcap);
     if (rc < 0 && !sink->status && g_stopped && g_ndead < sizeof g_dead / sizeof g_dead[0]) {
       st_copy(g_dead[g_ndead].host, sizeof g_dead[0].host, g->u.host);

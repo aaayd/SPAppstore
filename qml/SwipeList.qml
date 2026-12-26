@@ -15,6 +15,20 @@ ListView {
     property real slip: sideways ? -contentX : 0  // how far the page has moved with the finger
     property real rowX: contentX                  // keeps the rows in place; the page is moved by slip instead
     property real fromY: 0
+    property var rows: null                       // the model, for a list that stays where it is when that changes
+
+    // A new model puts a list back to its top. Apps come and go while others are being installed: that must not move what one reads
+    onRowsChanged: {
+        var at = count > 0 ? indexAt(width / 2, contentY + 1) : -1, y = contentY
+        if (at < 0 && count > 0) at = indexAt(width / 2, contentY + spacing + 1)
+        var item = at > 0 ? itemAt(width / 2, contentY + 1) || itemAt(width / 2, contentY + spacing + 1) : null
+        var past = item ? y - item.y : 0
+        model = rows
+        if (!item || count === 0) return
+        positionViewAtIndex(Math.min(at, count - 1), ListView.Beginning)
+        var bottom = Math.max(originY, originY + contentHeight - height)
+        contentY = Math.max(originY, Math.min(contentY + past, bottom))
+    }
 
     clip: true; spacing: 12 * u
     // a scroll that glides on must not drift to the side unseen: the next touch would be taken for a swipe

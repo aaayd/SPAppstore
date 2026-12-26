@@ -103,6 +103,28 @@ int pl_list(const char *dir, pl_list_fn fn, void *ctx)
   return 0;
 }
 
+int pl_written(const char *path, u32 *days, u32 *seconds)
+{
+  wchar_t w[MAX_PATH * 2];
+  WIN32_FIND_DATAW fd;
+  HANDLE h;
+  u32 part[2], rest = 0, minutes = 0, i;
+  if (!wpath(path, w, MAX_PATH * 2)) return -1;
+  h = FindFirstFileW(w, &fd);
+  if (h == INVALID_HANDLE_VALUE) return -1;
+  FindClose(h);
+  /* 64 bits of 100 ns since 1601, divided by a minute of them bit by bit: there is no C library to do it */
+  memcpy(part, &fd.ftLastWriteTime, sizeof part);     /* the low half comes first; the unit's SDK has other names for them */
+  for (i = 0; i < 64; i++) {
+    rest = rest * 2 + (part[1 - i / 32] >> (31 - i % 32) & 1u);
+    minutes *= 2;
+    if (rest >= 600000000u) { rest -= 600000000u; minutes++; }
+  }
+  *days = 584754u + minutes / 1440u;                  /* 1 January 1601 */
+  *seconds = minutes % 1440u * 60u;
+  return 0;
+}
+
 typedef struct { const char *dir; int depth, failed; } rm_ctx;
 
 static int rmtree(const char *path, int depth);

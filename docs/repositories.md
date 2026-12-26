@@ -40,6 +40,42 @@ python tools/repo-tool.py check <user>/<repo>
 That downloads the published index and every package and runs the same checks,
 so it catches a file that did not upload or changed on the way.
 
+## The same app in several repositories
+
+What makes two entries the same app is the ID **and** the name (capitals do not matter). The Apps tab lists such an app once, with a small
+button for its repositories:
+
+* **Install** asks which repository it should come from. Those that are not for this IHU cannot be chosen.
+* An installed app follows the repository it came from. A higher number in another one is **not** offered as an update, so nobody
+  can take over your app by copying its ID and name.
+* The small button moves it to another repository. That always asks first, and the app's saved data stays.
+* If its own repository is no longer in the list, an update from another one can be offered, and that asks too.
+
+Entries with the same ID and **different** names are different apps. Each has its own place in the list, the unit can only have
+one of them, and Homebrew says so before it installs either. Choose an ID of your own to stay clear of that.
+
+## Being found, or not
+
+On the unit, **Repositories**, **Discover** lists public GitHub repositories with a `spappstore.json` at the top level. Yours
+is among them by itself, some time after it is published. To keep it off that page, say so at the top of `spappstore.json`:
+
+```json
+{ "format": 1, "name": "My apps", "discoverable": false, "apps": [ ] }
+```
+
+* `true`, or no such line, means shown. Anything else than `true` means not shown.
+* The file on the default branch counts. A change shows within minutes: Homebrew asks for the file itself each time the page is
+  opened. Until it has, or without a connection, the page shows what it knew the last time.
+* This only hides it from that page. **It is not private**: anyone who knows the address can still add it, and see it on GitHub.
+  Homebrew cannot read a repository that is private on GitHub.
+* One without apps is not shown either, nor one whose file cannot be read at that moment.
+
+At first the page leaves out what is in the user's list already; **All** shows those too. **Search** there looks for words in the name, the
+address and the names of the apps, so give your apps names that say what they are. A touch on a repository lists its apps, up to 64 of them, each with its `summary`.
+
+The search is that of [gitgrep.com](https://www.gitgrep.com), which needs no account. It does not know every repository, and gives
+30 results at most (December 2026). One that is missing there can be added by its address as ever.
+
 ## What users type
 
 On the unit: **Repositories**, **Add repository**, then one of these. The Store
@@ -75,7 +111,7 @@ not offered. Apps installed from it stay, without updates until it is on again.
 ## Branches
 
 After reading the repositories the Store asks GitHub which branches each one has. One with several gets
-a **Branch** button on the Repositories tab: choose another, and its index is read at once. The choice is kept
+a small button with the branch's name on the Repositories tab: choose another, and its index is read at once. The choice is kept
 as `user/repo@branch`, and stays even if that branch has no index, which is then said. So a `dev`
 branch can hold what is not ready for everyone.
 
@@ -225,7 +261,7 @@ R-Car H2 (RGX). The Store looks which display driver is in the unit's Windows,
   `core/store/ihu_version.c`. No 3.1 has been seen, so it is not proven that none has this board.
 * On a board not in the list the app asks which it is and keeps the answer in `data\ihu`. Until then
   an app for either is offered. The answer has no effect where the hardware settles it.
-* **Override IHU checks**, on the info page (the "i" in the header), lets apps for other
+* **Override IHU checks**, in the settings (the gear in the header), lets apps for other
   versions be installed, after a warning. Updates of the Store itself are still checked.
 * If neither driver is found, or both, only apps without `ihu` can be installed.
 
@@ -251,6 +287,7 @@ that address. `check` downloads it to make sure.
 {
   "format": 1,
   "name": "My apps",
+  "discoverable": true,
   "apps": [
     { "id": "0x0000ABCD", "name": "Weather", "version": "1.0.0", "versionCode": 100,
       "summary": "Forecast for where you are.", "author": "Me",
@@ -263,6 +300,7 @@ that address. `check` downloads it to make sure.
 |---|---|
 | `format` | `1` |
 | `name` | the repository's name on the Repositories tab |
+| `discoverable` | optional: `false` keeps it off the Discover page; left out, `true` |
 | `id` | the package's `PackageID`, as `"0x…"` or a number |
 | `name`, `version`, `summary`, `author` | shown to the user; cut at 63, 23, 199 and 47 bytes |
 | `versionCode` | the manifest's `ApplicationVersion` |

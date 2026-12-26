@@ -51,7 +51,7 @@ def run(certs):
     def becomes(mark, path):
         api(path, post=True)
         end = time.time() + 60
-        while time.time() < end and not (open(view, "rb").read().endswith(mark) and file_hash(exe) == file_hash(os.path.join({b"HIGH": high, b"LOW": low}[mark], "SPAppstoreService.exe"))):
+        while time.time() < end and not soon(lambda: open(view, "rb").read().endswith(mark) and file_hash(exe) == file_hash(os.path.join({b"HIGH": high, b"LOW": low}[mark], "SPAppstoreService.exe"))):
             time.sleep(0.2)
         time.sleep(1)
         return open(view, "rb").read().endswith(mark)

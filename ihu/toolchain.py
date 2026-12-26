@@ -77,7 +77,9 @@ class Ihu:
         os.makedirs(self.lib, exist_ok=True)
         # The IHU 3.0 has a Cortex-A9 (R-Car H1), the 3.2 a Cortex-A15 (H2). The A9 has no sdiv/udiv and no VFPv4: a program
         # with one of those ends there with "invalid instruction". The A15 runs everything made for the A9.
-        target = ["-target", "thumb-windows-msvc", "-mcpu=cortex_a9", "-nostdlib"]
+        # Without NEON and the upper 16 registers: that a unit keeps those when it switches threads is not known. It has to be said
+        # here: next to -mcpu the compiler does not listen to -mfpu. tests/names.py looks at what came out.
+        target = ["-target", "thumb-windows-msvc", "-mcpu=cortex_a9-neon-d32", "-nostdlib"]
         self.cc = zig("cc") + target
         self.cxx = zig("c++") + target
         # zig's driver does not know -mno-movt, so it goes to clang directly

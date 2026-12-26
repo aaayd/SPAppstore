@@ -5,14 +5,14 @@ import "Material.js" as M
 SwipeList {
     id: tabList
     signal versionsAsked(var item)
-    model: store.installed
+    rows: store.installed
     delegate: Rectangle {
         id: row
         property bool auto: store.st && parseInt(store.st.autostart) === parseInt(modelData.id)      // it is the one that starts with the car
         x: tabList.rowX; width: tabList.width; height: 180 * u; radius: 24 * u; color: M.card
         LetterIcon { u: store.u; x: 20 * u; y: 16 * u; picture: store.pictureOf(modelData); name: modelData.name; appId: modelData.id }
         Text { x: 106 * u; y: 12 * u; width: parent.width - 126 * u; elide: Text.ElideRight
-               text: modelData.name + "  " + modelData.version; color: M.text; font.pixelSize: 30 * u }
+               textFormat: Text.PlainText; text: modelData.name + "  " + modelData.version; color: M.text; font.pixelSize: 30 * u }
         Text { x: 106 * u; y: 56 * u; width: parent.width - 126 * u; elide: Text.ElideMiddle
                text: modelData.id + "  |  " + (modelData.repoLabel ? modelData.repoLabel : modelData.repo); color: M.text2; font.pixelSize: 20 * u }
         Row {

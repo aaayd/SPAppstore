@@ -19,6 +19,9 @@ This is tested on a PC and in an emulator, not in a car yet.
   make it: write no shared log then.
 * Start a new file each time the program starts. Before that, move the older ones one number up and delete the tenth.
 * Go on in a new file after 512 KB.
+* Do not count on old runs being there. Homebrew deletes `*.log` in the folders of the apps when they were last written to more than 30 days ago;
+  the user can choose another time, or never, in its settings (*Delete old logs*). *Clear cache and logs* there deletes all of them at once. A file
+  that a program has open stays. So does an old one dated before 2024, from when the unit did not know the time; it goes with the tenth run after it.
 * Write plain ASCII text with CR LF at the end of each line, and flush after each line: the unit may lose power at any time.
 * Open the file with `FILE_SHARE_READ`, so that others can read it while you write.
 * Begin each run with this line, so that it can be told from the others:
@@ -49,5 +52,5 @@ Its test runs on a PC: `python tests/applog.py`.
 * The names move on at each start, so know a run by its `====` line and not by the name of the file. A file can hold several runs. The
   rest of a long run is in a file that begins without that line.
 * The unit's clock may be wrong.
-* Delete nothing: the apps that write do that.
+* Delete nothing: the apps that write do that, and Homebrew. A file can be gone the next time you look.
 * Ask before you send anything out of the car.

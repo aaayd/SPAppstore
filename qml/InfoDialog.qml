@@ -16,7 +16,6 @@ Rectangle {
     color: M.scrim
     signal logsAsked()
     signal versionsAsked()
-    signal channelAsked()
     function open() { visible = true }
 
     MouseArea { anchors.fill: parent; onClicked: info.visible = false }
@@ -35,47 +34,6 @@ Rectangle {
                     Text { x: 230 * u; width: parent.width - x; elide: Text.ElideRight; text: modelData[1]; color: M.text; font.pixelSize: 24 * u }
                 }
             }
-            Rectangle { width: parent.width; height: 1; color: M.line }
-            Item {                                // Homebrew's own updates: the releases, or a beta branch
-                visible: store.upd.canBeta === true
-                width: parent.width; height: Math.max(fromText.height, 64 * u)
-                Column {
-                    id: fromText
-                    width: parent.width - 180 * u; spacing: 4 * u; anchors.verticalCenter: parent.verticalCenter
-                    Text { width: parent.width; elide: Text.ElideRight; color: M.text; font.pixelSize: 24 * u
-                           text: "Updates from: " + (store.upd.channel ? store.upd.channel + " (beta)" : "Releases") }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 20 * u
-                           text: store.upd.channel ? "Betas are not tried in a car first, and may not work." : "Change this to try a beta." }
-                }
-                StoreButton {
-                    u: info.u
-                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    width: 160 * u; height: 64 * u; kind: "tonal"
-                    label: "Change"
-                    active: store.online && !store.busy
-                    onClicked: { info.visible = false; info.channelAsked() }
-                }
-            }
-            Item {                                // the switch: apps for other IHU versions can be installed too
-                width: parent.width; height: Math.max(anyText.height, 56 * u)
-                Column {
-                    id: anyText
-                    width: parent.width - 140 * u; spacing: 4 * u; anchors.verticalCenter: parent.verticalCenter
-                    Text { text: "Override IHU checks"; color: M.text; font.pixelSize: 24 * u }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 20 * u
-                           text: "Lets you install apps that are not made for this IHU. They may not work." }
-                }
-                Rectangle {
-                    objectName: "ihuAnySwitch"
-                    property bool on: info.s.ihuAny === true
-                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    width: 104 * u; height: 56 * u; radius: 28 * u; color: on ? M.primary : M.raised; border.color: M.text3; border.width: on ? 0 : 2; opacity: store.online ? 1 : 0.55
-                    Rectangle { x: parent.on ? parent.width - width - 6 * u : 12 * u; anchors.verticalCenter: parent.verticalCenter; width: (parent.on ? 44 : 32) * u; height: width; radius: width / 2
-                                color: parent.on ? M.onPrimary : M.text3; Behavior on x { NumberAnimation { duration: 140 } } }
-                    MouseArea { anchors.fill: parent; anchors.margins: -12 * u; enabled: store.online
-                                onClicked: store.act("/api/ihu-any?on=" + (parent.on ? "0" : "1")) }
-                }
-            }
             Row {
                 anchors.right: parent.right; spacing: 8 * u
                 StoreButton {                     // the log files, and saving them to a USB stick
@@ -91,13 +49,6 @@ Rectangle {
                     label: "Versions"
                     active: !store.busy
                     onClicked: { info.visible = false; info.versionsAsked() }
-                }
-                StoreButton {                     // only where the hardware leaves the version open
-                    u: info.u
-                    visible: store.ihuOpen
-                    width: 180 * u; height: 72 * u; kind: "text"
-                    label: "Change IHU"
-                    onClicked: { info.visible = false; store.ihuAsk = true }
                 }
                 StoreButton {
                     u: info.u

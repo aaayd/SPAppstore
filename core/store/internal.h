@@ -13,6 +13,7 @@ void save_installed(void);
 u32 job_begin(const char *kind, const char *app);              /* its number; 0: another job is running. A refresh gives way */
 int job_start(const char *kind, void (*thread)(void *));       /* the same, and a thread that gets the number */
 int job_busy(void);                                            /* is another job running than a refresh, which is stopped by this */
+int job_waits(void);                                           /* is any job running: what goes on beside them lets it go first */
 int job_stopped(u32 job);                                      /* a refresh: something else took its place */
 void job_phase(u32 job, const char *phase, u32 total);         /* these four do nothing for a job no longer shown */
 void job_app(u32 job, const char *app);
@@ -20,6 +21,24 @@ void job_done(u32 job, u32 bytes);
 void job_end(u32 job, const char *error);                      /* 0: it went well */
 void net_begin(void);                                          /* around all network use of a job */
 void net_end(void);
+int net_wanted(void);                                          /* somebody waits in net_begin */
+
+/* install.c */
+#define INSTALL_STUCK "The unit started to install the app and has not finished."
+const char *install_listed(u32 job, u32 repo, u32 id, char *err, u32 errcap);     /* within a job: what a repository lists, but not in another app's place */
+
+/* queue.c */
+void queue_json(st_buf *b);                                    /* with the lock held */
+
+/* logs.c */
+void logs_load(void);
+void logs_clear(void);                                         /* all in the folder the apps share, but for those that are open */
+
+/* cache.c */
+void cache_write(const char *name, const void *data, u32 n);
+void repos_forget(void);                                       /* these three with the lock held: forgets what was read */
+int discover_forget(void);                                     /* -1: it is being read right now */
+void discover_load(void);
 
 /* address.c */
 void expand_repo(const char *in, char *out, u32 cap);          /* as typed -> the address of the index */
@@ -84,6 +103,11 @@ void trial_begin(u32 code);
 typedef struct { char names[4][24]; u32 n; } sticks_t;         /* the USB sticks, as folders of the root */
 void sticks_find(sticks_t *s);
 void usb_json(st_buf *b);
+
+/* discover.c */
+void asks_load(void);
+int index_app(js_node *n, const char *base, st_app *a);        /* one entry of an index; 0: it cannot be installed */
+void discover_json(st_buf *b);
 
 /* icons.c */
 int icon_png(const u8 *p, u32 n);

@@ -107,7 +107,7 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
     case ARB_DONE: live = 1; break;
     case ARB_STUCK:
       if (keep) previous_commit(app->id, was.name, was.version, was.version_code, was.repo);
-      return "The unit started to install the app and has not finished. Restart the unit, then look again.";
+      return INSTALL_STUCK " Restart the unit, then look again.";
   }
   pl_delete(path);
   st_fmt(path, sizeof path, "%s\\app", target);
@@ -167,16 +167,17 @@ placed:
   return 0;
 }
 
-static void install_thread(void *arg)
+/* installs what g_arg says; 0, or why not, which may be in err */
+static const char *install_arg(u32 job, char *err, u32 errcap)
 {
   st_app *app = pl_alloc(sizeof *app);
-  char *err = pl_alloc(256), *repo_url = pl_alloc(300);
+  char *repo_url = pl_alloc(300);
   const char *res = "Out of memory.";
-  u32 job = (u32)(size_t)arg, i;
+  u32 i;
   int found = 0, from;
   pl_lock(); from = g_arg.from; pl_unlock();
   if (!from) net_begin();
-  if (app && err && repo_url) {
+  if (app && repo_url) {
     pl_lock();
     if (from) { *app = g_arg.app; st_copy(repo_url, 300, g_arg.url); found = 1; }
     else {
@@ -191,11 +192,26 @@ static void install_thread(void *arg)
     }
     pl_unlock();
     if (found) job_app(job, app->name);
-    res = found ? do_install(job, app, repo_url, err, 256) : "That app is no longer in the repository list. Refresh and try again.";
+    res = found ? do_install(job, app, repo_url, err, errcap) : "That app is no longer in the repository list. Refresh and try again.";
   }
   if (!from) net_end();
-  job_end(job, res);
-  pl_free(app); pl_free(err); pl_free(repo_url);
+  pl_free(app); pl_free(repo_url);
+  return res;
+}
+
+static void install_thread(void *arg)
+{
+  char err[256];
+  u32 job = (u32)(size_t)arg;
+  job_end(job, install_arg(job, err, sizeof err));
+}
+
+const char *install_listed(u32 job, u32 repo, u32 id, char *err, u32 errcap)
+{
+  pl_lock();
+  g_arg.repo = repo; g_arg.id = id; g_arg.version = 0; g_arg.replace = 0; g_arg.from = 0;
+  pl_unlock();
+  return install_arg(job, err, errcap);
 }
 
 int store_start_install(u32 repo, u32 id, u32 version, int replace)

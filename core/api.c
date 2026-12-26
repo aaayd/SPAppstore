@@ -4,6 +4,9 @@
  *   GET  /api/icon?repo=N&id=0x...       an app's picture (PNG); without repo: that of an installed app
  *   GET  /api/icon?usb=K&look=L          the picture of file K in the list of the USB stick
  *   GET  /api/state                      everything the view shows
+ *   POST /api/refresh[?auto=1]           reads the repositories; auto: nobody asked, so what hardly changes is not read again
+ *   POST /api/cache/clear                forgets all that can be read again, and deletes the logs in the shared folder
+ *   GET  /api/discover/apps?full=user/repo  the apps of a repository that Discover found
  *   POST /api/refresh                    reload every repository index
  *   POST /api/repo/add?url=...           add a repository
  *   POST /api/repo/remove?index=N        remove one
@@ -11,6 +14,11 @@
  *   POST /api/repo/branch?index=N&name=B look at another branch of a GitHub repository
  *   POST /api/install?repo=N&id=0x...    install or update an app; &version=V: the older version with this number;
  *                                        &replace=1: also in the place of another app that has its ID
+ *   POST /api/queue?apps=N:0x...,N:0x... install or update these (repository and app) one after the other: "queue" in the state.
+ *                                        While that goes on it adds to them
+ *   POST /api/queue/stop                 not those that still wait
+ *   POST /api/discover                   look for repositories that others have published: "discover" in the state;
+ *                                        ?again=1: also if that was done a short while ago
  *   POST /api/usb/look                   read the VBFs and folders on the USB stick again: "usb" in the state;
  *                                        ?look=L&open=K: go into folder K of list L; ?up=1: into the one above
  *   POST /api/usb/install?look=L&n=K     install file K of list L; &replace=1: as above
@@ -20,6 +28,8 @@
  *   POST /api/allow?on=1|0               permit outgoing web connections in the unit's firewall, or stop
  *   POST /api/ihu?version=3.2            which IHU it is, where the hardware leaves two open
  *   POST /api/ihu-any?on=1|0             let apps for other IHU versions in, or not
+ *   POST /api/ask?what=add|install&on=1|0  ask before Discover adds a repository, or before an app is installed, or not
+ *   POST /api/logs/keep?days=N           delete the logs in the shared folder after so many days; 0: never
  *   POST /api/logs/save                  copy the logs to a USB stick; the answer's "said" says where
  *   POST /api/autostart?id=0x...         the app that is opened after the unit starts; 0: none
  *   POST /api/reboot                     restart the unit (not while a job runs)
@@ -121,6 +131,10 @@ static void handle(int s)
   sb_init(&out);
   err[0] = 0;
   if (st_eq(path, "/api/state")) store_state_json(&out);
+  else if (st_eq(path, "/api/discover/apps")) {
+    if (!query(q, "full", arg, sizeof arg)) arg[0] = 0;
+    discover_apps_json(&out, arg);
+  }
   else if (st_eq(path, "/api/icon")) {
     u8 *pic;
     if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) id = 0;
@@ -136,7 +150,9 @@ static void handle(int s)
     pl_free(pic);
   }
   else if (!post) { status = 404; result(&out, "Unknown address."); }
-  else if (st_eq(path, "/api/refresh")) result(&out, store_start_refresh() ? "Another job is running." : 0);
+  else if (st_eq(path, "/api/refresh")) result(&out, store_start_refresh(!query(q, "auto", arg, sizeof arg)) ? "Another job is running." : 0);
+  else if (st_eq(path, "/api/cache/clear")) result(&out, store_cache_clear());
+  else if (st_eq(path, "/api/discover")) result(&out, discover_look(query(q, "again", arg, sizeof arg) && st_eq(arg, "1")));
   else if (st_eq(path, "/api/repo/add")) {
     if (!query(q, "url", arg, sizeof arg)) result(&out, "No address given.");
     else result(&out, store_repo_add(arg, err, sizeof err) ? err : 0);
@@ -158,7 +174,13 @@ static void handle(int s)
       if (!query(q, "version", arg, sizeof arg) || !st_parse_u32(arg, &n)) n = 0;
       result(&out, store_start_install(v, id, n, query(q, "replace", arg, sizeof arg) && st_eq(arg, "1")) ? "Another job is running." : 0);
     }
-  } else if (st_eq(path, "/api/usb/look")) {
+  } else if (st_eq(path, "/api/queue")) {
+    char list[1200];
+    if (!query(q, "apps", list, sizeof list)) result(&out, "No app given.");
+    else if (st_len(list) + 1 >= sizeof list) result(&out, "Those are too many at once.");      /* and cut off */
+    else result(&out, queue_add(list));
+  } else if (st_eq(path, "/api/queue/stop")) { queue_stop(); result(&out, 0); }
+  else if (st_eq(path, "/api/usb/look")) {
     if (query(q, "up", arg, sizeof arg)) result(&out, usb_look(USB_UP, 0, 0));
     else if (!query(q, "open", arg, sizeof arg)) result(&out, usb_look(USB_AGAIN, 0, 0));
     else if (!st_parse_u32(arg, &n) || !query(q, "look", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "Which folder?");
@@ -186,6 +208,13 @@ static void handle(int s)
   } else if (st_eq(path, "/api/ihu-any")) {
     if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "On or off?");
     else result(&out, store_ihu_any(v != 0));
+  } else if (st_eq(path, "/api/ask")) {
+    if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "On or off?");
+    else if (!query(q, "what", arg, sizeof arg)) result(&out, "Which question?");
+    else result(&out, ask_set(arg, v != 0));
+  } else if (st_eq(path, "/api/logs/keep")) {
+    if (!query(q, "days", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "How many days?");
+    else result(&out, logs_keep(v));
   } else if (st_eq(path, "/api/logs/save")) {
     if (store_save_logs(err, sizeof err)) result(&out, err);
     else { sb_str(&out, "{\"ok\":true,\"said\":"); sb_json(&out, err); sb_str(&out, "}"); }
@@ -213,6 +242,7 @@ int api_serve(u16 port)
     int s = pl_accept(ls, 1000);
     autostart_tick();
     trial_tick();
+    logs_tick();
     if (s == -2) { update_tick(); continue; }
     if (s < 0) { pl_sleep(200); continue; }
     handle(s);

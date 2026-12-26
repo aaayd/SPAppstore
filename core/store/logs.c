@@ -1,6 +1,11 @@
-/* logs.c - saves the Store's log files to a USB stick, when asked to.
+/* logs.c - saves the Store's log files to a USB stick, when asked to; and deletes old ones of all apps.
  *
- * Every time gets a folder of its own there, SPAppstore-logs\0001 and so on, so nothing saved earlier is lost. */
+ * Every time gets a folder of its own there, SPAppstore-logs\0001 and so on, so nothing saved earlier is lost.
+ *
+ * The apps keep ten runs of each of their programs in the folder they share (ihu/applog.h). What is older than the days
+ * the user chose goes from there, at the start, when the choice changes, and when a new day begins: *.log in the
+ * folders of the apps and nothing else. One that is open cannot be deleted, so the log of a program that runs stays.
+ * The choice is kept in <data>\\log-days.txt. */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "store/store.h"
@@ -48,5 +53,104 @@ int store_save_logs(char *said, u32 cap)
   }
   st_fmt(said, cap, "%u logs saved to the USB stick, in the folder %s. You can take it out now.", saved, st_find(dir, "SPAppstore-logs"));
   pl_log("logs: %u saved", saved);
+  return 0;
+}
+
+/* ---- the old ones in the shared folder */
+
+#define SHARED "\\HDD3\\homebrew\\logs"
+#define DAYS_USUAL 30u
+#define DAYS_MOST 365u
+#define DAY_2024 739251u                              /* before that the unit did not know the time: such a date says nothing */
+
+typedef struct { const char *dir; u32 day, second, keep, gone; int all; } clean_ctx;
+
+static void clean_file(void *ctx, const char *name, int isdir)
+{
+  clean_ctx *c = ctx;
+  char path[400];
+  u32 n = st_len(name), day, second;
+  if (isdir || n < 5 || !st_ieq(name + n - 4, ".log") || st_len(c->dir) + n + 2 > sizeof path) return;
+  st_fmt(path, sizeof path, "%s\\%s", c->dir, name);
+  if (c->all) { if (!pl_delete(path)) c->gone++; return; }
+  if (pl_written(path, &day, &second) || day < DAY_2024 || day > c->day) return;
+  day = c->day - day;                                 /* its age */
+  if (day > c->keep || (day == c->keep && c->second > second)) if (!pl_delete(path)) c->gone++;
+}
+
+static void clean_app(void *ctx, const char *name, int isdir)
+{
+  clean_ctx *c = ctx;
+  char dir[300];
+  if (!isdir || st_len(name) > 200) return;
+  st_fmt(dir, sizeof dir, SHARED "\\%s", name);
+  c->dir = dir;
+  pl_list(dir, clean_file, c);
+}
+
+/* those of any age; what is open stays here too */
+void logs_clear(void)
+{
+  clean_ctx c;
+  memset(&c, 0, sizeof c);
+  c.all = 1;
+  pl_list(SHARED, clean_app, &c);
+  pl_log("logs: %u deleted", c.gone);
+}
+
+static int g_cleaning, g_clean_again;
+
+static void clean_thread(void *arg)
+{
+  clean_ctx c;
+  int again;
+  (void)arg;
+  do {
+    memset(&c, 0, sizeof c);
+    pl_lock(); c.keep = g_st.log_days; g_clean_again = 0; pl_unlock();
+    pl_now(&c.day, &c.second);
+    if (c.keep && c.day >= DAY_2024) pl_list(SHARED, clean_app, &c);
+    if (c.gone) pl_log("logs: %u older than %u days deleted", c.gone, c.keep);
+    pl_lock(); again = g_clean_again; if (!again) g_cleaning = 0; pl_unlock();
+  } while (again);
+}
+
+static void clean_start(void)
+{
+  int go;
+  pl_lock(); go = !g_cleaning; g_cleaning = g_clean_again = 1; pl_unlock();
+  if (go && pl_thread(clean_thread, 0)) { pl_lock(); g_cleaning = 0; pl_unlock(); }
+}
+
+void logs_tick(void)
+{
+  static u32 done;
+  u32 day, second;
+  pl_now(&day, &second);
+  if (day == done) return;
+  done = day;
+  clean_start();
+}
+
+void logs_load(void)
+{
+  char path[300], *text;
+  u32 size = 0, days;
+  data_path(path, sizeof path, "log-days.txt");
+  text = pl_read_all(path, &size, 16);
+  g_st.log_days = text && st_parse_u32(text, &days) && days <= DAYS_MOST ? days : DAYS_USUAL;
+  pl_free(text);
+}
+
+const char *logs_keep(u32 days)
+{
+  char path[300], text[16];
+  if (days > DAYS_MOST) return "That is too long.";
+  data_path(path, sizeof path, "log-days.txt");
+  st_fmt(text, sizeof text, "%u", days);
+  if (pl_write_all(path, text, st_len(text))) return "The choice could not be saved.";
+  pl_lock(); g_st.log_days = days; pl_unlock();
+  pl_log("logs: kept for %u days (0: always)", days);
+  clean_start();
   return 0;
 }

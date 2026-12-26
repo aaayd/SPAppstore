@@ -14,13 +14,10 @@ typedef struct { u32 magic, version, size_repo, size_app, nrepos, napps, nold, c
 #define MAGIC 0x3154534Cu                             /* "LST1" */
 #define LISTED_MAX (sizeof(head) + ST_MAX_REPOS * sizeof(st_repo) + (ST_MAX_APPS + ST_MAX_OLD) * sizeof(st_app))
 
-static int same(const u8 *a, const u8 *b, u32 n) { while (n && *a == *b) { a++; b++; n--; } return !n; }
-
 void listed_save(const st_repo *repos, u32 nrepos, const st_app *apps, u32 napps, const st_app *old, u32 nold)
 {
-  char path[300];
-  u32 a = nrepos * sizeof(st_repo), b = napps * sizeof(st_app), c = nold * sizeof(st_app), n = sizeof(head) + a + b + c, size = 0;
-  u8 *p = pl_alloc(n), *was;
+  u32 a = nrepos * sizeof(st_repo), b = napps * sizeof(st_app), c = nold * sizeof(st_app), n = sizeof(head) + a + b + c;
+  u8 *p = pl_alloc(n);
   head h;
   if (!p) return;
   memset(&h, 0, sizeof h);
@@ -31,10 +28,8 @@ void listed_save(const st_repo *repos, u32 nrepos, const st_app *apps, u32 napps
   memcpy(p + sizeof h + a + b, old, c);
   h.crc = st_crc32(0, p + sizeof h, n - sizeof h);
   memcpy(p, &h, sizeof h);
-  data_path(path, sizeof path, "listed.bin");
-  was = pl_read_all(path, &size, LISTED_MAX);         /* mostly nothing is new: spare the disk */
-  if ((!was || size != n || !same(was, p, n)) && pl_write_all(path, p, n)) pl_log("could not save the list of apps");
-  pl_free(was); pl_free(p);
+  cache_write("listed.bin", p, n);
+  pl_free(p);
 }
 
 /* takes over what came from a repository that is in the list and on; to[]: where each one is now */

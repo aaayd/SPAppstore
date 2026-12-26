@@ -29,6 +29,8 @@ typedef struct {
   char default_branch[104];
   int no_branches;            /* they could not be read the last time */
   int picked;                 /* the user chose the branch: do not look on another one */
+  char etag[100];             /* what the server called the index that its apps here are from; "" = read it whole */
+  u32 branches_day;           /* when the branches were read */
   int off;                    /* switched off: stays in the list, but is not read and offers no apps */
 } st_repo;
 typedef struct {
@@ -54,7 +56,7 @@ typedef struct {
   int prev_looked; u32 prev_code; char prev[24]; /* the version before it, if that is kept (previous.c): 1 yes, 2 no */
 } st_inst;
 typedef struct {
-  char kind[16];              /* "", "refresh", "install", "uninstall", "selfupdate" */
+  char kind[16];              /* "", "refresh", "install", "uninstall", "update" (queue.c), "selfupdate" */
   char phase[24];             /* downloading, verifying, unpacking, installing, done, failed */
   char app[64];
   char error[200];
@@ -62,6 +64,8 @@ typedef struct {
   int running;
   int live;                   /* the unit took the app over at once: no restart needed */
 } st_job;
+
+enum { ASK_ADD, ASK_INSTALL, ASKS };
 
 typedef struct {
   char app_dir[200], data_dir[200];   /* the Store's own folders */
@@ -74,6 +78,8 @@ typedef struct {
   u32 ihu;                            /* what this unit can be (IHU_* bits); 0 = not known */
   u32 ihu_can;                        /* the same from the hardware alone; the user's choice counts only where this leaves two open */
   int ihu_any;                        /* the user lets apps for other versions in */
+  int unasked[ASKS];                  /* what is done without the question first (asks.c) */
+  u32 log_days;                       /* after how many days old logs are deleted (logs.c); 0 = never */
   char board[48];                     /* the board revision the unit reports, for people to read */
   int restart_needed;
   int roots;                          /* trusted TLS roots loaded */
@@ -98,10 +104,15 @@ int store_repo_remove(u32 idx);
 const char *store_repo_switch(u32 idx, int on);                /* on or off; 0, or why not */
 const char *store_repo_branch(u32 idx, const char *branch);     /* look at another branch; 0, or why not */
 const char *store_set_ihu(const char *version);       /* the user says which one it is; 0, or why not */
+void discover_apps_json(st_buf *b, const char *full);  /* the apps of one that was found */
+const char *ask_set(const char *what, int on);        /* ask before "add" (a repository from Discover) or "install" (an app), or not; 0, or why not */
 const char *store_ihu_any(int on);                    /* switches the check of apps' IHU versions off or on */
-int store_start_refresh(void);
+int store_start_refresh(int all);     /* all: also what hardly changes, the branches and the betas, if it was read today */
+const char *store_cache_clear(void);  /* 0, or why not (cache.c) */
 int store_start_install(u32 repo, u32 id, u32 version, int replace);     /* version: the number of an older one; 0 = the one listed.
                                          replace: also in the place of another app with its ID */
+const char *queue_add(const char *list);      /* "repo:id,repo:id": installs or updates them one by one; 0, or why not (queue.c) */
+void queue_stop(void);                /* not those that still wait */
 int store_start_uninstall(u32 id);    /* also while a refresh runs, which then goes on unseen */
 void store_finish_update(void);       /* at the start of the service: see selfupdate.c */
 const char *store_channel_set(const char *name);       /* updates from a beta, or "": from the full releases; 0, or why not */
@@ -109,6 +120,8 @@ int store_start_selfupdate(u32 version);   /* download the newer Store, or the o
 st_inst *store_installed(u32 id);     /* the record of an app the Store installed, or 0 */
 st_inst *store_conflict(const st_app *a, const char *repo_url);     /* the installed app that has its ID and is another one, or 0 */
 void store_state_json(st_buf *b);
+void logs_tick(void);                                 /* deletes the old ones when a new day begins */
+const char *logs_keep(u32 days);                      /* 0, or why not */
 int store_save_logs(char *said, u32 cap);             /* to a USB stick (logs.c); 0: saved, and "said" says where */
 u32 store_manifest_version(const char *path);         /* ApplicationVersion of a ManifestFile.ini; 0 = none */
 
@@ -133,6 +146,9 @@ u8 *icon_bytes(u32 repo, u32 id, u32 *n);
 const char *usb_look(int how, u32 look, u32 k);       /* reads the folder shown, or goes to another, in the background; these two: 0, or why not */
 const char *usb_install(u32 look, u32 k, int replace);           /* file k of the list with this number */
 u8 *usb_icon(u32 look, u32 k, u32 *n);
+
+/* ---- repositories others have published (discover.c) -------------------------- */
+const char *discover_look(int again);                 /* searches in the background; again: also if that was a short while ago. 0, or why not */
 
 /* ---- going back to the version before (previous.c) -------------------------- */
 const char *previous_start(u32 id);                   /* 0, or why not */

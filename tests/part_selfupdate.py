@@ -53,7 +53,7 @@ def run(certs):
         check("self-update: a redirect that is too long is refused", "too long" in s["repos"][0]["error"], s["repos"][0]["error"])
         api("/api/selfupdate", post=True)
         end = time.time() + 60
-        while time.time() < end and file_hash(os.path.join(app, "SPAppstoreService.exe")) != file_hash(SVC_NEXT):
+        while time.time() < end and not soon(lambda: file_hash(os.path.join(app, "SPAppstoreService.exe")) == file_hash(SVC_NEXT)):
             time.sleep(0.2)
         check("self-update: and installed from there", file_hash(os.path.join(app, "SPAppstoreService.exe")) == file_hash(SVC_NEXT) and
               open(os.path.join(app, "qml", "main.qml"), "rb").read().endswith(b"NEW"))

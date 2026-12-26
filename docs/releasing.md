@@ -37,7 +37,7 @@ as well, and a car refuses letters it already has. The letters last for 636 buil
 
 * A build of `beta/<name>` takes its updates from that beta, a release from the releases. Putting in a build of the other
   kind changes that with it, also from a USB stick.
-* In the car it can be changed: the **i**, **Updates from**, **Change**. The list has the releases and every beta there is.
+* In the car it can be changed: the gear, **Updates from**, **Change**. The list has the releases and every beta there is.
   Choosing one offers its newest build at once, also when that has a lower number than the one installed. **Versions** on
   the same page goes back to earlier builds.
 * Builds of a beta have a violet icon that says BETA (`assets/beta`), in the car's menu and in the app.

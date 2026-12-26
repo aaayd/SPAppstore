@@ -3,6 +3,7 @@ import QtQuick 2.0
 import "Material.js" as M
 
 Column {
+    id: lines
     property var store                            // Store.qml: the state, and what can be asked of it
     property real u: store.u
 
@@ -60,6 +61,28 @@ Column {
                                  "/api/selfupdate", "Updating Homebrew")
         }
     }
+    Rectangle {                           // several apps have a newer version: all at once. One of them has its button in the list
+        id: updatesCard
+        objectName: "updatesCard"
+        property int all: store.updatesListed     // some may have a question of their own, and are not among them
+        visible: store.online && store.canQueue && store.updates.length > 1 && store.tab !== "repos" && !store.busy
+        width: parent.width; height: 84 * u; radius: 20 * u; color: M.card
+        Column {
+            x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 250 * u; spacing: 2 * u
+            Text { width: parent.width; elide: Text.ElideRight; color: M.text; font.pixelSize: 25 * u
+                   text: store.updates.length === updatesCard.all ? store.updates.length + " apps have an update" : store.updates.length + " of " + updatesCard.all + " updates can go in together" }
+            Text { width: parent.width; elide: Text.ElideRight; color: M.text2; font.pixelSize: 21 * u; textFormat: Text.PlainText
+                   text: store.namesOf(store.updates, 99) }
+        }
+        StoreButton {
+            u: store.u
+            anchors.right: parent.right; anchors.rightMargin: 12 * u; anchors.verticalCenter: parent.verticalCenter
+            width: 180 * u; height: 60 * u; kind: "good"
+            label: "Update all"
+            textSize: 24
+            onClicked: store.updateAll()
+        }
+    }
     Rectangle {                           // offline: the reason, and the switch for the unit's firewall
         visible: store.online && store.netError() !== "" && !store.busy
         width: parent.width; height: Math.max(netText.height, 60 * u) + 24 * u; radius: 20 * u; color: M.errorCard
@@ -91,16 +114,7 @@ Column {
             text: "An update of Homebrew is partly in place. The rest follows by itself when its files are no longer in use."
         }
     }
-    Rectangle {
-        visible: store.jobText() !== ""
-        width: parent.width; height: 56 * u; radius: 20 * u; color: M.card
-        Rectangle {
-            height: parent.height; radius: 20 * u; color: M.tonal
-            width: (store.st && store.st.job.total > 0) ? parent.width * Math.min(1, store.st.job.done / store.st.job.total) : 0
-        }
-        Text { x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48 * u; elide: Text.ElideRight
-               text: store.jobText(); color: M.text; font.pixelSize: 24 * u }
-    }
+    JobBanner { store: lines.store; width: parent.width }
     Text {
         visible: store.notice !== ""
         width: parent.width; wrapMode: Text.WordWrap; text: store.notice; color: M.danger; font.pixelSize: 24 * u

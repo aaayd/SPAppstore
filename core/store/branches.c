@@ -13,6 +13,7 @@
 
 #define BRANCH_NAME_MAX 100u
 #define ANSWER_MAX (64u * 1024u * 1024u)             /* nothing of it is kept, and it is read only as far as the branches */
+#define REST_MAX 32768u                              /* with a short rest the connection is of use for the next one; a new one costs more */
 
 typedef struct {
   const char *prefix;                                 /* which refs */
@@ -22,6 +23,7 @@ typedef struct {
   char line[1200];                                    /* what is kept of the current line */
   u32 need, have;                                     /* its length, and how much of it has come */
   int heads, over, bad;
+  u32 rest;                                           /* what came after that */
 } refs_t;
 
 static int line_done(refs_t *r)
@@ -62,6 +64,7 @@ static int refs_data(void *ctx, const u8 *p, u32 n)
 {
   refs_t *r = ctx;
   u32 i;
+  if (r->over) return (r->rest += n) > REST_MAX;
   for (i = 0; i < n; i++) {
     if (r->have < 4 && !r->need) {
       r->line[r->have++] = (char)p[i];
@@ -81,7 +84,7 @@ static int refs_data(void *ctx, const u8 *p, u32 n)
     if (++r->have == r->need) {
       int stop = line_done(r);
       r->need = r->have = 0;
-      if (stop) return 1;
+      if (stop) return (r->rest = n - i) > REST_MAX;
     }
   }
   return 0;

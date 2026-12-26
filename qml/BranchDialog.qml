@@ -11,7 +11,7 @@ Rectangle {
 
     visible: false
     color: M.scrim
-    function open(r) { repo = r; list.positionViewAtBeginning(); visible = true }
+    function open(r) { repo = r; visible = true; list.positionViewAtBeginning(); var i = r.branches.indexOf(r.branch); if (i > 0) list.positionViewAtIndex(i, ListView.Center) }
 
     MouseArea { anchors.fill: parent; onClicked: branches.visible = false }
     Rectangle {
@@ -20,20 +20,19 @@ Rectangle {
         radius: 28 * u; color: M.dialog
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Text { id: title; x: 28 * u; y: 24 * u; width: parent.width - 56 * u; elide: Text.ElideRight
-               text: branches.own ? "Updates from" : "Which branch?"; color: M.text; font.pixelSize: 34 * u }
+               text: branches.own ? "Updates from" : "Choose a branch"; color: M.text; font.pixelSize: 34 * u }
         Text { id: about; anchors.top: title.bottom; anchors.topMargin: 6 * u; x: 28 * u; width: parent.width - 56 * u; wrapMode: branches.own ? Text.WordWrap : Text.NoWrap; elide: branches.own ? Text.ElideNone : Text.ElideMiddle
                text: branches.repo.name ? branches.repo.name : ""; color: M.text2; font.pixelSize: 22 * u }
         ListView {
             id: list
             anchors.top: about.bottom; anchors.topMargin: 16 * u; anchors.bottom: close.top; anchors.bottomMargin: 16 * u
-            x: 28 * u; width: parent.width - 56 * u; clip: true; spacing: 10 * u
+            x: 12 * u; width: parent.width - 24 * u; clip: true
             model: branches.repo.branches
-            delegate: StoreButton {
-                property bool current: modelData === branches.repo.branch
+            delegate: ChoiceRow {
                 u: branches.u
-                width: list.width; height: 72 * u; kind: current ? "filled" : "tonal"
-                label: branches.own ? (modelData === "" ? "Releases" : modelData + "  (beta)") : modelData + (modelData === branches.repo.defaultBranch ? "  (default)" : "")
-                textSize: 24
+                width: list.width; current: modelData === branches.repo.branch
+                name: modelData === "" ? "Releases" : modelData
+                note: branches.own ? (modelData === "" ? "" : "beta") : modelData === branches.repo.defaultBranch ? "default" : ""
                 onClicked: { branches.visible = false; if (branches.own) store.pickChannel(modelData); else if (!current) store.pickBranch(branches.repo.index, modelData) }
             }
         }

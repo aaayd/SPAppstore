@@ -238,14 +238,16 @@ def run(certs):
         r = api("/api/reboot", post=True)
         time.sleep(1.5)
         text = open(os.path.join(qt, "0x000000C1", "data", "store.log"), errors="replace").read()
-        check("restart is accepted, and on a PC only written to the log", r["ok"] and "restart: only done on a unit" in text, r)
+        check("restart is accepted, and on a PC only written to the log", r["ok"] and ("IOCTL_HAL_REBOOT" if UNIT else "restart: only done on a unit") in text, (r, text[-300:]))
 
         # --- the logs to a USB stick --------------------------------------------------------
         save = lambda: api("/api/logs/save", post=True)
         r = save()
         check("logs: without a USB stick it says so", not r["ok"] and "No USB stick" in r["error"], r)
-        view = open(os.path.join(root, STORE_APP, "..", "data", "view.log"), "w")       # held open, as the screen does
-        view.write("the screen's log"); view.flush()
+        text = "entering the event loop" if UNIT else "the screen's log"
+        view = None if UNIT else open(os.path.join(root, STORE_APP, "..", "data", "view.log"), "w")       # held open, as the screen does, which there is one of on a unit
+        if view:
+            view.write(text); view.flush()
         os.makedirs(os.path.join(root, "UH10"))
         os.makedirs(os.path.join(root, "UHU"))                                          # no stick
         shared = os.path.join(root, "HDD3", "homebrew", "logs")                         # the folder all apps share (ihu/applog.h)
@@ -255,10 +257,11 @@ def run(certs):
         d = os.path.join(root, "UH10", "SPAppstore-logs")
         read = lambda *p: open(os.path.join(d, *p), encoding="utf-8", errors="replace").read()
         check("logs: saved to the stick while they are being written", r["ok"] and "SPAppstore-logs\\0001" in r["said"] and r["said"].startswith("2 logs") and
-              read("0001", "view.log") == "the screen's log" and "listening on" in read("0001", "store.log") and not os.listdir(os.path.join(root, "UHU")), r)
+              text in read("0001", "view.log") and "listening on" in read("0001", "store.log") and not os.listdir(os.path.join(root, "UHU")), r)
         r = save()
         check("logs: a second time gets a folder of its own", r["ok"] and sorted(os.listdir(d)) == ["0001", "0002"], r)
-        view.close()
+        if view:
+            view.close()
         shutil.rmtree(d)
         open(d, "w").close()                                                            # in the way of the folder
         r = save()

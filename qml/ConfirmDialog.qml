@@ -12,7 +12,10 @@ Rectangle {
     property string action: ""
     property string doing: ""                          // title for the progress dialog; "" = no dialog
     property string yes: ""                            // the button's word, for what deletes something; "" = Yes
-    function ask(title, detail, path, working, word) {
+    property string never: ""                          // what to ask of the service when "Don't show again" is ticked; "" = no such box
+    property bool ticked: false
+    function ask(title, detail, path, working, word, unasked) {
+        never = unasked ? unasked : ""; ticked = false
         confirmTitle.text = title; confirmDetail.text = detail; action = path; doing = working ? working : ""; yes = word ? word : ""; visible = true
     }
     MouseArea { anchors.fill: parent }                 // swallow touches behind the box
@@ -21,8 +24,22 @@ Rectangle {
         Column {
             id: confirmBody
             x: 36 * u; y: 32 * u; width: parent.width - 72 * u; spacing: 18 * u
-            Text { id: confirmTitle; width: parent.width; wrapMode: Text.WordWrap; color: M.text; font.pixelSize: 34 * u }
-            Text { id: confirmDetail; width: parent.width; wrapMode: Text.Wrap; color: M.text2; font.pixelSize: 24 * u }
+            Text { id: confirmTitle; textFormat: Text.PlainText; width: parent.width; wrapMode: Text.WordWrap; color: M.text; font.pixelSize: 34 * u }
+            Text { id: confirmDetail; textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; color: M.text2; font.pixelSize: 24 * u }
+            Item {
+                property string label: "Don't show again"
+                visible: confirm.never !== ""
+                width: neverText.x + neverText.width + 16 * u; height: 64 * u
+                Rectangle {
+                    objectName: "neverBox"
+                    property bool on: confirm.ticked
+                    anchors.verticalCenter: parent.verticalCenter; width: 36 * u; height: 36 * u; radius: 6 * u
+                    color: on ? M.primary : "transparent"; border.color: M.text2; border.width: on ? 0 : 3 * u
+                    Image { anchors.centerIn: parent; width: 30 * u; height: 30 * u; smooth: true; visible: confirm.ticked; source: "icon-check.png" }
+                }
+                Text { id: neverText; x: 54 * u; anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: M.text; font.pixelSize: 24 * u }
+                MouseArea { anchors.fill: parent; onClicked: confirm.ticked = !confirm.ticked }
+            }
         }
         Row {
             anchors.bottom: parent.bottom; anchors.bottomMargin: 26 * u; anchors.right: parent.right; anchors.rightMargin: 30 * u; spacing: 12 * u

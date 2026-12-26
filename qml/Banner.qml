@@ -6,11 +6,7 @@ import "Material.js" as M
 Rectangle {
     id: banner
     property var store                            // Store.qml: the state
-    property int updates: {
-        var n = 0
-        for (var i = 0; i < store.apps.length; i++) if (store.apps[i].state === "update") n++
-        return n
-    }
+    property int updates: store.updatesListed
     color: M.surface                              // plain, one piece with the app below it
     Image {                                       // tools/make-icons.py draws it
         id: logo
@@ -25,7 +21,7 @@ Rectangle {
         Text {
             width: parent.width; elide: Text.ElideRight; color: M.text2; font.pixelSize: 22
             text: !store.online ? "Starting..."
-                  : store.installed.length + " installed, " + store.apps.length + " available"
+                  : store.installed.length + " installed, " + store.offers.length + " available"
                     + (banner.updates > 0 ? ", " + banner.updates + (banner.updates === 1 ? " update" : " updates") : "")
         }
     }

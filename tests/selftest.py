@@ -7,7 +7,9 @@ certificate authority, then drives it through the same API the QML view uses:
 add a repository, refresh, install, update, refuse bad packages, uninstall.
 
   python tests/selftest.py          every part, side by side (about a minute)
-  python tests/selftest.py <part>   one of them: store, network, selfupdate, ihu, arbiter, handover, branches, versions, pictures, autostart, updates, betas, conflicts, usb, usbself
+  python tests/selftest.py <part>   one of them: store, network, selfupdate, ihu, arbiter, handover, branches, versions, pictures, autostart, updates, betas, conflicts, usb, usbself, discover, cache, oldlogs, queue, queuelive
+
+  UNIT=3.0 python tests/selftest.py [part]    the same with the car's own programs, on an emulated IHU 3.0 (or 3.2): see tests/arm_unit.py
 
 The screen has a test of its own, tests/screen.py. Needs the `openssl` command (Git for Windows ships one). Nothing leaves the PC."""
 import importlib
@@ -21,6 +23,9 @@ def run_part():
     certs = os.path.join(WORK, "certs")
     make_certs(certs)
     importlib.import_module("part_" + PART).run(certs)
+    if UNIT:                                                # it can also end where no check looks
+        crashes = [os.path.join(d, "crash.txt") for d, _, files in os.walk(WORK) if "crash.txt" in files]
+        check("no program crashed on the IHU " + UNIT, not crashes, "".join(open(c).read() for c in crashes))
     print("%d of %d checks passed" % (sum(results), len(results)))
     return 0 if results and all(results) else 1
 
@@ -32,10 +37,11 @@ def main():
     if PART:
         return run_part()
     os.makedirs(WORK, exist_ok=True)
-    outs = {p: os.path.join(WORK, p + ".out") for p in PARTS}
-    procs = {p: subprocess.Popen([sys.executable, os.path.abspath(__file__), p], stdout=open(outs[p], "wb"), stderr=subprocess.STDOUT) for p in PARTS}
+    parts = UNIT_PARTS if UNIT else PARTS
+    outs = {p: os.path.join(WORK, p + ".out") for p in parts}
+    procs = {p: subprocess.Popen([sys.executable, os.path.abspath(__file__), p], stdout=open(outs[p], "wb"), stderr=subprocess.STDOUT) for p in parts}
     good = total = 0
-    for p in PARTS:
+    for p in parts:
         procs[p].wait()
         text = open(outs[p], "rb").read().decode("utf-8", "replace")
         print("---- %s\n%s" % (p, text.rstrip()))

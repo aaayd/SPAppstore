@@ -69,6 +69,7 @@ cloned into `third_party/` on the first run.
 python build.py all        # PC service, unit executables, package folder
 python tests/selftest.py   # the end-to-end test (needs the openssl command)
 python tests/screen.py     # the screen, against a stand-in service (needs PySide6)
+python tools/preview.py --demo   # try it by hand in a window, with made-up repositories for Discover (needs PySide6)
 python tests/emulate.py    # the unit's service on an emulated Cortex-A9 and A15 (needs unicorn 2)
 ```
 
@@ -106,10 +107,37 @@ a GitHub repository as `user/repo`, or a web address such as `example.org/apps`.
 the repository straight away. An address that fails is listed with the reason
 and an *Edit* button. Only HTTPS is accepted.
 
+**Finding some.** *Discover* asks gitgrep.com which public GitHub repositories have a `spappstore.json` at the top level, then
+reads that file of each one and shows those that can be read, have apps and do not say `"discoverable": false`
+(`core/store/discover.c`; [repositories.md](repositories.md#being-found-or-not)). It asks only when the page is opened, and at
+most every ten minutes unless told to. It asks before it adds one, until
+*Don't show again* is ticked; installing an app works the same way. The files `add-unasked` and
+`install-unasked` in the Store's data folder keep that (`core/store/asks.c`), and the settings have a switch for each. Replacing another app, and
+an app that is not made for the IHU, always ask.
+
+**Quickly.** A refresh first looks for a newer Homebrew, and offers it while the rest is still being read. Then come the
+repositories, and last the branches and betas. The last connection is kept for the next request to the same server
+(`core/net/http.c`), so all repositories on GitHub take one connection; `net_end` closes it, before the network permit goes back.
+Each index is asked for with the ETag of the one that is here already: if it is still the same, GitHub answers `304` and sends
+nothing. None of this needs an account, or uses GitHub's API with its hourly limit. The refresh when Homebrew opens
+(`/api/refresh?auto=1`) leaves out branches that were read today, and betas it knows; the Refresh button reads them all.
+
+**The cache.** `data\listed.bin` has the apps, `data\discover.bin` what Discover found, `data\icons` the pictures. All of it can be
+read again: *Clear cache and logs* in the settings deletes it and does so (`core/store/cache.c`). It also
+deletes the logs in the folder all apps share, which go after some days anyway (`core/store/logs.c`; [logging.md](logging.md)). A new version of Homebrew does not use the
+two files of the one before it.
+
 **Without a connection.** What the repositories listed is kept in `data\listed.bin` (`core/store/listed.c`), so the apps
 are there at once when Homebrew opens. Reading the repositories goes on in the background and keeps nobody waiting:
 anything the user does takes its place (`core/store/jobs.c`). A server that does not answer is given up on after about ten
 seconds and is not asked again in the same refresh.
+
+**Several apps at once.** *Update all*, and the Update button of one app, go to a list in the service (`core/store/queue.c`,
+`POST /api/queue?apps=0:0x51,1:0x52`: repository and app). One job works it off, one app after the other, with the steps and checks of
+any installation. It has no dialog: a banner says how far it is, and the rest of the screen can be used. More apps can be added
+meanwhile; removing apps, changing repositories and updating Homebrew wait until it is done. An app that fails does not keep the next one
+from being tried, unless there is no connection or the unit's app manager hangs. It goes on when the screen is closed. *Update all* leaves out
+apps that need a question of their own: made for another IHU, no longer in the repository they came from, or in several to choose from.
 
 **Making one.** A repository is a folder on any HTTPS host: `spappstore.json`
 and one zip or `.vbf` per app.
@@ -142,7 +170,7 @@ updates. [updating.md](updating.md) has the steps on the unit and what is still 
 
 | | |
 |---|---|
-| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py`, 353 checks |
+| Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py` |
 | Service HTTPS against real sites, including expired, wrong-host and self-signed certificates | tested on a PC |
 | Deployment VBF writer | rebuilds VBFs that a car has installed **byte for byte**; its own output is read back by two independent readers |
 | Repository tool: `add`, `remove`, `check` of a folder and of a published repository, `test` | tested on a PC, in the same self-test |

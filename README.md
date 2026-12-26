@@ -34,6 +34,12 @@ You need a USB stick formatted as **FAT32**.
 After that, Homebrew can install `.vbf` files from a USB stick by itself, its own updates included, in seconds and without
 the steps above: open **Repositories** and press **Install from USB**. The version it replaces is kept, so you can go back.
 
+To find apps, open **Repositories** and press **Discover**: it lists public repositories on GitHub, each with an **Add** button. Touch a repository to see which apps are in it.
+[How to keep yours off that list](docs/repositories.md#being-found-or-not).
+
+When two or more apps have a newer version, **Update all** on the **Apps** and **Installed** tabs updates them one after the other. You can
+go on using Homebrew meanwhile.
+
 If the car says *"a newer version is installed"*, see [Installing onto a real head unit](docs/car-install.md).
 
 ## Build it yourself

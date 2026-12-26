@@ -19,20 +19,20 @@ Rectangle {
         radius: 28 * u; color: M.dialog
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Text { id: title; x: 28 * u; y: 24 * u; width: parent.width - 56 * u; elide: Text.ElideRight
-               text: "Which version?"; color: M.text; font.pixelSize: 34 * u }
+               text: "Choose a version"; color: M.text; font.pixelSize: 34 * u }
         Text { id: name; anchors.top: title.bottom; anchors.topMargin: 6 * u; x: 28 * u; width: parent.width - 56 * u; elide: Text.ElideRight
                text: versions.about.name; color: M.text2; font.pixelSize: 22 * u }
         ListView {
             id: list
             anchors.top: name.bottom; anchors.topMargin: 16 * u; anchors.bottom: close.top; anchors.bottomMargin: 16 * u
-            x: 28 * u; width: parent.width - 56 * u; clip: true; spacing: 10 * u
+            x: 12 * u; width: parent.width - 24 * u; clip: true
             model: versions.about.list
-            delegate: StoreButton {
-                property bool current: !modelData.path && modelData.versionCode === versions.about.code      // a path of its own: the one that was kept
+            delegate: ChoiceRow {
+                current: !modelData.path && modelData.versionCode === versions.about.code      // a path of its own: the one that was kept
                 u: versions.u
-                width: list.width; height: 72 * u; kind: current ? "filled" : "tonal"
-                label: modelData.version + (current ? "  (installed)" : modelData.path ? "  (the one before, kept here)" : modelData.supported ? "" : "  (not for this IHU)")
-                textSize: 24
+                width: list.width
+                name: modelData.version
+                note: current ? "installed" : modelData.path ? "the one before, kept here" : modelData.supported ? "" : "not for this IHU"
                 active: current || (modelData.supported && !store.busy)
                 onClicked: { versions.visible = false; if (!current) store.changeVersion(versions.about, modelData) }
             }

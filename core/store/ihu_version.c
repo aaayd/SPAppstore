@@ -50,7 +50,7 @@ void detect_ihu(void)
   g_st.ihu = is;
 }
 
-/* the user's switch on the info page: apps for other versions may be installed too. Kept as the file <data>\\ihu-any.
+/* the user's switch in the settings: apps for other versions may be installed too. Kept as the file <data>\\ihu-any.
  * It does not cover the Store's own updates: a wrong one would leave the unit without a Store. */
 static void any_path(char *out, u32 cap) { data_path(out, cap, "ihu-any"); }
 

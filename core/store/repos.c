@@ -6,6 +6,7 @@
 #include "store/internal.h"
 
 static u32 g_refresh;                                 /* the refresh that has the network */
+static int g_all;                                     /* it reads everything */
 static u32 g_edits;                                   /* counts the changes to the list */
 
 static int stopped(void) { return job_stopped(g_refresh); }
@@ -72,7 +73,7 @@ const char *store_repo_switch(u32 idx, int on)
     st_repo *r = &g_st.repos[idx];
     pl_log("repository %s: switched %s", r->url, on ? "on" : "off");
     r->off = !on;
-    r->loaded = 0; r->apps = 0; r->error[0] = 0;
+    r->loaded = 0; r->apps = 0; r->error[0] = r->etag[0] = 0;
     drop_listed(g_st.apps, &g_st.napps, idx, 0);
     drop_listed(g_st.old, &g_st.nold, idx, 0);
     g_edits++;
@@ -103,7 +104,7 @@ const char *store_repo_branch(u32 idx, const char *branch)
     pl_log("repository %s: now %s", r->url, url);
     st_copy(r->url, sizeof r->url, url);
     r->picked = 1;
-    r->loaded = 0; r->apps = 0; r->error[0] = 0;
+    r->loaded = 0; r->apps = 0; r->error[0] = r->etag[0] = 0;
     drop_listed(g_st.apps, &g_st.napps, idx, 0);      /* what the other branch listed goes */
     drop_listed(g_st.old, &g_st.nold, idx, 0);
     g_edits++;
@@ -111,6 +112,18 @@ const char *store_repo_branch(u32 idx, const char *branch)
   }
   pl_unlock();
   return why;
+}
+
+void repos_forget(void)
+{
+  u32 i;
+  for (i = 0; i < g_st.nrepos; i++) {
+    st_repo *r = &g_st.repos[i];
+    r->loaded = 0; r->apps = 0; r->branches_day = 0;
+    r->error[0] = r->etag[0] = 0;
+  }
+  g_st.napps = g_st.nold = 0;
+  g_edits++;
 }
 
 static int sink_mem(void *ctx, const u8 *p, u32 n)
@@ -135,15 +148,18 @@ static int hex64(const char *s, char *out)
 }
 
 /* downloads and parses one address: 0 = an index (root is set), 1 = the server
- * answered but there is no index there, -1 = the server could not be asked */
-static int fetch_index(const char *url, st_buf *body, js_arena *arena, js_node **root, char *err, u32 errcap)
+ * answered but there is no index there, 2 = it is still the one that the server called "etag", -1 = the server
+ * could not be asked. What it calls this one goes into "tag" */
+static int fetch_index(const char *url, const char *etag, st_buf *body, js_arena *arena, js_node **root, char *tag, char *err, u32 errcap)
 {
   st_sink sink;
   sb_free(body);
   sb_init(body);
   memset(&sink, 0, sizeof sink);
-  sink.data = sink_mem; sink.ctx = body; sink.max = ST_INDEX_MAX;
+  sink.data = sink_mem; sink.ctx = body; sink.max = ST_INDEX_MAX; sink.etag = etag;
   if (http_get(url, &sink, err, errcap)) return (sink.status && sink.status != 200) ? 1 : -1;
+  if (sink.status == 304) return 2;
+  st_copy(tag, sizeof sink.tag, sink.tag);
   *root = body->p ? js_parse(body->p, body->len, arena) : 0;
   if (*root && (*root)->type == JS_OBJ && js_get(*root, "format") && js_get(*root, "apps")) return 0;
   if (*root) js_free(arena);
@@ -172,6 +188,22 @@ static int read_package(js_node *n, const char *base, st_app *a)
   return url[0] && http_url_ok(a->url) && a->size && a->size <= ST_PKG_MAX && hex64(js_str(n, "sha256", ""), a->sha256);
 }
 
+/* one entry of an index. 0: it lacks something, or is not allowed */
+int index_app(js_node *n, const char *base, st_app *a)
+{
+  js_node *idn = js_get(n, "id");
+  memset(a, 0, sizeof *a);
+  if (idn && idn->type == JS_NUM) a->id = idn->num;
+  else if (idn && idn->type == JS_STR) st_parse_u32(idn->str, &a->id);
+  st_copy(a->name, sizeof a->name, js_str(n, "name", ""));
+  if (!read_package(n, base, a) || !a->id || !a->name[0]) return 0;
+  st_copy(a->summary, sizeof a->summary, js_str(n, "summary", ""));
+  st_copy(a->author, sizeof a->author, js_str(n, "author", ""));
+  if (js_str(n, "icon", "")[0]) http_resolve(base, js_str(n, "icon", ""), a->icon, sizeof a->icon);
+  if (!http_url_ok(a->icon)) a->icon[0] = 0;
+  return 1;
+}
+
 /* the app's "versions": those with a number below that of the app itself, each number once */
 static void read_versions(js_node *n, const char *base, const st_app *app, u32 ridx, old_list *olds)
 {
@@ -188,6 +220,29 @@ static void read_versions(js_node *n, const char *base, const st_app *app, u32 r
   }
 }
 
+/* what was listed before stays, for a source that could not be reached or has nothing new */
+static void keep_old(old_list *olds, u32 repo)
+{
+  u32 k;
+  pl_lock();
+  for (k = 0; k < g_st.nold && olds->n < ST_MAX_OLD; k++) if (g_st.old[k].repo == repo) olds->old[olds->n++] = g_st.old[k];
+  pl_unlock();
+}
+
+static u32 keep_apps(u32 ridx, st_repo *repo, st_app *found, u32 nfound)
+{
+  u32 k;
+  pl_lock();
+  for (k = 0; k < g_st.napps; k++) {
+    if (g_st.apps[k].repo != ridx) continue;
+    if (nfound == ST_MAX_APPS) { repo->etag[0] = 0; break; }        /* not all of them: next time it is read whole */
+    found[nfound++] = g_st.apps[k];
+    repo->apps++;
+  }
+  pl_unlock();
+  return nfound;
+}
+
 /* reads one repository index into "found" (capacity ST_MAX_APPS); returns the new
  * count. The older versions go into "olds". When the index is found at the other address alt_url gives, or on the
  * repository's default branch, repo->url becomes that address. */
@@ -196,23 +251,31 @@ static u32 read_index(u32 ridx, st_repo *repo, st_app *found, u32 nfound, old_li
   st_buf body;
   js_arena arena;
   js_node *root = 0, *n;
-  char err[160], err2[160], alt[300];
+  char err[160], err2[160], alt[300], tag[sizeof repo->etag] = "";
   u32 skipped = 0, before = nfound;
   int rc;
 
   sb_init(&body);
   repo->loaded = 0; repo->apps = 0; repo->error[0] = 0;
-  rc = fetch_index(repo->url, &body, &arena, &root, err, sizeof err);
+  rc = fetch_index(repo->url, repo->etag, &body, &arena, &root, tag, err, sizeof err);
+  if (rc == 2) {                                      /* nothing new there */
+    sb_free(&body);
+    repo->loaded = 1;
+    nfound = keep_apps(ridx, repo, found, nfound);
+    keep_old(olds, ridx);
+    if (olds->n == ST_MAX_OLD) repo->etag[0] = 0;
+    return nfound;
+  }
   if (rc == 1 && repo->picked) st_copy(err, sizeof err, "There is no app list (spappstore.json) on this branch.");
   else if (rc == 1 && alt_url(repo->url, alt, sizeof alt) &&
-      fetch_index(alt, &body, &arena, &root, err2, sizeof err2) == 0) {
+      fetch_index(alt, 0, &body, &arena, &root, tag, err2, sizeof err2) == 0) {
     pl_log("repository %s is read from %s", repo->url, alt);
     st_copy(repo->url, sizeof repo->url, alt);
     rc = 0;
   }
   if (rc == 1 && !repo->picked && assumed_main(repo->url) && branches_read(repo) == 0 && repo->default_branch[0] &&
       branch_url(repo, repo->default_branch, alt, sizeof alt) && !st_eq(alt, repo->url) &&
-      fetch_index(alt, &body, &arena, &root, err2, sizeof err2) == 0) {
+      fetch_index(alt, 0, &body, &arena, &root, tag, err2, sizeof err2) == 0) {
     pl_log("repository %s is read from its default branch, %s", repo->url, alt);
     st_copy(repo->url, sizeof repo->url, alt);
     rc = 0;
@@ -231,40 +294,20 @@ static u32 read_index(u32 ridx, st_repo *repo, st_app *found, u32 nfound, old_li
   n = js_get(root, "apps");
   for (n = (n && n->type == JS_ARR) ? n->child : 0; n; n = n->next) {
     st_app *a;
-    js_node *idn = js_get(n, "id");
-    u32 id = 0;
-    const char *name = js_str(n, "name", "");
     if (nfound >= ST_MAX_APPS) { skipped++; continue; }
     a = &found[nfound];
-    memset(a, 0, sizeof *a);
-    if (idn && idn->type == JS_NUM) id = idn->num;
-    else if (idn && idn->type == JS_STR) st_parse_u32(idn->str, &id);
-    if (!read_package(n, repo->url, a) || !id || !name[0]) { skipped++; continue; }
+    if (!index_app(n, repo->url, a)) { skipped++; continue; }
     a->repo = ridx;
-    a->id = id;
-    st_copy(a->name, sizeof a->name, name);
-    st_copy(a->summary, sizeof a->summary, js_str(n, "summary", ""));
-    st_copy(a->author, sizeof a->author, js_str(n, "author", ""));
-    if (js_str(n, "icon", "")[0]) http_resolve(repo->url, js_str(n, "icon", ""), a->icon, sizeof a->icon);
-    if (!http_url_ok(a->icon)) a->icon[0] = 0;
     read_versions(n, repo->url, a, ridx, olds);
     nfound++;
   }
   repo->apps = nfound - before;
   repo->loaded = 1;
+  st_copy(repo->etag, sizeof repo->etag, skipped || olds->n == ST_MAX_OLD ? "" : tag);        /* only for one that was taken over whole */
   if (skipped) st_fmt(repo->error, sizeof repo->error, "%u entries were skipped (incomplete or not allowed).", skipped);
   js_free(&arena);
   sb_free(&body);
   return nfound;
-}
-
-/* what was listed before stays, for a source that could not be reached */
-static void keep_old(old_list *olds, u32 repo)
-{
-  u32 k;
-  pl_lock();
-  for (k = 0; k < g_st.nold && olds->n < ST_MAX_OLD; k++) if (g_st.old[k].repo == repo) olds->old[olds->n++] = g_st.old[k];
-  pl_unlock();
 }
 
 /* looks in the update source for a Store newer than this one, and for the older ones it lists */
@@ -313,13 +356,16 @@ static void check_update(old_list *olds)
 /* which branches the repositories have that could be read; nothing else depends on it */
 static void read_branches(u32 job, st_repo *repos, u32 nrepos, u32 edits)
 {
-  u32 i;
+  u32 i, today, seconds;
   int rc = 0;
+  pl_now(&today, &seconds);
   for (i = 0; i < nrepos && rc >= 0 && !stopped(); i++) {
     if (repos[i].off || !github_name(repos[i].url, 0, 0) || (!repos[i].loaded && !repos[i].picked)) continue;
+    if (!g_all && repos[i].branches[0] && repos[i].branches_day == today) continue;
     job_phase(job, "looking for branches", 0);
     job_app(job, repos[i].name);
     rc = branches_read(&repos[i]);
+    if (!rc) repos[i].branches_day = today;
   }
   pl_lock();
   if (edits == g_edits) {
@@ -327,6 +373,7 @@ static void read_branches(u32 job, st_repo *repos, u32 nrepos, u32 edits)
       memcpy(g_st.repos[i].branches, repos[i].branches, sizeof repos[i].branches);
       memcpy(g_st.repos[i].default_branch, repos[i].default_branch, sizeof repos[i].default_branch);
       g_st.repos[i].no_branches = repos[i].no_branches;
+      g_st.repos[i].branches_day = repos[i].branches_day;
     }
   }
   pl_unlock();
@@ -348,12 +395,16 @@ static void refresh_thread(void *arg)
   edits = g_edits;
   detect_ihu();
   nrepos = g_st.nrepos;
-  memcpy(repos, g_st.repos, nrepos * sizeof(st_repo));
   pl_unlock();
   for (attempt = 0; attempt < 2 && !stopped(); attempt++) {
     http_background(stopped);
     pl_net_blocked();                                 /* clear, so we only see this pass's result */
     nfound = olds->n = 0;
+    changed = 0;
+    pl_lock();
+    if (edits == g_edits) memcpy(repos, g_st.repos, nrepos * sizeof(st_repo));       /* else it is stopped anyway */
+    pl_unlock();
+    check_update(olds);                               /* first of all: a newer Homebrew is offered while the rest is read */
     for (i = 0; i < nrepos; i++) {
       if (repos[i].off) continue;
       job_phase(g_refresh, "downloading", 0);
@@ -361,15 +412,12 @@ static void refresh_thread(void *arg)
       st_copy(asked, sizeof asked, repos[i].url);
       nfound = read_index(i, &repos[i], found, nfound, olds);
       if (!repos[i].loaded) {                         /* not reached this time: what it listed before stays */
-        pl_lock();
-        for (k = 0; k < g_st.napps && nfound < ST_MAX_APPS; k++)
-          if (g_st.apps[k].repo == i) { found[nfound++] = g_st.apps[k]; repos[i].apps++; }
-        pl_unlock();
+        nfound = keep_apps(i, &repos[i], found, nfound);
         keep_old(olds, i);
       }
       if (!st_eq(asked, repos[i].url)) {              /* found at a completed address: keep that one */
         for (k = 0; k < nrepos; k++) if (k != i && st_ieq(repos[k].url, repos[i].url)) break;
-        if (k < nrepos) st_copy(repos[i].url, sizeof repos[i].url, asked);
+        if (k < nrepos) { st_copy(repos[i].url, sizeof repos[i].url, asked); repos[i].etag[0] = 0; }
         else changed = 1;
       }
       pl_log("repository %s: %u apps %s", repos[i].url, repos[i].apps, repos[i].error);
@@ -381,7 +429,6 @@ static void refresh_thread(void *arg)
     }
     break;
   }
-  check_update(olds);
   icons_known(found, nfound);
   pl_lock();
   if (edits == g_edits && !stopped()) {
@@ -398,14 +445,19 @@ static void refresh_thread(void *arg)
   for (i = k = 0; i < nrepos; i++) k |= repos[i].loaded;
   if (used && k) listed_save(repos, nrepos, found, nfound, olds->old, olds->n);
   pl_free(found); pl_free(repos); pl_free(olds);
-  channels_read();
+  if (!stopped() && (g_all || !g_st.channels[0])) channels_read();       /* the same server as the branches */
   http_background(0);
   net_end();
   job_end(job, 0);
   if (used && k) icons_start();                       /* the pictures come in after the list */
 }
 
-int store_start_refresh(void)
+int store_start_refresh(int all)
 {
-  return job_start("refresh", refresh_thread);
+  int rc;
+  pl_lock();
+  rc = job_start("refresh", refresh_thread);
+  if (!rc) g_all = all;
+  pl_unlock();
+  return rc;
 }

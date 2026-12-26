@@ -70,6 +70,12 @@ int permit_acquire(const char *host, char *why, u32 whycap)
   return 0;
 }
 
+int permit_held(const char *host)
+{
+  if (!g_on || st_eq(host, "127.0.0.1")) return 1;
+  return g_block && view_alive() && st_ieq(g_held, host) && g_epoch == PERMIT_LOAD(g_block->epoch);
+}
+
 void permit_release(void)
 {
   if (!g_on || !g_block || !g_held[0]) return;

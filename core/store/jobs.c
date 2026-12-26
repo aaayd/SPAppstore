@@ -11,7 +11,7 @@
 #include "store/internal.h"
 
 static u32 g_shown;                                   /* number of the job g_st.job is about */
-static int g_net_used;
+static int g_net_used, g_net_wanted;
 
 int job_stopped(u32 job)
 {
@@ -34,6 +34,8 @@ int job_busy(void)
   pl_unlock();
   return busy;
 }
+
+int job_waits(void) { int b; pl_lock(); b = g_st.job.running; pl_unlock(); return b; }
 
 u32 job_begin(const char *kind, const char *app)
 {
@@ -101,19 +103,24 @@ void job_end(u32 job, const char *error)
 
 void net_begin(void)
 {
+  int waiting = 0;
   for (;;) {
     int mine;
     pl_lock();
     mine = !g_net_used;
     g_net_used = 1;
+    if (mine == waiting) { g_net_wanted += waiting ? -1 : 1; waiting = !waiting; }
     pl_unlock();
     if (mine) return;
     pl_sleep(100);
   }
 }
 
+int net_wanted(void) { int b; pl_lock(); b = g_net_wanted > 0; pl_unlock(); return b; }
+
 void net_end(void)
 {
+  http_close();
   permit_release();
   pl_lock();
   g_net_used = 0;

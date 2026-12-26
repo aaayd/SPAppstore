@@ -99,8 +99,35 @@ def button_icons():
     d.polygon([pt(6, 8.2), pt(18, 8.2), pt(17.2, 21), pt(6.8, 21)], fill=255)
     for x in (9.1, 11.3, 13.5):
         d.rounded_rectangle([pt(x, 10.4), pt(x + 1.4, 18.8)], k * 0.6, fill=0)
-    for name, pic in (("refresh", refresh), ("edit", edit), ("remove", remove)):
-        out = Image.new("RGBA", (96, 96), (255, 255, 255, 0))
+
+    search, d = canvas()                                   # a magnifying glass
+    d.line([pt(14.4, 14.4), pt(20, 20)], fill=255, width=round(2.8 * k))
+    d.ellipse([pt(18.6, 18.6), pt(21.4, 21.4)], fill=255)
+    d.ellipse([pt(3, 3), pt(17, 17)], fill=255)
+    d.ellipse([pt(5.4, 5.4), pt(14.6, 14.6)], fill=0)
+    clear, d = canvas()                                    # a cross: empties the search
+    for a, b in ((pt(6, 6), pt(18, 18)), (pt(18, 6), pt(6, 18))):
+        d.line([a, b], fill=255, width=round(2.4 * k))
+    check, d = canvas()                                    # the tick in a box: it lies on the light blue, so it is dark
+    d.line([pt(5, 12.6), pt(10, 17.4), pt(19.4, 7.2)], fill=255, width=round(3 * k), joint="curve")
+    gear, d = canvas()                                     # eight teeth around a ring
+    for i in range(8):
+        a = math.pi * i / 4
+        x, y, sx, sy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
+        d.polygon([pt(12 + x * r + sx * w, 12 + y * r + sy * w) for r, w in ((6, 2.3), (10, 1.5), (10, -1.5), (6, -2.3))], fill=255)
+    d.ellipse([pt(4.6, 4.6), pt(19.4, 19.4)], fill=255)
+    d.ellipse([pt(8.6, 8.6), pt(15.4, 15.4)], fill=0)
+    inks = {"check": (6, 46, 111, 0), "settings": (196, 199, 197, 0), "branch": (196, 199, 197, 0), "down": (196, 199, 197, 0)}         # onPrimary and text2 of qml/Material.js; the others are white
+    branch, d = canvas()                                   # a line with three dots, one of them beside it
+    d.line([pt(7, 6), pt(7, 18)], fill=255, width=round(2 * k))
+    d.line([pt(17, 8), pt(17, 10), pt(15, 12.6), pt(7, 13.6)], fill=255, width=round(2 * k), joint="curve")
+    for x, y in ((7, 5.4), (7, 18.6), (17, 6.8)):
+        d.ellipse([pt(x - 3, y - 3), pt(x + 3, y + 3)], fill=255)
+        d.ellipse([pt(x - 1.2, y - 1.2), pt(x + 1.2, y + 1.2)], fill=0)
+    down, d = canvas()
+    d.polygon([pt(6.5, 9.5), pt(17.5, 9.5), pt(12, 15.4)], fill=255)
+    for name, pic in (("branch", branch), ("down", down), ("settings", gear), ("check", check), ("search", search), ("clear", clear), ("refresh", refresh), ("edit", edit), ("remove", remove)):
+        out = Image.new("RGBA", (96, 96), inks.get(name, (255, 255, 255, 0)))
         out.putalpha(pic.resize((96, 96), Image.LANCZOS))
         out.save(os.path.join(APP, "qml", "icon-%s.png" % name), optimize=True)
 
