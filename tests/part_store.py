@@ -248,6 +248,9 @@ def run(certs):
         view.write("the screen's log"); view.flush()
         os.makedirs(os.path.join(root, "UH10"))
         os.makedirs(os.path.join(root, "UHU"))                                          # no stick
+        shared = os.path.join(root, "HDD3", "homebrew", "logs")                         # the folder all apps share (ihu/applog.h)
+        now = open(os.path.join(shared, "Homebrew", "service.log"), errors="replace").read()
+        check("logs: the service writes to the shared folder too", now.startswith("==== Homebrew service, 20") and "listening on" in now, now[:200])
         r = save()
         d = os.path.join(root, "UH10", "SPAppstore-logs")
         read = lambda *p: open(os.path.join(d, *p), encoding="utf-8", errors="replace").read()

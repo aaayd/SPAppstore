@@ -10,6 +10,7 @@ void pl_free(void *p);
 u32 pl_ticks(void);
 void pl_sleep(u32 ms);
 int pl_log_open(const char *path);                    /* 0 ok, -1: another process has it */
+void pl_log_share(const char *app, const char *program);   /* from here on also to the folder all apps share (ihu/applog.h) */
 void pl_log(const char *fmt, ...);
 void pl_now(u32 *days, u32 *seconds);                 /* days since 1 Jan year 0, seconds in the day (UTC) */
 void pl_random(u8 *buf, u32 n);

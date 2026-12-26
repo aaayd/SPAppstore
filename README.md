@@ -50,10 +50,22 @@ before, or the car refuses the file.
 
 The finished VBF is in `build/car/`. Install it with the steps above.
 
+## Logs: one place for all apps
+
+Homebrew, Doom and Weather write their logs to one shared place on the unit, each in a folder of its own:
+
+```
+\HDD3\homebrew\logs\<App>\<program>.log
+```
+
+**If you make an app, please write its logs there too**, so that they can all be found together. [Where apps write their logs](docs/logging.md)
+has the rules and a C file that does it for you.
+
 ## More information
 
 * [Making and adding repositories](docs/repositories.md)
 * [Get your app listed by default](https://github.com/aaayd/SPAppstore-Repo#add-your-app): make a pull request to SPAppstore-Repo
+* [Where apps write their logs](docs/logging.md): for everyone who makes an app
 * [Updating the app](docs/updating.md)
 * [Automatic builds and releases](docs/releasing.md)
 * [Technical notes](docs/technical.md): how it works, what is tested and what is still open

@@ -8,6 +8,7 @@
  *   3. answers the HMI (shell.cpp) and the service's requests for the network (network.cpp). */
 #include "view.h"
 #include "args.h"
+#include "../ihu/applog.h"
 
 void operator delete(void *) noexcept {}                 /* nothing here is ever freed */
 void operator delete(void *, unsigned int) noexcept {}
@@ -55,6 +56,8 @@ extern "C" int ihu_main(void)
     base[b - 1] = 0;
     wsprintfW(path, L"%sview-install.log", base);          /* CE knows no ".." */
     ihu_log_to_file(path);
+    applog_start(L"\\HDD3", L"Homebrew", L"view-install");
+    ihu_log_also = applog_write;
     view_self_install();
     return 0;
   }
@@ -62,6 +65,8 @@ extern "C" int ihu_main(void)
   CreateDirectoryW(path, 0);
   wsprintfW(path, L"%sdata\\view.log", base);
   ihu_log_to_file(path);
+  applog_start(L"\\HDD3", L"Homebrew", L"view");          /* and to the folder all apps share */
+  ihu_log_also = applog_write;
   for (int i = 0; i <= b; i++) g_base[i] = base[i];
   args_get(&args);
   ihu_log(L"[store] view build " ST_BUILD_W L" (version %d) starting in %s with %d arguments: %s", ST_VERSION_CODE, dir, args.argc - 1, ihu_cmdline ? ihu_cmdline : L"(none)");

@@ -30,7 +30,8 @@ BUILD = "dev"                       # the car set's version letters, set by car(
 BEARSSL_GIT = "https://www.bearssl.org/git/BearSSL"
 CONF = os.path.join(HERE, "app.conf")
 CORE = sorted(glob.glob(os.path.join(HERE, "core", "**", "*.c"), recursive=True))
-CORE_H = glob.glob(os.path.join(HERE, "core", "**", "*.h"), recursive=True)
+APPLOG = os.path.join(HERE, "ihu", "applog.h")              # the log folder all apps share, in both programs
+CORE_H = glob.glob(os.path.join(HERE, "core", "**", "*.h"), recursive=True) + [APPLOG]
 CORE_INC = ["-I", os.path.join(HERE, "core")]
 VIEW = [os.path.join(HERE, "view", f) for f in ("main.cpp", "shell.cpp", "network.cpp", "self_install.cpp", "stick_logs.cpp")]
 
@@ -154,7 +155,7 @@ def ihu():
 
     # view: the QML host, C++ against the unit's own Qt
     vobjs = compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-include", tag, "-I", os.path.join(HERE, "view")] + version_flags(*version()),
-                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, CONF] + TOOLS)
+                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, CONF, APPLOG] + TOOLS)
     view = tc.link("SPAppstore.exe", vobjs, ["coredll", "qt"])
     return svc, view
 

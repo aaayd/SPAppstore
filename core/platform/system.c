@@ -2,6 +2,7 @@
 #include "util/util.h"
 #include "platform/platform.h"
 #include "platform/win.h"
+#include "../../ihu/applog.h"
 
 static wchar_t g_root[MAX_PATH];
 static HANDLE g_log = INVALID_HANDLE_VALUE;
@@ -95,6 +96,14 @@ int pl_log_open(const char *path)
   return 0;
 }
 
+void pl_log_share(const char *app, const char *program)
+{
+  wchar_t drive[MAX_PATH * 2], a[40], p[40];
+  if (!wpath("\\HDD3", drive, MAX_PATH * 2)) return;
+  if (MultiByteToWideChar(CP_UTF8, 0, app, -1, a, 40) <= 0 || MultiByteToWideChar(CP_UTF8, 0, program, -1, p, 40) <= 0) return;
+  applog_start(drive, a, p);
+}
+
 void pl_log(const char *fmt, ...)
 {
   char line[600];
@@ -115,6 +124,7 @@ void pl_log(const char *fmt, ...)
   WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), line, (DWORD)n, &put, 0);
 #endif
   if (g_log != INVALID_HANDLE_VALUE) { WriteFile(g_log, line, (DWORD)n, &put, 0); FlushFileBuffers(g_log); }
+  applog_write(line, (unsigned)n);
   ReleaseMutex(g_logmutex);
 }
 
