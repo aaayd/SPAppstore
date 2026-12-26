@@ -24,6 +24,8 @@ def run_part():
     make_certs(certs)
     importlib.import_module("part_" + PART).run(certs)
     if UNIT:                                                # it can also end where no check looks
+        ran = os.path.join(WORK, "service.out")
+        check("it was the car's program that ran, on the IHU " + UNIT, os.path.isfile(ran) and b"SPAppstoreService.exe: [" in open(ran, "rb").read() and b"listening on" in open(ran, "rb").read())
         crashes = [os.path.join(d, "crash.txt") for d, _, files in os.walk(WORK) if "crash.txt" in files]
         check("no program crashed on the IHU " + UNIT, not crashes, "".join(open(c).read() for c in crashes))
     print("%d of %d checks passed" % (sum(results), len(results)))

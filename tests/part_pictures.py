@@ -85,8 +85,13 @@ def run(certs):
     os.makedirs(os.path.join(root, "SD"))
     app = os.path.join(root, STORE_APP)
     shutil.copytree(store_package(os.path.join(WORK, "store"), SVC, store_version(), b"x", certs), app)
-    cmd = [os.path.join(app, "SPAppstoreService.exe"), "--root", root, "--port", str(API_PORT)]
-    subprocess.Popen(cmd, **QUIET)
+    if UNIT:                                                # the car's own programs, not the PC's
+        for f in ("SPAppstoreService.exe", "SPAppstore.exe", "ManifestFile.ini"):
+            os.remove(os.path.join(app, f))
+        shutil.rmtree(os.path.join(app, "qml"))
+        os.makedirs(os.path.join(root, "Windows"))
+        open(os.path.join(root, "Windows", {"3.0": "DDI_SGX.dll", "3.2": "DDI_RGX.dll"}[UNIT]), "w").close()
+    svc = start_service(root) if UNIT else subprocess.Popen([os.path.join(app, "SPAppstoreService.exe"), "--root", root, "--port", str(API_PORT)], **QUIET)
 
     def get(where):
         try:
@@ -129,7 +134,7 @@ def run(certs):
         inst = {i["name"]: i for i in state()["installed"]}
         check("pictures: and keeps it without its repository", get(inst["From VBF"]["icon"])[1] == P["vbf"] and "repo=" not in inst["From VBF"]["icon"], inst)
     finally:
-        stop_services()
+        svc.terminate(); stop_services()
         time.sleep(0.5)
 
     subprocess.call(REPO_TOOL + ["remove", repo, "Lost picture"], **QUIET)

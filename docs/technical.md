@@ -73,7 +73,7 @@ python tools/preview.py --demo   # try it by hand in a window, with made-up repo
 ```
 
 `python tests/screen51.py` opens the screen on the Qt that a unit has, 5.1 (it downloads that once), with the real service:
-does each list show its rows, does Qt complain. Qt 6 is not the same: in 1.1.6-test the list of repositories was empty in a car.
+does each list show its rows, does Qt complain. GitHub's machines cannot start that Qt, so **run it before a release**. Qt 6 is not the same: in 1.1.6-test the list of repositories was empty in a car.
 
 `python tests/strict_build.py`, then `STRICT=1 python tests/selftest.py`: the service made so that it ends where the C code
 does something undefined, such as reading a number from an address that does not fit it.

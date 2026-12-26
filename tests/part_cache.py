@@ -25,7 +25,10 @@ def run(certs):
     names = ["r%d" % i for i in range(6)]
     for i, r in enumerate(names):
         publish(r, entry(0x100 + i, "App %d" % i, 3, versions=[{"version": "2", "versionCode": 2, "url": "o.zip", "size": 9, "sha256": "%064x" % i}]))
-    json.dump({"format": 1, "name": "Updates", "apps": [entry(0xC1, "Homebrew", 99999)]}, open(os.path.join(web, "spappstore.json"), "w"))
+    beta = "beta-" + re.search(r"(?m)^VersionName\s*=\s*[\d.]+-?([a-z0-9-]*)", open(os.path.join(APP, "app.conf"), encoding="utf-8").read()).group(1)
+    for d in ("", beta):                                  # a build of a beta looks there
+        os.makedirs(os.path.join(web, d), exist_ok=True)
+        json.dump({"format": 1, "name": "Updates", "apps": [entry(0xC1, "Homebrew", 99999)]}, open(os.path.join(web, d, "spappstore.json"), "w"))
     os.makedirs(os.path.join(web, "api"))
     json.dump({"items": [{"path": "spappstore.json", "repository_info": {"full_name": "ann/" + r}} for r in names]}, open(os.path.join(web, "api", "search"), "w"))
     serve_repo(web, WEB_PORT, certs)
@@ -60,7 +63,7 @@ def run(certs):
             add_repo("ann/" + r)
         s, log = logged(lambda: job("/api/refresh"))
         first = listed(s)
-        check("refresh: the look for a newer Homebrew is the first thing", "/releases/latest/" in log[0][2] and s["update"]["available"] and max(i for i, x in enumerate(log) if "/releases/" in x[2]) <
+        check("refresh: the look for a newer Homebrew is the first thing", ("/releases/download/beta-" if "-" in s["version"] else "/releases/latest/") in log[0][2] and s["update"]["available"] and max(i for i, x in enumerate(log) if "/releases/" in x[2]) <
               min(i for i, x in enumerate(log) if x[1] == RAW), log)
         check("refresh: six repositories are read over one connection", len(of(log, RAW)) == 6 and len({x[0] for x in of(log, RAW)}) == 1 and len(first) == 6 and first[0] == ("App 0", 3, [2]), (log, first))
         check("refresh: and so are their branches", len([x for x in of(log, GIT) if "/ann/" in x[2]]) == 6 and len({x[0] for x in of(log, GIT)}) == 1 and s["repos"][5]["branches"] == ["main", "dev"], (log, s["repos"][5]))
