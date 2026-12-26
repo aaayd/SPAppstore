@@ -106,10 +106,10 @@ def run(certs):
         for turn in range(6):
             b = bytearray(raw)
             for _ in range(6):
-                b[dice.randrange(28, len(b))] = 0xFF
+                b[dice.randrange(32, len(b))] = 0xFF
             if turn % 2:
                 struct.pack_into("<I", b, 16 + 4 * dice.randrange(2), dice.choice((0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 5000)))
-            struct.pack_into("<I", b, 24, zlib.crc32(bytes(b[28:])))
+            struct.pack_into("<I", b, 24, zlib.crc32(bytes(b[32:])))
             open(os.path.join(data, "discover.bin"), "wb").write(b)
             for n in ("listed.bin", "repos.txt"):
                 open(os.path.join(data, n), "wb").write(good[n])

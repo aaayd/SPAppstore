@@ -175,7 +175,7 @@ static void free_lists(found *f, u32 n)
 }
 
 /* ---- on the disk: the head, the found ones, then all their lists. Only for the build that wrote it, as listed.bin */
-typedef struct { u32 magic, version, size_found, size_item, n, nitems, crc; } head;            /* crc: of what follows */
+typedef struct { u32 magic, version, size_found, size_item, n, nitems, crc, zero; } head;      /* crc: of what follows; zero: so that the pointers after it are at a multiple of 8 */
 #define MAGIC 0x31534944u                             /* "DIS1" */
 #define FILE_MAX (sizeof(head) + FOUND_MAX * (sizeof(found) + LIST_MAX * sizeof(item)))
 
