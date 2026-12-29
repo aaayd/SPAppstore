@@ -47,6 +47,7 @@ import os
 import re
 import shutil
 import socket
+import ssl
 import struct
 import subprocess
 import sys
@@ -151,12 +152,20 @@ def url_allowed(url):
     return u.scheme.lower() == "https" and bool(u.hostname)
 
 
+def trusted():
+    """whom to trust; SSL_CERT_FILE is read here too, as the LibreSSL in Apple's Python takes no notice of it"""
+    context, own = ssl.create_default_context(), os.environ.get("SSL_CERT_FILE", "")
+    if os.path.isfile(own):
+        context.load_verify_locations(own)
+    return context
+
+
 def fetch(url, limit):
     if not url_allowed(url):
         raise Bad("only https:// addresses are allowed: %s" % url)
     req = urllib.request.Request(url, headers={"User-Agent": "SPAppstore-repo-tool", "Accept-Encoding": "identity"})
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=60, context=trusted()) as r:
             data = r.read(limit + 1)
     except urllib.error.HTTPError as e:
         raise Bad("the server answered %d for %s" % (e.code, url))
@@ -182,7 +191,7 @@ def default_branch(url):
         return None
     req = urllib.request.Request("https://github.com/%s.git/info/refs?service=git-upload-pack" % m.group(1), headers={"User-Agent": "SPAppstore-repo-tool"})
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=60, context=trusted()) as r:
             m = re.search(rb"symref=HEAD:refs/heads/([A-Za-z0-9._/-]+)", r.read(2000))
     except OSError:
         return None

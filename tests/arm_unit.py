@@ -39,13 +39,19 @@ SP, LR, PC, CPSR = UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_CPSR
 HEAP, HEAP_SIZE, SHARED, STACKS, STUBS, BACK = 0x20000000, 0x10000000, 0x40000000, 0x50000000, 0x70000000, 0x700FFF00
 STACK_STEP, FENCE, INVALID = 0x00200000, 16, 0xFFFFFFFF
 FOREVER = 0xFFFFFFFF
-k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-for f, res, args in (("CreateFileW", wt.HANDLE, [wt.LPCWSTR, wt.DWORD, wt.DWORD, wt.LPVOID, wt.DWORD, wt.DWORD, wt.HANDLE]), ("ReadFile", wt.BOOL, [wt.HANDLE, wt.LPVOID, wt.DWORD, wt.LPVOID, wt.LPVOID]),
-                     ("WriteFile", wt.BOOL, [wt.HANDLE, wt.LPVOID, wt.DWORD, wt.LPVOID, wt.LPVOID]), ("SetFilePointer", wt.DWORD, [wt.HANDLE, wt.LONG, wt.LPVOID, wt.DWORD]),
-                     ("GetFileSize", wt.DWORD, [wt.HANDLE, wt.LPVOID]), ("FlushFileBuffers", wt.BOOL, [wt.HANDLE]), ("CloseHandle", wt.BOOL, [wt.HANDLE]), ("DeleteFileW", wt.BOOL, [wt.LPCWSTR]),
-                     ("CreateDirectoryW", wt.BOOL, [wt.LPCWSTR, wt.LPVOID]), ("RemoveDirectoryW", wt.BOOL, [wt.LPCWSTR]), ("GetFileAttributesW", wt.DWORD, [wt.LPCWSTR]), ("MoveFileW", wt.BOOL, [wt.LPCWSTR, wt.LPCWSTR]),
-                     ("FindFirstFileW", wt.HANDLE, [wt.LPCWSTR, wt.LPVOID]), ("FindNextFileW", wt.BOOL, [wt.HANDLE, wt.LPVOID]), ("FindClose", wt.BOOL, [wt.HANDLE])):
-    getattr(k32, f).restype, getattr(k32, f).argtypes = res, args
+if os.name == "nt":
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    for f, res, args in (("CreateFileW", wt.HANDLE, [wt.LPCWSTR, wt.DWORD, wt.DWORD, wt.LPVOID, wt.DWORD, wt.DWORD, wt.HANDLE]), ("ReadFile", wt.BOOL, [wt.HANDLE, wt.LPVOID, wt.DWORD, wt.LPVOID, wt.LPVOID]),
+                         ("WriteFile", wt.BOOL, [wt.HANDLE, wt.LPVOID, wt.DWORD, wt.LPVOID, wt.LPVOID]), ("SetFilePointer", wt.DWORD, [wt.HANDLE, wt.LONG, wt.LPVOID, wt.DWORD]),
+                         ("GetFileSize", wt.DWORD, [wt.HANDLE, wt.LPVOID]), ("FlushFileBuffers", wt.BOOL, [wt.HANDLE]), ("CloseHandle", wt.BOOL, [wt.HANDLE]), ("DeleteFileW", wt.BOOL, [wt.LPCWSTR]),
+                         ("CreateDirectoryW", wt.BOOL, [wt.LPCWSTR, wt.LPVOID]), ("RemoveDirectoryW", wt.BOOL, [wt.LPCWSTR]), ("GetFileAttributesW", wt.DWORD, [wt.LPCWSTR]), ("MoveFileW", wt.BOOL, [wt.LPCWSTR, wt.LPCWSTR]),
+                         ("FindFirstFileW", wt.HANDLE, [wt.LPCWSTR, wt.LPVOID]), ("FindNextFileW", wt.BOOL, [wt.HANDLE, wt.LPVOID]), ("FindClose", wt.BOOL, [wt.HANDLE])):
+        getattr(k32, f).restype, getattr(k32, f).argtypes = res, args
+    FindData, last_error, sock_error = wt.WIN32_FIND_DATAW, ctypes.get_last_error, lambda e: e
+else:
+    import pc_files
+    k32 = pc_files.Kernel32()
+    FindData, last_error, sock_error = pc_files.FindData, lambda: k32.error, lambda e: pc_files.SOCKETS.get(e, e)
 
 
 class Crash(Exception):
@@ -85,12 +91,12 @@ class Thread:
 
 class Process:
     def __init__(self, unit, path, real, cmdline):
-        self.unit, self.path, self.name = unit, path, os.path.basename(path)
+        self.unit, self.path, self.name = unit, path, path.split("\\")[-1]
         self.uc = uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         uc.ctl_set_cpu_model(CPUS[unit.ihu])
         uc.reg_write(UC_ARM_REG_C1_C0_2, uc.reg_read(UC_ARM_REG_C1_C0_2) | 0xF << 20)       # the floating-point unit is on
         uc.reg_write(UC_ARM_REG_FPEXC, 0x40000000)
-        exe = open(real, "rb").read()
+        exe = open(real.replace("\\", os.sep), "rb").read()
         pe = struct.unpack_from("<I", exe, 0x3C)[0]
         opt = pe + 24
         entry, self.base, size, self.stack, imports = (struct.unpack_from("<I", exe, opt + o)[0] for o in (16, 28, 56, 72, 104))
@@ -103,7 +109,7 @@ class Process:
         self.names, self.stubs = [], {}
         self.at, self.free, self.given, self.fresh, self.peak, self.now_used = HEAP + 16, {}, {}, [], 0, 0
         self.stacks, self.slots, self.mapped, self.threads, self.stack_peak = [], 0, set(), [], {}
-        self.handles, self.over, self.sock_error, self.statics = {}, False, 0, {}
+        self.handles, self.over, self.sock_error, self.sock_errors, self.statics = {}, False, 0, {}, {}
         self.qt = {"links": {}, "timers": {}, "props": {}, "told": [], "sources": [], "order": [], "tile": None, "notices": []}
         at = self.base + imports
         while self.u32(at + 12):
@@ -250,15 +256,15 @@ def fail(t, code, r=0):
 def last(t, ok, bad=0):
     """what a function of the PC's Windows said, with its error"""
     if not ok:
-        t.error = ctypes.get_last_error()
+        t.error = last_error()
     return ok
 
 
 def real_path(p, a):
     path = p.wstr(a)
     full = p.unit.root + path
-    if not os.path.exists(full) and path.lower().startswith(STORE.lower()):    # of the Store itself the stand-in unit may have only what a test needs
-        mine = os.path.join(HERE, "build", "pkg", path[len(STORE):])
+    if not os.path.exists(full.replace("\\", os.sep)) and path.lower().startswith(STORE.lower()):    # of the Store itself the stand-in unit may have only what a test needs
+        mine = os.path.join(HERE, "build", "pkg", *path[len(STORE):].split("\\"))
         if os.path.exists(mine) and not path.endswith((".tmp", ".pem", "repo.txt", "repos.txt")):
             return mine
     return full
@@ -266,12 +272,12 @@ def real_path(p, a):
 
 def create_file(p, t):
     if p.wstr(p.arg(0)) == "SYS1:":
-        return p.unit.handle(p, "SYS1") if os.path.isfile(p.unit.root + "\\board") else fail(t, 55, INVALID)
+        return p.unit.handle(p, "SYS1") if os.path.isfile(os.path.join(p.unit.root, "board")) else fail(t, 55, INVALID)
     write = p.arg(1) & 0x40000000
     path = p.unit.root + p.wstr(p.arg(0)) if write else real_path(p, p.arg(0))
     h = k32.CreateFileW(path, p.arg(1), p.arg(2), None, p.arg(4), p.arg(5), None)
     if h is None or h == wt.HANDLE(-1).value:
-        return fail(t, ctypes.get_last_error(), INVALID)
+        return fail(t, last_error(), INVALID)
     p.unit.files.add(h)
     return h
 
@@ -306,10 +312,10 @@ def found(p, at, fd):
 
 
 def find_first(p, t):
-    fd = wt.WIN32_FIND_DATAW()
+    fd = FindData()
     h = k32.FindFirstFileW(p.unit.root + p.wstr(p.arg(0)), ctypes.byref(fd))
     if h is None or h == wt.HANDLE(-1).value:
-        return fail(t, ctypes.get_last_error(), INVALID)
+        return fail(t, last_error(), INVALID)
     while fd.cFileName in (".", ".."):                                      # CE does not list these
         if not k32.FindNextFileW(h, ctypes.byref(fd)):
             k32.FindClose(h)
@@ -319,7 +325,7 @@ def find_first(p, t):
 
 
 def find_next(p, t):
-    fd = wt.WIN32_FIND_DATAW()
+    fd = FindData()
     if not k32.FindNextFileW(p.unit.objects[p.arg(0)][1], ctypes.byref(fd)):
         return fail(t, 18)
     found(p, p.arg(1), fd)
@@ -396,7 +402,7 @@ def create_thread(p, t):
 def create_process(p, t):
     path, line = p.wstr(p.arg(0)), p.wstr(p.arg(1)) if p.arg(1) else ""
     real = real_path(p, p.arg(0))
-    if not os.path.isfile(real):
+    if not os.path.isfile(real.replace("\\", os.sep)):
         return fail(t, 2)
     q = p.unit.start(path, real, line)
     p.w32(p.arg(9), p.unit.handle(p, q), p.unit.handle(p, q.threads[0]), 7, 8)
@@ -478,7 +484,7 @@ def late_function(p, t):
 def device(p, t):
     if p.unit.objects.get(p.arg(0)) != "SYS1" or p.arg(1) != 0xF6000011:
         return fail(t, 87)
-    b = open(p.unit.root + "\\board").read()
+    b = open(os.path.join(p.unit.root, "board")).read()
     info = [0] * 58 + [int(b[0]), int(b[2:].strip(), 0)]
     p.w32(p.arg(4), *info)
     p.w32(p.arg(6), 240)
@@ -510,6 +516,10 @@ def sock_fail(p, code):
     return INVALID
 
 
+def winerror(e):
+    return e.winerror if os.name == "nt" else sock_error(e.errno)
+
+
 def address(p, a):
     f, port, ip = struct.unpack("<H2s4s", p.uc.mem_read(a, 8))
     return socket.inet_ntoa(ip), struct.unpack(">H", port)[0]
@@ -517,6 +527,8 @@ def address(p, a):
 
 def new_socket(p, t):
     s = socket.socket()
+    if os.name != "nt":                                                     # a port that was in use a moment ago can be had on Windows as it is
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.setblocking(False)
     return p.unit.handle(p, s)
 
@@ -528,7 +540,7 @@ def connect(p, t):
             return sock_fail(p, 10065)
         ip, port = "127.0.0.1", p.unit.web
     e = s.connect_ex((ip, port))
-    return 0 if not e else sock_fail(p, e)
+    return 0 if not e else sock_fail(p, sock_error(e))
 
 
 def bind(p, t):
@@ -536,7 +548,7 @@ def bind(p, t):
     try:
         sock(p, p.arg(0)).bind((ip, p.unit.port if port == 47110 else port))
     except OSError as e:
-        return sock_fail(p, e.winerror)
+        return sock_fail(p, winerror(e))
     return 0
 
 
@@ -547,11 +559,18 @@ def accept(p, t):
         except BlockingIOError:
             return None
         except OSError as e:
-            return sock_fail(p, e.winerror)
+            return sock_fail(p, winerror(e))
         c.setblocking(False)
         return p.unit.handle(p, c)
     h = p.arg(0)
     return Wait(ready)
+
+
+def other_port(s):
+    try:
+        return s.getpeername()[1]
+    except OSError:                                                         # a Mac does not know it any more once the other side is gone
+        return 0
 
 
 def receive(p, t):
@@ -563,10 +582,10 @@ def receive(p, t):
         except BlockingIOError:
             return None
         except OSError as e:
-            return sock_fail(p, e.winerror)
+            return sock_fail(p, winerror(e))
         p.uc.mem_write(at, b) if b else None
         return len(b)
-    if p.unit.slow and sock(p, h).getpeername()[1] == p.unit.web or p.unit.slow and n > 1000:
+    if p.unit.slow and (n > 1000 or other_port(sock(p, h)) == p.unit.web):
         end = time.monotonic() + 0.02
         return Wait(lambda: ready() if time.monotonic() > end else None)
     r = ready()
@@ -582,13 +601,15 @@ def send(p, t):
         except BlockingIOError:
             return None
         except OSError as e:
-            return sock_fail(p, e.winerror)
+            return sock_fail(p, winerror(e))
     r = ready()
     return Wait(ready) if r is None else r
 
 
 def close_socket(p, t):
-    sock(p, p.arg(0)).close()
+    s = sock(p, p.arg(0))
+    p.sock_errors.pop(s, None)
+    s.close()
     p.unit.objects.pop(p.arg(0))
 
 
@@ -599,6 +620,13 @@ def select_(p, t):
 
     def ready():
         got = select.select(*[[sock(p, h) for h in w] for w in want], 0)
+        if os.name != "nt":                                                 # Windows has a connection that failed in the third set, others in the second
+            for s in list(got[1]):
+                e = s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)        # it can be asked for only once
+                if e:
+                    p.sock_errors[s] = e
+                    got[1].remove(s)
+                    got[2].append(s)
         if not any(got):
             return None
         for s, w, g in zip(sets, want, got):
@@ -615,7 +643,8 @@ def self_ms(s, us):
 
 
 def sock_option(p, t):
-    p.w32(p.arg(3), sock(p, p.arg(0)).getsockopt(socket.SOL_SOCKET, socket.SO_ERROR))
+    s = sock(p, p.arg(0))
+    p.w32(p.arg(3), sock_error(p.sock_errors.pop(s, 0) or s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)))
     return 0
 
 
@@ -641,7 +670,7 @@ def nstring(p, t):
 
 def arbiter(p, t, line):
     """the unit's app manager; a test plays it with a file, as for the service made for the PC (core/platform/unit_pc.c)"""
-    path = p.unit.root + "\\arbiter"
+    path = os.path.join(p.unit.root, "arbiter")
     if not os.path.exists(path):
         return -1
 
@@ -859,6 +888,10 @@ class Unit:
         self.log.append(line)
         if not self.quiet:
             print("%s: %s" % (p.name, line), flush=True)
+
+    def file(self, path):
+        """where a file of the unit is on this PC"""
+        return self.root + path.replace("\\", os.sep)
 
     def handle(self, p, o):
         self.objects[self.next] = o

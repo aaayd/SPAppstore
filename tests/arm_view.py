@@ -29,7 +29,7 @@ def check(what, ok, more=""):
 
 def unit(ihu, folder, **more):
     root = tempfile.mkdtemp(dir=folder)
-    for d in ("HDD3\\Qt\\0x000000C1\\app", "SD", "Windows"):
+    for d in (os.path.join("HDD3", "Qt", "0x000000C1", "app"), "SD", "Windows"):
         os.makedirs(os.path.join(root, d))
     open(os.path.join(root, "Windows", arm_unit.DRIVERS[ihu]), "w").close()
     if ihu == "3.2":
@@ -93,20 +93,20 @@ def screen(ihu, folder):
     post("/api/notify/duration?step=3")
     u.run(10, until=lambda: len(told) > 1)
     check("IHU %s: the duration that is chosen goes to the unit with the next one, under a new number" % ihu, len(told) == 2 and told[1]["numbers"][3] == 3 and told[1]["id"] == 2, told)
-    mark = u.root + "\\HDD3\\Qt\\0x000000C1\\data\\notify-step"
+    mark = u.file("\\HDD3\\Qt\\0x000000C1\\data\\notify-step")
     u.run(5, until=lambda: not os.path.exists(mark))
     check("IHU %s: the safety mark is gone a moment later" % ihu, not os.path.exists(mark))
     v.qt["told"] = []
     post("/api/notify?what=all&on=0")
     u.run(5, until=lambda: v.qt["told"])
     check("IHU %s: switched off, it is taken away again" % ihu, "requestDiscardNotification 2" in v.qt["told"], v.qt["told"])
-    os.makedirs(u.root + "\\UH1")
-    open(u.root + "\\UH1\\homebrew_recovery", "w").close()
+    os.makedirs(u.file("\\UH1"))
+    open(u.file("\\UH1\\homebrew_recovery"), "w").close()
     r = post("/api/notify?what=all&on=1")
     u.run(3)
     check("IHU %s: with the recovery stick in they cannot be switched on, and the unit is given nothing" % ihu, "recovery stick" in r and len(told) == 2, (r, told))
-    os.remove(u.root + "\\UH1\\homebrew_recovery")
-    os.rmdir(u.root + "\\UH1")
+    os.remove(u.file("\\UH1\\homebrew_recovery"))
+    os.rmdir(u.file("\\UH1"))
     for i in range(40):
         change(2 + i % 3)
     u.run(1)
@@ -131,10 +131,11 @@ def screen(ihu, folder):
         main = v.threads[0]
         u.run(20, until=lambda: main.inside == "exec")
         u.run(1)
+        u.run(5, until=lambda: main.inside == "exec")                       # it can be in the middle of a timer just now
         check("IHU %s: without %s it still opens" % (ihu, missing), had and main.inside == "exec" and "show" in v.qt["told"], (had, v.qt["told"], u.log[-4:]))
     u = unit(ihu, folder)
-    open(u.root + "\\HDD3\\homebrew", "w").close()                          # in the way of the folder for the logs
-    os.makedirs(u.root + "\\HDD3\\Qt\\0x000000C1\\data\\view.log")
+    open(u.file("\\HDD3\\homebrew"), "w").close()                          # in the way of the folder for the logs
+    os.makedirs(u.file("\\HDD3\\Qt\\0x000000C1\\data\\view.log"))
     v = u.open_store()
     main = v.threads[0]
     u.run(20, until=lambda: main.inside == "exec" and says(u, "listening on"))
@@ -190,7 +191,7 @@ int ihu_main(void)
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    with tempfile.TemporaryDirectory(**({"ignore_cleanup_errors": True} if sys.version_info >= (3, 10) else {})) as tmp:
         for ihu in sys.argv[1:] or ("3.0", "3.2", "faults"):
             if ihu == "faults":
                 faults(tmp)

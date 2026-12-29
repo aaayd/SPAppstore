@@ -28,7 +28,7 @@ class Arbiter(threading.Thread):
             open(self.file, "w").close()
             there = os.path.isdir(os.path.join(self.root, "HDD3", "Qt", pid, "app"))
             self.asked.append((int(kind), pid, there))
-            zpath = self.root + path
+            zpath = self.root + path.replace("\\", os.sep)
             if kind == "2" and self.act != "refuse":       # an uninstall: no path, the whole folder goes
                 folder = os.path.dirname(os.path.join(self.root, "HDD3", "Qt", pid, "app"))
                 if self.on_self and pid == "0x000000C1":

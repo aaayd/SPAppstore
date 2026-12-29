@@ -21,7 +21,8 @@ def run(certs):
     # --- the repository maker's own round: try it with the real service, add and remove an app ---
     clean = os.path.join(WORK, "clean-repo")
     shutil.copytree(repo, clean)
-    check("repo tool: `test` installs the repository's apps with the real service", subprocess.call(REPO_TOOL + ["test", clean], **QUIET) == 0)
+    if os.name == "nt":                                 # it needs the PC service, which is a program for Windows
+        check("repo tool: `test` installs the repository's apps with the real service", subprocess.call(REPO_TOOL + ["test", clean], **QUIET) == 0)
     second = make_pkg(os.path.join(WORK, "second"), 0x00000020, "Second App", 100)
     subprocess.check_call(REPO_TOOL + ["add", clean, second, "--summary", "x" * 300], **QUIET)
     names = sorted(os.listdir(os.path.join(clean, "packages")))
