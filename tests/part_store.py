@@ -203,6 +203,7 @@ def run(certs):
 
         # --- update keeps the app's data ---------------------------------------------------
         open(os.path.join(target, "data", "settings.ini"), "w").write("keep me")
+        in_use = hold(os.path.join(target, "data", "settings.ini"))                # so the data cannot be moved: it has to stay where it is
         hello2 = make_pkg(os.path.join(WORK, "hello-2"), 0x00000010, "Hello Test", 200, {"new-file.bin": os.urandom(70000)})
         subprocess.check_call(REPO_TOOL + ["add", repo, hello2, "--version", "2.0.0"], **QUIET)
         s = job("/api/refresh")
@@ -211,7 +212,8 @@ def run(certs):
         err = install("Hello Test", 3)                   # this time through the chunked repository
         check("update succeeds", err == "", err)
         check("updated files are byte-identical to the new package", tree_hash(os.path.join(target, "app")) == tree_hash(hello2))
-        check("the app's data survived the update", open(os.path.join(target, "data", "settings.ini")).read() == "keep me")
+        in_use.close()
+        check("the app's data survived the update, also while it is in use", open(os.path.join(target, "data", "settings.ini")).read() == "keep me")
 
         # --- the record survives a restart of the service ----------------------------------
         svc.terminate(); svc.wait()
