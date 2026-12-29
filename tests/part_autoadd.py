@@ -23,14 +23,19 @@ def run(certs):
         end = time.time() + limit
         while True:
             s = api("/api/state")
-            if time.time() > end or (len(s["repos"]) == n and not s["job"]["running"] and not s["discover"]["looking"] and all(r["loaded"] or r["error"] for r in s["repos"])):
+            if time.time() > end or (len(s["repos"]) == n and not s["job"]["running"] and not s["discover"]["looking"] and all(r["loaded"] or r["error"] or not r["on"] for r in s["repos"])):
                 return s
             time.sleep(0.1)
 
     def quiet():
         """after everything that was begun has ended"""
-        settled(-1, 2)
-        return api("/api/state")
+        settled(-1, 2)                                      # some of it begins a moment later
+        end = time.time() + 40
+        while True:
+            s = api("/api/state")
+            if time.time() > end or not (s["job"]["running"] or s["discover"]["looking"]):
+                return s
+            time.sleep(0.1)
 
     def again():
         nonlocal svc
