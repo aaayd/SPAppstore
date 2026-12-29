@@ -11,6 +11,7 @@
 #include "store/internal.h"
 
 #define MOST 16u
+#define WAS_HANS "zh-CN"                               /* what zh-Hans was called in 1.7. An update leaves that file behind */
 #define FILE_MAX (256u * 1024u)
 
 static struct { char id[12], name[40]; int own; } g_lang[MOST];
@@ -45,7 +46,7 @@ static void look_one(void *ctx, const char *file, int isdir)
   js_node *j;
   if (isdir || n < 7 || n - 5 >= sizeof id || !st_ieq(file + n - 5, ".json")) return;
   st_copy(id, n - 4, file);
-  if (!id_ok(id) || st_eq(id, "en") || find(id) >= 0) return;
+  if (!id_ok(id) || st_eq(id, "en") || find(id) >= 0 || (!*(int *)ctx && st_eq(id, WAS_HANS))) return;
   if (g_n == MOST) { pl_log("languages: there are more than %u", MOST); return; }
   lang_path(path, sizeof path, id, *(int *)ctx);
   t = pl_read_all(path, &size, FILE_MAX);
@@ -74,6 +75,7 @@ void language_load(void)
   t = pl_read_all(path, &n, sizeof g_id - 1);
   g_id[0] = 0;
   if (t && (st_eq(t, "en") || (id_ok(t) && find(t) >= 0))) st_copy(g_id, sizeof g_id, t);
+  else if (t && st_eq(t, WAS_HANS) && find("zh-Hans") >= 0) st_copy(g_id, sizeof g_id, "zh-Hans");
   pl_free(t);
   pl_log("language: %s, %u besides English", g_id[0] ? g_id : "automatic", g_n);
 }

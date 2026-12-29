@@ -30,12 +30,12 @@ def run(certs):
     try:
         now, there = begin()
         check("language: nothing chosen, that is the unit's own", now == "" and not os.path.exists(kept), now)
-        check("language: those that come with Homebrew are found", there == {"pl": "Polski", "zh-CN": "\u7b80\u4f53\u4e2d\u6587"}, there)
+        check("language: those that come with Homebrew are found", there == {"pl": "Polski", "zh-Hans": "\u7b80\u4f53\u4e2d\u6587", "zh-Hant": "\u7e41\u9ad4\u4e2d\u6587"}, there)
         check("language: its words come as they are in the file", words("pl") == real)
         check("language: one that is not there", words("xx") == 404 and words("..%5C..%5Cdata") == 404 and not choose("xx") and state()["language"] == "")
-        check("language: one is chosen", choose("zh-CN") and state()["language"] == "zh-CN" and open(kept).read() == "zh-CN")
+        check("language: one is chosen", choose("zh-Hans") and state()["language"] == "zh-Hans" and open(kept).read() == "zh-Hans")
         end()
-        check("language: and it is kept", begin()[0] == "zh-CN")
+        check("language: and it is kept", begin()[0] == "zh-Hans")
         check("language: English can be chosen, whatever the unit speaks", choose("en") and state()["language"] == "en")
         end()
         check("language: that is kept too", begin()[0] == "en")
@@ -43,11 +43,19 @@ def run(certs):
         choose("pl")
         end()
 
+        # from 1.7, where Simplified Chinese was zh-CN: an update does not delete the file
+        shutil.copy(os.path.join(ours, "zh-Hans.json"), os.path.join(ours, "zh-CN.json"))
+        open(kept, "w").write("zh-CN")
+        now, there = begin()
+        check("language: the choice of 1.7 goes on under the new name, and the old file is not listed", now == "zh-Hans" and sorted(there) == ["pl", "zh-Hans", "zh-Hant"], (now, there))
+        choose("pl")
+        end()
+
         os.makedirs(own)
         for name, text in (("pl", '{"name": "Mine", "words": {"Apps": "Moje"}}'), ("de", '{"name": "Deutsch", "words": {}}'), ("en", '{"name": "Other", "words": {}}'), ("fr", '{"name": "Fran'), ("it", '{"name": "Italiano"}'), ("es", ""), ("much-too-long-a-name", '{"name": "Long", "words": {}}'), ("n0", '{"name": "Digit", "words": {}}')):
             open(os.path.join(own, name + ".json"), "w").write(text)
         now, there = begin()
-        check("language: the user's own file goes before ours, and files that are none are left out", there == {"pl": "Mine", "de": "Deutsch", "zh-CN": "\u7b80\u4f53\u4e2d\u6587"}, there)
+        check("language: the user's own file goes before ours, and files that are none are left out", there == {"pl": "Mine", "de": "Deutsch", "zh-Hans": "\u7b80\u4f53\u4e2d\u6587", "zh-Hant": "\u7e41\u9ad4\u4e2d\u6587"}, there)
         check("language: with the user's words", now == "pl" and words("pl")["words"] == {"Apps": "Moje"}, now)
         choose("de")
         end()
