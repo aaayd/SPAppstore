@@ -40,8 +40,9 @@ To find apps, open **Repositories** and press **Discover**: it lists public repo
 **Add repositories automatically**, on the same tab and in the settings, adds everything Discover finds, whenever Homebrew is opened. It is off
 as shipped, and installs nothing. A repository you remove is not added again.
 
-On the **Apps** tab, tap every app you want: they are downloaded and installed one after the other, and each shows how far it is.
-When two or more apps have a newer version, **Update all** on the **Apps** and **Installed** tabs updates them one after the other. You can
+On the **Apps** tab, tap the button of every app you want: they are downloaded and installed one after the other, and each shows how far it is. A tap on the app itself opens its page: what is new, and what its author
+wrote and shows about it.
+When two or more apps have a newer version, **Update all** in the **Apps** section updates them one after the other. You can
 go on using Homebrew meanwhile.
 
 **Update in the background** in the settings does that by itself when the car starts, for Homebrew too. It is off as shipped, begins with a
@@ -86,6 +87,7 @@ has the rules and a C file that does it for you.
 * [Updating the app](docs/updating.md)
 * [Updates in the background](docs/background.md)
 * [What Homebrew shares, if you say yes](docs/telemetry.md): the full list, and what is never sent
+* [Translating Homebrew](docs/translating.md), or adding a language of your own
 * [Automatic builds and releases](docs/releasing.md)
 * [Technical notes](docs/technical.md): how it works, what is tested and what is still open
 

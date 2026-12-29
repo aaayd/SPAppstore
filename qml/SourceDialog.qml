@@ -8,6 +8,7 @@ Rectangle {
     property var store                            // Store.qml: the state, and what can be asked of it
     property real u: store.u
     property var list: []
+    property string said: ""
     property bool mixed: false                    // not all of them are the same app
     property int from: -1                         // the repository that the installed one came from
 
@@ -19,9 +20,9 @@ Rectangle {
         mixed = false
         for (i = 1; i < list.length; i++) if (list[i].name.toLowerCase() !== list[0].name.toLowerCase()) mixed = true
         from = inst && offer.app.state !== "conflict" ? store.sourceOf(inst) : -1
-        about.text = mixed ? "These are different apps with the same ID. The unit can only have one of them."
-                   : from >= 0 ? inst.name + " " + inst.version + " is installed from " + store.repoText(store.repos[from]) + ", and gets its updates from there."
-                   : offer.app.name + " is in " + list.length + " of your repositories. It gets its updates from the one you choose."
+        said = mixed ? "These are different apps with the same ID. The unit can only have one of them."
+             : from >= 0 ? inst.name + " " + inst.version + " is installed from " + store.repoText(store.repos[from]) + ", and gets its updates from there."
+             : offer.app.name + " is in " + list.length + " of your repositories. It gets its updates from the one you choose."
         visible = true
         rows.positionViewAtBeginning()
     }
@@ -33,9 +34,9 @@ Rectangle {
         radius: 28 * u; color: M.dialog
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Text { id: title; x: 28 * u; y: 24 * u; width: parent.width - 56 * u; elide: Text.ElideRight
-               text: sources.mixed ? "Which app?" : "Which repository?"; color: M.text; font.pixelSize: 34 * u }
+               text: tr(sources.mixed ? "Which app?" : "Which repository?"); color: M.text; font.pixelSize: 34 * u }
         Text { id: about; anchors.top: title.bottom; anchors.topMargin: 8 * u; x: 28 * u; width: parent.width - 56 * u; wrapMode: Text.Wrap
-               textFormat: Text.PlainText; color: M.text2; font.pixelSize: 23 * u }
+               text: tr(sources.said); textFormat: Text.PlainText; color: M.text2; font.pixelSize: 23 * u }
         ListView {
             id: rows
             anchors.top: about.bottom; anchors.topMargin: 16 * u; anchors.bottom: close.top; anchors.bottomMargin: 16 * u

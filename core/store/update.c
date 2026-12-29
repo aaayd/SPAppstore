@@ -29,10 +29,18 @@ static void upath(char *out, u32 cap, const char *name)
   st_fmt(out, cap, "%s\\update%s%s", g_st.data_dir, name[0] ? "\\" : "", name);
 }
 
+static int same_size(const char *a, const char *b)
+{
+  pl_file f = pl_open(a, 0), g = pl_open(b, 0);
+  int same = f && g && pl_size(f) == pl_size(g);
+  pl_close(f); pl_close(g);
+  return same;
+}
+
 static int same_file(const char *a, const char *b)
 {
   char ha[65], hb[65];
-  if (!pl_exists(a) || !pl_exists(b)) return 0;
+  if (!same_size(a, b)) return 0;                     /* also if one is not there */
   sha256_hex_file(a, ha);
   sha256_hex_file(b, hb);
   return ha[0] && st_eq(ha, hb);

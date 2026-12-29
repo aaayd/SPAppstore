@@ -14,232 +14,293 @@ Rectangle {
 
     visible: false
     opacity: store.compact ? 0 : 1                // the small tile shows its summary, and the page is back after it
-    color: M.surface
+    color: "transparent"
     signal channelAsked()
     signal logDaysAsked()
+    signal languageAsked()
     signal reportAsked()
-    function open() { before = store.notice; flick.contentY = 0; visible = true }
-    function close() { visible = false }
+    function open(button) { before = store.notice; flick.contentY = 0; way.open(button) }
+    function close() { way.close() }
+    Unfold { id: way; page: settings }
     function flip(on, path) { store.act(path + "on=" + (on ? "0" : "1")) }
 
     MouseArea { anchors.fill: parent }            // nothing gets through to what is below
-    Item {
-        id: top
-        width: parent.width; height: (store.widget ? 76 : 96) * u
-        StoreButton {
-            u: settings.u
-            x: 12 * u; anchors.verticalCenter: parent.verticalCenter; width: 72 * u; height: 72 * u; kind: "icon"
-            icon: "icon-back.png"; label: "Close"
-            onClicked: settings.close()
-        }
-        Text { x: 100 * u; anchors.verticalCenter: parent.verticalCenter; text: "Settings"; color: M.text; font.pixelSize: (store.widget ? 32 : 38) * u }
+    Rectangle {                                   // the button, that becomes the page
+        id: sheet
+        property real size: way.from ? way.from.size : 0
+        x: way.from ? way.between(way.from.x, 0) : 0; y: way.from ? way.between(way.from.y, 0) : 0
+        width: way.from ? way.between(size, settings.width) : settings.width; height: way.from ? way.between(size, settings.height) : settings.height
+        radius: way.shown < 1 ? size / 2 * (1 - way.shown) + 28 * u * Math.min(1, 6 * (1 - way.shown)) * way.shown : 0
+        color: M.surface; opacity: way.from ? 1 : way.shown
+        Rectangle { anchors.fill: parent; radius: parent.radius; color: M.card; opacity: 1 - way.shown }
     }
-    Rectangle {                                   // a choice that could not be kept says so here: the page below is out of sight
-        id: trouble
-        property bool there: store.notice !== "" && store.notice !== settings.before
-        visible: there
-        anchors.top: top.bottom
-        x: 20 * u; width: parent.width - 40 * u; height: there ? troubleText.height + 28 * u : 0; radius: 20 * u; color: M.infoCard
-        Text {
-            id: troubleText
-            x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48 * u; wrapMode: Text.Wrap; textFormat: Text.PlainText
-            text: store.notice; color: M.onInfoCard; font.pixelSize: 22 * u
-        }
-    }
-    Rectangle {                                   // how far down
-        visible: flick.contentHeight > flick.height + 1
-        anchors.right: parent.right; anchors.rightMargin: 6 * u; width: 6 * u; radius: 3 * u; color: M.line
-        height: flick.height * flick.height / Math.max(1, flick.contentHeight)
-        y: flick.y + (flick.height - height) * Math.max(0, Math.min(1, flick.contentY / Math.max(1, flick.contentHeight - flick.height)))
-    }
-    Flickable {
-        id: flick
-        objectName: "settingsList"
-        anchors.top: trouble.bottom; anchors.topMargin: trouble.there ? 14 * u : 0; anchors.bottom: parent.bottom
-        x: 20 * u; width: parent.width - 40 * u; clip: true
-        contentWidth: width; contentHeight: body.height + 28 * u; boundsBehavior: Flickable.StopAtBounds
-        Column {
-            id: body
-            width: parent.width; spacing: (store.widget ? 20 : 28) * u
+    Item {                                        // nothing of the page is seen beside the sheet while that grows
+        x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height; clip: way.shown < 1
+        Item {
+            x: -sheet.x; y: -sheet.y; width: settings.width; height: settings.height
+            Item {
+                id: top
+                width: parent.width; height: (store.widget ? 76 : 96) * u; opacity: way.part(0)
+                StoreButton {
+                    u: settings.u
+                    x: 12 * u; anchors.verticalCenter: parent.verticalCenter; width: 72 * u; height: 72 * u; kind: "icon"
+                    icon: "icon-back.png"; label: "Close"
+                    onClicked: settings.close()
+                }
+                Text { x: gear.x + gear.width + 14 * u; anchors.verticalCenter: parent.verticalCenter; text: tr("Settings"); color: M.text; font.pixelSize: (store.widget ? 32 : 38) * u }
+            }
+            Rectangle {                                   // a choice that could not be kept says so here: the page below is out of sight
+                id: trouble
+                property bool there: store.notice !== "" && store.notice !== settings.before
+                visible: there
+                anchors.top: top.bottom
+                x: 20 * u; width: parent.width - 40 * u; height: there ? troubleText.height + 28 * u : 0; radius: 20 * u; color: M.infoCard
+                Text {
+                    id: troubleText
+                    x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48 * u; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    text: tr(store.notice); color: M.onInfoCard; font.pixelSize: 22 * u
+                }
+            }
+            Rectangle {                                   // how far down
+                visible: flick.contentHeight > flick.height + 1; opacity: way.part(4)
+                anchors.right: parent.right; anchors.rightMargin: 6 * u; width: 6 * u; radius: 3 * u; color: M.line
+                height: flick.height * flick.height / Math.max(1, flick.contentHeight)
+                y: flick.y + (flick.height - height) * Math.max(0, Math.min(1, flick.contentY / Math.max(1, flick.contentHeight - flick.height)))
+            }
+            Flickable {
+                id: flick
+                objectName: "settingsList"
+                anchors.top: trouble.bottom; anchors.topMargin: trouble.there ? 14 * u : 0; anchors.bottom: parent.bottom
+                x: 20 * u; width: parent.width - 40 * u; clip: true
+                contentWidth: width; contentHeight: body.height + 28 * u; boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: body
+                    y: 60 * u * (1 - way.part(1)); width: parent.width; spacing: (store.widget ? 20 : 28) * u
 
-            SettingGroup {
-                u: settings.u; title: "Updates"
-                visible: store.upd.canBeta === true || store.back !== null
-                SettingRow {                      // Homebrew's own updates: the releases, or a beta branch
-                    u: settings.u
-                    visible: store.upd.canBeta === true
-                    title: "Updates from: " + (store.upd.channel ? store.upd.channel + " (beta)" : "Releases")
-                    about: store.upd.channel ? "Betas are not tried in a car first, and may not work." : "Change this to try a beta of Homebrew."
-                    button: "Change"; active: store.online && !store.busy
-                    onClicked: settings.channelAsked()
-                }
-                SettingRow {                      // apps and Homebrew, when the car starts (core/store/background.c)
-                    u: settings.u
-                    visible: store.back !== null
-                    title: "Update in the background"
-                    about: store.backText()
-                    on: store.back !== null && store.back.state !== "off"; active: store.online
-                    onClicked: { if (on) store.act("/api/background?on=0"); else store.backAsk() }
-                }
-            }
-            SettingGroup {                        // core/store/notify.c
-                u: settings.u; title: "Notifications"
-                visible: store.notify !== null
-                SettingRow {
-                    u: settings.u
-                    title: "Show notifications"
-                    about: settings.tells.why ? "Switched off to be safe. " + settings.tells.why : "In the car's own notifications."
-                    on: settings.tells.all === true; active: store.online
-                    onClicked: settings.flip(on, "/api/notify?what=all&")
-                }
-                SettingRow {
-                    u: settings.u; sub: true
-                    visible: settings.tells.all === true
-                    title: "Installs and updates"
-                    about: "Each app while it downloads, and when it is ready."
-                    on: settings.tells.updating === true; active: store.online
-                    onClicked: settings.flip(on, "/api/notify?what=updating&")
-                }
-                SettingRow {
-                    u: settings.u; sub: true
-                    visible: settings.tells.all === true
-                    title: "Updates ready"
-                    about: "When there are newer versions of your apps."
-                    on: settings.tells.ready === true; active: store.online
-                    onClicked: settings.flip(on, "/api/notify?what=ready&")
-                }
-                SettingRow {
-                    u: settings.u; sub: true
-                    visible: settings.tells.all === true
-                    title: "New apps"
-                    about: "When one of your repositories has a new app."
-                    on: settings.tells.apps === true; active: store.online
-                    onClicked: settings.flip(on, "/api/notify?what=apps&")
-                }
-                SettingRow {
-                    u: settings.u; sub: true
-                    visible: settings.tells.all === true
-                    title: "New repositories"
-                    about: "Discover looks for them once a day."
-                    on: settings.tells.repos === true; active: store.online
-                    onClicked: settings.flip(on, "/api/notify?what=repos&")
-                }
-                SettingSlider {
-                    u: settings.u
-                    visible: settings.tells.all === true && settings.tells.duration !== undefined
-                    title: "Notification duration"
-                    about: "How long one stays. Let go to see one."
-                    value: settings.tells.duration !== undefined ? settings.tells.duration : 2; names: ["Short", "Medium", "Long", "Extra long"]; active: store.online
-                    onPicked: store.act("/api/notify/duration?step=" + step)
-                }
-            }
-            SettingGroup {
-                u: settings.u; title: "Apps"
-                SettingRow {
-                    u: settings.u
-                    title: "Ask before installing apps"
-                    about: "Shows a warning at the first app from each repository, every time Homebrew starts."
-                    on: store.installAsk; active: store.online
-                    onClicked: { store.trusted = {}; settings.flip(on, "/api/ask?what=install&") }
-                }
-                SettingRow {
-                    u: settings.u
-                    visible: settings.s.uninstallAsk !== undefined
-                    title: "Ask before uninstalling apps"
-                    about: "Uninstalling deletes the app and its saved data."
-                    on: store.uninstallAsk; active: store.online
-                    onClicked: settings.flip(on, "/api/ask?what=uninstall&")
-                }
-                SettingRow {
-                    u: settings.u
-                    visible: settings.s.details !== undefined
-                    title: "Show app details"
-                    about: "Tap an app to see its size, IHU versions, ID, package address and more."
-                    on: store.details; active: store.online
-                    onClicked: settings.flip(on, "/api/details?")
-                }
-            }
-            SettingGroup {
-                u: settings.u; title: "Repositories"
-                visible: store.canAuto || store.discover !== null
-                SettingRow {                      // the same switch is on the Repositories tab
-                    u: settings.u
-                    visible: store.canAuto
-                    title: "Add repositories automatically"
-                    about: "Everything Discover finds is added. One you remove stays away."
-                    on: store.autoAdd; active: store.online
-                    onClicked: settings.flip(on, "/api/auto-add?")
-                }
-                SettingRow {
-                    u: settings.u
-                    visible: store.discover !== null
-                    title: "Ask before adding repositories"
-                    about: "Shows a warning before one from Discover is added."
-                    on: store.addAsk; active: store.online
-                    onClicked: settings.flip(on, "/api/ask?what=add&")
-                }
-            }
-            SettingGroup {
-                u: settings.u; title: "This car"
-                SettingRow {                      // only where the hardware leaves the version open
-                    u: settings.u
-                    visible: store.ihuOpen
-                    title: "IHU version: " + (settings.s.ihu ? settings.s.ihu.replace(", ", " or ") : "not known")
-                    about: "This car's hardware does not say which one it is."
-                    button: "Change IHU"; active: store.online
-                    onClicked: { settings.close(); store.ihuAsk = true }      // the question is on the page below
-                }
-                SettingRow {
-                    u: settings.u
-                    title: "Override IHU checks"
-                    about: "Lets you install apps that are not made for this IHU. They may not work."
-                    on: settings.s.ihuAny === true; active: store.online
-                    onClicked: settings.flip(on, "/api/ihu-any?")
-                }
-            }
-            SettingGroup {                        // core/store/telemetry.c
-                u: settings.u; title: "Privacy"
-                visible: store.telemetry !== null
-                SettingRow {
-                    u: settings.u
-                    title: "Share car metrics"
-                    about: { var t = store.telemetry, s = t ? t.state : ""
-                             return t && t.preview ? "About this IHU and car. This test version sends nothing yet."
-                                  : t && t.on && s === "sent" ? "Sent. Not sent again, unless we change what we ask for."
-                                  : t && t.on && s === "failed" ? "They could not be sent. The next version of Homebrew tries again."
-                                  : t && t.on && s === "waiting" ? "Sent as soon as there is an internet connection."
-                                  : "Helps us improve Homebrew. About this IHU and car, never the VIN or your location." }
-                    on: store.telemetry !== null && store.telemetry.on; active: store.online
-                    onClicked: settings.flip(on, "/api/telemetry?")
-                }
-                SettingRow {
-                    u: settings.u
-                    title: "What is shared"
-                    about: "Shows the whole report, word for word."
-                    button: "Show"; active: store.online
-                    onClicked: settings.reportAsked()
-                }
-            }
-            SettingGroup {
-                u: settings.u; title: "Storage"
-                SettingRow {
-                    u: settings.u
-                    visible: settings.s.logDays !== undefined
-                    title: "Delete old logs"
-                    about: "Logs of homebrew apps on the unit go after this time."
-                    button: settings.s.logDays ? store.count(settings.s.logDays, "day") : "Never"; active: store.online
-                    onClicked: settings.logDaysAsked()
-                }
-                SettingRow {
-                    u: settings.u
-                    title: "Clear cache and logs"
-                    about: "Deletes the saved app lists, the pictures and the logs of homebrew apps."
-                    button: "Clear"; active: store.online && !store.busy
-                    onClicked: store.ask("Clear cache and logs?", "The saved app lists, the repositories Discover found and the app pictures are deleted, then read again. That needs an internet connection: without one the Apps tab stays empty.\n\n"
-                                         + "The logs of homebrew apps on the unit are deleted for good, apart from any that are being written right now.\n\n"
-                                         + "Your repositories, installed apps and settings stay.", "/api/cache/clear", "", "Clear")
+                    SettingGroup {
+                        u: settings.u; title: "Language"
+                        visible: !!settings.s.languages && settings.s.languages.length > 0
+                        SettingRow {                      // core/store/language.c; it says so in English too, for whoever ends up in the wrong one
+                            u: settings.u
+                            title: tr("Language") + (store.language !== "en" ? " / Language" : "")
+                            about: { var l = settings.s.languages, name = "English"
+                                     for (var i = 0; l && i < l.length; i++) if (l[i].id === store.language) name = l[i].name
+                                     return settings.s.language === "" ? tr("Automatic") + ": " + name : name }
+                            button: "Change"; active: store.online
+                            onClicked: settings.languageAsked()
+                        }
+                    }
+                    SettingGroup {
+                        opacity: way.part(1)
+                        u: settings.u; title: "Updates"
+                        visible: store.upd.canBeta === true || store.back !== null
+                        SettingRow {                      // Homebrew's own updates: the releases, or a beta branch
+                            u: settings.u
+                            visible: store.upd.canBeta === true
+                            title: "Updates from: " + (store.upd.channel ? store.upd.channel + " (beta)" : "Releases")
+                            about: store.upd.channel ? "Betas are not tried in a car first, and may not work." : "Change this to try a beta of Homebrew."
+                            button: "Change"; active: store.online && !store.busy
+                            onClicked: settings.channelAsked()
+                        }
+                        SettingRow {                      // apps and Homebrew, when the car starts (core/store/background.c)
+                            u: settings.u
+                            visible: store.back !== null
+                            title: "Update in the background"
+                            about: store.backText()
+                            on: store.back !== null && store.back.state !== "off"; active: store.online
+                            onClicked: { if (on) store.act("/api/background?on=0"); else store.backAsk() }
+                        }
+                    }
+                    SettingGroup {                        // core/store/notify.c
+                        opacity: way.part(2)
+                        u: settings.u; title: "Notifications"
+                        visible: store.notify !== null
+                        SettingRow {
+                            u: settings.u
+                            title: "Show notifications"
+                            about: settings.tells.why ? "Switched off to be safe. " + settings.tells.why : "In the car's own notifications."
+                            on: settings.tells.all === true; active: store.online
+                            onClicked: settings.flip(on, "/api/notify?what=all&")
+                        }
+                        SettingRow {
+                            u: settings.u; sub: true
+                            visible: settings.tells.all === true
+                            title: "Installs and updates"
+                            about: "Each app while it downloads, and when it is ready."
+                            on: settings.tells.updating === true; active: store.online
+                            onClicked: settings.flip(on, "/api/notify?what=updating&")
+                        }
+                        SettingRow {
+                            u: settings.u; sub: true
+                            visible: settings.tells.all === true
+                            title: "Updates ready"
+                            about: "When there are newer versions of your apps."
+                            on: settings.tells.ready === true; active: store.online
+                            onClicked: settings.flip(on, "/api/notify?what=ready&")
+                        }
+                        SettingRow {
+                            u: settings.u; sub: true
+                            visible: settings.tells.all === true
+                            title: "New apps"
+                            about: "When one of your repositories has a new app."
+                            on: settings.tells.apps === true; active: store.online
+                            onClicked: settings.flip(on, "/api/notify?what=apps&")
+                        }
+                        SettingRow {
+                            u: settings.u; sub: true
+                            visible: settings.tells.all === true
+                            title: "New repositories"
+                            about: "Discover looks for them once a day."
+                            on: settings.tells.repos === true; active: store.online
+                            onClicked: settings.flip(on, "/api/notify?what=repos&")
+                        }
+                        SettingSlider {
+                            u: settings.u
+                            visible: settings.tells.all === true && settings.tells.duration !== undefined
+                            title: "Notification duration"
+                            about: "How long one stays. Let go to see one."
+                            value: settings.tells.duration !== undefined ? settings.tells.duration : 2; names: ["Short", "Medium", "Long", "Extra long"]; active: store.online
+                            onPicked: store.act("/api/notify/duration?step=" + step)
+                        }
+                    }
+                    SettingGroup {
+                        opacity: way.part(3)
+                        u: settings.u; title: "Apps"
+                        SettingRow {
+                            u: settings.u
+                            title: "Ask before installing apps"
+                            about: "Shows a warning at the first app from each repository, every time Homebrew starts."
+                            on: store.installAsk; active: store.online
+                            onClicked: { store.trusted = {}; settings.flip(on, "/api/ask?what=install&") }
+                        }
+                        SettingRow {
+                            u: settings.u
+                            visible: settings.s.uninstallAsk !== undefined
+                            title: "Ask before uninstalling apps"
+                            about: "Uninstalling deletes the app and its saved data."
+                            on: store.uninstallAsk; active: store.online
+                            onClicked: settings.flip(on, "/api/ask?what=uninstall&")
+                        }
+                        SettingRow {
+                            u: settings.u
+                            visible: settings.s.details !== undefined
+                            title: "Show app details"
+                            about: "An app's page also shows its folder, the address of its package and its checksum."
+                            on: store.details; active: store.online
+                            onClicked: settings.flip(on, "/api/details?")
+                        }
+                    }
+                    SettingGroup {
+                        opacity: way.part(4)
+                        u: settings.u; title: "Repositories"
+                        visible: store.canAuto || store.discover !== null
+                        SettingRow {                      // the same switch is on the Repositories tab
+                            u: settings.u
+                            visible: store.canAuto
+                            title: "Add repositories automatically"
+                            about: "Everything Discover finds is added. One you remove stays away."
+                            on: store.autoAdd; active: store.online
+                            onClicked: settings.flip(on, "/api/auto-add?")
+                        }
+                        SettingRow {
+                            u: settings.u
+                            visible: store.discover !== null
+                            title: "Ask before adding repositories"
+                            about: "Shows a warning before one from Discover is added."
+                            on: store.addAsk; active: store.online
+                            onClicked: settings.flip(on, "/api/ask?what=add&")
+                        }
+                    }
+                    SettingGroup {
+                        opacity: way.part(5)
+                        u: settings.u; title: "This car"
+                        SettingRow {                      // only where the hardware leaves the version open
+                            u: settings.u
+                            visible: store.ihuOpen
+                            title: "IHU version: " + (settings.s.ihu ? settings.s.ihu.replace(", ", " or ") : "not known")
+                            about: "This car's hardware does not say which one it is."
+                            button: "Change IHU"; active: store.online
+                            onClicked: { settings.close(); store.ihuAsk = true }      // the question is on the page below
+                        }
+                        SettingRow {
+                            u: settings.u
+                            title: "Override IHU checks"
+                            about: "Lets you install apps that are not made for this IHU. They may not work."
+                            on: settings.s.ihuAny === true; active: store.online
+                            onClicked: settings.flip(on, "/api/ihu-any?")
+                        }
+                    }
+                    SettingGroup {                        // core/store/telemetry.c
+                        opacity: way.part(6)
+                        u: settings.u; title: "Privacy"
+                        visible: store.telemetry !== null
+                        SettingRow {
+                            u: settings.u
+                            title: "Share car metrics"
+                            about: { var t = store.telemetry, s = t ? t.state : ""
+                                     return t && t.preview ? "About this IHU and car. This test version sends nothing yet."
+                                          : t && t.on && s === "sent" ? "Sent. Not sent again, unless we change what we ask for."
+                                          : t && t.on && s === "failed" ? "They could not be sent. The next version of Homebrew tries again."
+                                          : t && t.on && s === "waiting" ? "Sent as soon as there is an internet connection."
+                                          : "Helps us improve Homebrew. About this IHU and car, never the VIN or your location." }
+                            on: store.telemetry !== null && store.telemetry.on; active: store.online
+                            onClicked: settings.flip(on, "/api/telemetry?")
+                        }
+                        SettingRow {
+                            u: settings.u
+                            title: "What is shared"
+                            about: "Shows the whole report, word for word."
+                            button: "Show"; active: store.online
+                            onClicked: settings.reportAsked()
+                        }
+                    }
+                    SettingGroup {
+                        opacity: way.part(7)
+                        u: settings.u; title: "Storage"
+                        SettingRow {
+                            u: settings.u
+                            visible: settings.s.logDays !== undefined
+                            title: "Delete old logs"
+                            about: "Logs of homebrew apps on the unit go after this time."
+                            button: settings.s.logDays ? store.count(settings.s.logDays, "day") : "Never"; active: store.online
+                            onClicked: settings.logDaysAsked()
+                        }
+                        SettingRow {
+                            u: settings.u
+                            title: "Clear cache and logs"
+                            about: "Deletes the saved app lists, the pictures and the logs of homebrew apps."
+                            button: "Clear"; active: store.online && !store.busy
+                            onClicked: store.ask("Clear cache and logs?", "The saved app lists, the repositories Discover found and the app pictures are deleted, then read again. That needs an internet connection: without one the Apps tab stays empty.\n\n"
+                                                 + "The logs of homebrew apps on the unit are deleted for good, apart from any that are being written right now.\n\n"
+                                                 + "Your repositories, installed apps and settings stay.", "/api/cache/clear", "", "Clear")
+                        }
+                    }
+                    SettingGroup {                        // before the car is sold, for example (core/store/leave.c)
+                        opacity: way.part(8)
+                        u: settings.u; title: "Homebrew"
+                        visible: settings.s.canLeave === true
+                        SettingRow {
+                            u: settings.u
+                            title: "Remove Homebrew"
+                            about: store.installed.length > 0 ? "Uninstall the apps first: Apps, then Manage. Without Homebrew they could not be removed any more."
+                                                              : "Takes Homebrew off this unit, with its settings."
+                            button: "Remove"; active: store.online && !store.busy && store.installed.length === 0
+                            onClicked: store.ask("Remove Homebrew?", "Homebrew, its settings and your list of repositories are deleted from the unit. It closes by itself.\n\n"
+                                                 + "To get it back you need the USB stick again.", "/api/leave", "Removing Homebrew", "Remove")
+                        }
+                    }
                 }
             }
         }
+    }
+    Image {                                       // the gear goes along, and turns
+        id: gear
+        objectName: "settingsGear"
+        property real size: Math.round((store.widget ? 38 : 44) * u)
+        property real small: way.from ? way.from.size * 0.6 : 0
+        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: "icon-settings.png"
+        x: way.from ? way.between(way.from.x + (way.from.size - small) / 2, 100 * u) : 100 * u
+        y: way.from ? way.between(way.from.y + (way.from.size - small) / 2, (top.height - size) / 2) : (top.height - size) / 2
+        rotation: way.from ? 180 * way.shown : 0; opacity: way.from ? 1 : way.shown
     }
 }

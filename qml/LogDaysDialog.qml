@@ -19,9 +19,9 @@ Rectangle {
         height: Math.min(parent.height - 24 * u, 208 * u + about.height + list.contentHeight)
         radius: 28 * u; color: M.dialog
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
-        Text { id: title; x: 28 * u; y: 24 * u; text: "Delete old logs"; color: M.text; font.pixelSize: 34 * u }
+        Text { id: title; x: 28 * u; y: 24 * u; text: tr("Delete old logs"); color: M.text; font.pixelSize: 34 * u }
         Text { id: about; anchors.top: title.bottom; anchors.topMargin: 8 * u; x: 28 * u; width: parent.width - 56 * u; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 23 * u
-               text: "Logs of homebrew apps that are older than this are deleted now, and then every day. Copies on a USB stick stay." }
+               text: tr("Logs of homebrew apps that are older than this are deleted now, and then every day. Copies on a USB stick stay.") }
         ListView {
             id: list
             anchors.top: about.bottom; anchors.topMargin: 16 * u; anchors.bottom: close.top; anchors.bottomMargin: 16 * u
@@ -30,7 +30,7 @@ Rectangle {
             delegate: ChoiceRow {
                 u: keep.u
                 width: list.width; current: modelData === keep.days
-                name: modelData === 0 ? "Never" : "After " + store.count(modelData, "day")
+                name: tr(modelData === 0 ? "Never" : "After " + store.count(modelData, "day"))
                 onClicked: { keep.visible = false; if (!current) store.act("/api/logs/keep?days=" + modelData) }
             }
         }

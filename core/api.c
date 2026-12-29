@@ -3,7 +3,10 @@
  * Listens on 127.0.0.1 only. One request per connection, answered with JSON:
  *   GET  /api/icon?repo=N&id=0x...       an app's picture (PNG); without repo: that of an installed app
  *   GET  /api/icon?usb=K&look=L          the picture of file K in the list of the USB stick
- *   GET  /api/state                      everything the view shows
+ *   GET  /api/state[?have=TAG]           everything the view shows, and a "tag" for it. With the tag of what the view has already:
+ *                                        only {"same":true} if nothing has changed
+ *   GET  /api/language?id=pl             the words of a language (store/language.c)
+ *   POST /api/language?id=pl             the language of the screen from now on; en: English, an empty id: that of the unit
  *   POST /api/refresh[?auto=1]           reads the repositories; auto: nobody asked, so what hardly changes is not read again
  *   POST /api/cache/clear                forgets all that can be read again, and deletes the logs in the shared folder
  *   GET  /api/discover/apps?full=user/repo  the apps of a repository that Discover found
@@ -17,6 +20,8 @@
  *   POST /api/queue?apps=N:0x...,N:0x... install or update these (repository and app) one after the other: "queue" in the state.
  *                                        While that goes on it adds to them
  *   POST /api/queue/stop                 not those that still wait
+ *   POST /api/queue/cancel?id=0x...      not this one: it leaves the list, or its download is broken off
+ *   POST /api/cancel                     break off what is being downloaded; "cancel" of the job in the state says whether that is possible
  *   POST /api/discover                   look for repositories that others have published: "discover" in the state;
  *                                        ?again=1: also if that was done a short while ago
  *   POST /api/usb/look                   read the VBFs and folders on the USB stick again: "usb" in the state;
@@ -25,13 +30,16 @@
  *   POST /api/previous?id=0x...          go back to the version that was kept when a new one took its place
  *   POST /api/shown                      the screen has come up: an updated Store is not on trial any more
  *   POST /api/uninstall?id=0x...         remove an app the Store installed
+ *   POST /api/leave                      remove Homebrew itself, once no app that it installed is left
  *   POST /api/allow?on=1|0               permit outgoing web connections in the unit's firewall, or stop
  *   POST /api/ihu?version=3.2            which IHU it is, where the hardware leaves two open
  *   POST /api/ihu-any?on=1|0             let apps for other IHU versions in, or not
  *   POST /api/ask?what=add|install|uninstall&on=1|0  ask before Discover adds a repository, or before an app is installed or removed, or not
  *   POST /api/auto-add?on=1|0            put the repositories that Discover finds into the list by itself, or not
  *   POST /api/details?on=1|0            tell more about each app in the state (its package's address and SHA-256, its folder), or not
+ *   POST /api/view?as=list|names|pictures  how the screen lists the apps
  *   POST /api/telemetry?on=1|0           the user agrees to the report about the hardware, or not (store/telemetry.c)
+ *   POST /api/telemetry/asked            the question is on the screen: it never comes again, and counts as a no until it is answered
  *   POST /api/telemetry/again            sends it once more, where another version of Homebrew sent it before
  *   POST /api/telemetry/look             puts that report together: "telemetry" in the state shows it. Nothing is sent by this
  *   POST /api/logs/keep?days=N           delete the logs in the shared folder after so many days; 0: never
@@ -40,6 +48,7 @@
  *   POST /api/reboot                     restart the unit (not while a job runs)
  *   POST /api/selfupdate                 install the newer Store its update source offers; ?version=V: an older one */
 #include "util/util.h"
+#include "util/zip.h"
 #include "platform/platform.h"
 #include "net/net.h"
 #include "store/store.h"
@@ -91,6 +100,18 @@ static void result(st_buf *b, const char *error)
   sb_str(b, "}");
 }
 
+/* The screen asks for the state every other second, and mostly has it already. Then it is spared reading it all again */
+static void state(st_buf *b, const char *q)
+{
+  char tag[24], have[24];
+  store_state_json(b);
+  if (b->failed || !b->len) return;
+  st_fmt(tag, sizeof tag, "%08x-%x", st_crc32(0, (const u8 *)b->p, b->len), b->len);
+  if (query(q, "have", have, sizeof have) && st_eq(have, tag)) { sb_free(b); sb_str(b, "{\"same\":true}"); return; }
+  b->len--;                                           /* the closing bracket */
+  sb_fmt(b, ",\"tag\":\"%s\"}", tag);
+}
+
 static void reboot_thread(void *arg)
 {
   (void)arg;
@@ -137,7 +158,7 @@ static void handle(int s)
 
   sb_init(&out);
   err[0] = 0;
-  if (st_eq(path, "/api/state")) store_state_json(&out);
+  if (st_eq(path, "/api/state")) state(&out, q);
   else if (st_eq(path, "/api/discover/apps")) {
     if (!query(q, "full", arg, sizeof arg)) arg[0] = 0;
     discover_apps_json(&out, arg);
@@ -156,6 +177,26 @@ static void handle(int s)
     else { status = 404; result(&out, "No picture."); }
     pl_free(pic);
   }
+  else if (st_eq(path, "/api/page")) {
+    if (!query(q, "have", arg, sizeof arg) || !st_parse_u32(arg, &v)) v = 0;
+    page_json(&out, v);
+  }
+  else if (st_eq(path, "/api/page/picture")) {
+    u8 *all = 0;
+    const u8 *pic = 0;
+    u32 crc;
+    char hex[20] = "0x";
+    if (query(q, "n", arg, sizeof arg) && st_parse_u32(arg, &v) && query(q, "v", hex + 2, sizeof hex - 2) && st_parse_u32(hex, &crc)) pic = page_picture(v, crc, &all, &n, &type);
+    if (pic) sb_add(&out, pic, n);
+    else { status = 404; result(&out, "No picture."); }
+    pl_free(all);
+  }
+  else if (!post && st_eq(path, "/api/language")) {
+    void *words = query(q, "id", arg, sizeof arg) ? language_file(arg, &n) : 0;
+    if (words && n) sb_add(&out, words, n);
+    else { status = 404; result(&out, "There is no such language."); }
+    pl_free(words);
+  }
   else if (!post) { status = 404; result(&out, "Unknown address."); }
   else if (st_eq(path, "/api/refresh")) {
     int bad;
@@ -163,6 +204,10 @@ static void handle(int s)
     bad = store_start_refresh(!query(q, "auto", arg, sizeof arg));
     if (!bad) { auto_look(); notify_search(); }
     result(&out, bad ? "Another job is running." : 0);
+  }
+  else if (st_eq(path, "/api/page/open")) {
+    if (!query(q, "repo", arg, sizeof arg) || !st_parse_u32(arg, &v) || !query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "Which app?");
+    else result(&out, page_open(v, id));
   }
   else if (st_eq(path, "/api/cache/clear")) result(&out, store_cache_clear());
   else if (st_eq(path, "/api/discover")) result(&out, discover_look(query(q, "again", arg, sizeof arg) && st_eq(arg, "1")));
@@ -193,6 +238,11 @@ static void handle(int s)
     else if (st_len(list) + 1 >= sizeof list) result(&out, "Those are too many at once.");      /* and cut off */
     else result(&out, queue_add(list, 0));
   } else if (st_eq(path, "/api/queue/stop")) { queue_stop(); result(&out, 0); }
+  else if (st_eq(path, "/api/queue/cancel")) {
+    if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");
+    else result(&out, queue_cancel(id));
+  }
+  else if (st_eq(path, "/api/cancel")) result(&out, job_cancel() ? 0 : "It is downloaded, and being installed already.");
   else if (st_eq(path, "/api/usb/look")) {
     if (query(q, "up", arg, sizeof arg)) result(&out, usb_look(USB_UP, 0, 0));
     else if (!query(q, "open", arg, sizeof arg)) result(&out, usb_look(USB_AGAIN, 0, 0));
@@ -209,7 +259,8 @@ static void handle(int s)
   else if (st_eq(path, "/api/uninstall")) {
     if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");
     else result(&out, store_start_uninstall(id) ? "Another job is running." : 0);
-  } else if (st_eq(path, "/api/autostart")) {
+  } else if (st_eq(path, "/api/leave")) result(&out, leave_start());
+  else if (st_eq(path, "/api/autostart")) {
     if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");
     else result(&out, autostart_set(id));
   } else if (st_eq(path, "/api/allow")) {
@@ -239,10 +290,17 @@ static void handle(int s)
     if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "On or off?");
     else result(&out, telemetry_set(v != 0));
   } else if (st_eq(path, "/api/telemetry/look")) result(&out, telemetry_look());
+  else if (st_eq(path, "/api/telemetry/asked")) result(&out, telemetry_asked());
   else if (st_eq(path, "/api/telemetry/again")) result(&out, telemetry_again());
-  else if (st_eq(path, "/api/details")) {
+  else if (st_eq(path, "/api/language")) {
+    if (!query(q, "id", arg, sizeof arg)) result(&out, "Which language?");
+    else result(&out, language_set(arg));
+  } else if (st_eq(path, "/api/details")) {
     if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "On or off?");
     else result(&out, store_details(v != 0));
+  } else if (st_eq(path, "/api/view")) {
+    if (!query(q, "as", arg, sizeof arg)) result(&out, "List, names or pictures?");
+    else result(&out, store_view(arg));
   } else if (st_eq(path, "/api/background")) {
     if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "On or off?");
     else result(&out, background_set(v != 0));

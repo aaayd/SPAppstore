@@ -1,4 +1,4 @@
-// SPAppstore - the "i" that opens InfoDialog.
+// SPAppstore - the "i" that opens InfoDialog: round, as the gear beside it (SettingsButton.qml).
 import QtQuick 2.0
 import "Material.js" as M
 
@@ -8,13 +8,10 @@ Rectangle {
     signal clicked()
 
     objectName: "infoIcon"
-    width: 60 * u; height: 60 * u; radius: 30 * u
-    color: touch.pressed ? M.raised : "transparent"
-    Rectangle {
-        anchors.centerIn: parent; width: 40 * u; height: 40 * u; radius: 20 * u
-        color: "transparent"; border.color: M.text2; border.width: Math.max(2, 3 * u)
-        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 9 * u; width: 5 * u; height: 5 * u; radius: 2.5 * u; color: M.text2 }
-        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 17 * u; width: 5 * u; height: 14 * u; radius: 2 * u; color: M.text2 }
-    }
-    MouseArea { id: touch; anchors.fill: parent; anchors.margins: -8 * u; onClicked: icon.clicked() }
+    width: Math.round(64 * u); height: width; radius: width / 2
+    color: touch.pressed ? M.raised : M.card
+    scale: touch.pressed ? 0.92 : 1
+    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+    Image { anchors.centerIn: parent; width: Math.round(38 * u); height: width; smooth: true; source: "icon-info.png" }
+    MouseArea { id: touch; anchors.fill: parent; anchors.margins: -5 * u; onClicked: icon.clicked() }
 }

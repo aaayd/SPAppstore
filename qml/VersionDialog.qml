@@ -19,7 +19,7 @@ Rectangle {
         radius: 28 * u; color: M.dialog
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Text { id: title; x: 28 * u; y: 24 * u; width: parent.width - 56 * u; elide: Text.ElideRight
-               text: "Choose a version"; color: M.text; font.pixelSize: 34 * u }
+               text: tr("Choose a version"); color: M.text; font.pixelSize: 34 * u }
         Text { id: name; anchors.top: title.bottom; anchors.topMargin: 6 * u; x: 28 * u; width: parent.width - 56 * u; elide: Text.ElideRight
                text: versions.about.name; color: M.text2; font.pixelSize: 22 * u }
         ListView {

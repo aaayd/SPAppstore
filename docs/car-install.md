@@ -105,7 +105,14 @@ It can only work if the offer comes before the next restart. If it does not: **S
 stays up long enough for it. That erases personal data, and it is not known whether it removes `\HDD3\Qt`. After that it is a
 workshop with VIDA (an IHU software reload).
 
-The letters `<XX>` must be higher than those of the installed version and lower than those of the next release.
+**Which rescue file, and what goes in after it.** The unit may refuse one whose letters are not higher than the last ones it took (not
+tried in a car with these files). Each release page names the letters of its Homebrew.
+
+* Up to build 31 the rescue file always has `BT`, which is lower than the `DF` of 1.6.0. From build 32 (`DH`) on each build has a
+  rescue file of its own, with the next letters after its Homebrew's.
+* Take the rescue file from the page of the build that is in the car. If that build is older than `DH`, or you do not know its
+  letters, take the one of the latest release. A beta built after that release has higher letters: for it take the beta's own.
+* If the unit then refuses the normal file (`Homebrew_v<version>.vbf`) of the same build, whose letters are lower, it takes that of a later build.
 
 ## Version letters — the thing that bites you
 
@@ -203,11 +210,25 @@ ID its manifest names, the program there and made for this kind of unit, room on
 IHUs it is for, unless a repository lists the same app, and nothing about who made it.
 
 **Going back.** The version that is replaced is kept in `\HDD3\homebrew\Store\previous` first; if that fails, nothing is
-installed. *Versions* on the Installed tab (for Homebrew: on the info page) goes back to it. One version is kept for each
+installed. *Versions* under **Apps**, **Manage** (for Homebrew: on the info page) goes back to it. One version is kept for each
 app, without its saved data, and it goes when the app is uninstalled or gets an update from a repository. Homebrew goes
 back by itself as well: see [updating.md](updating.md).
 
 Tested on a PC only (`tests/part_usb.py`, `tests/part_usbself.py`); not tried in a car yet.
+
+## Taking Homebrew off the unit
+
+For example before the car is sold. **Not tried in a car yet.** First uninstall the apps, under **Apps**, **Manage**: without Homebrew nobody
+could remove them any more. Then the gear, **Remove Homebrew** at the end of the list (`core/store/leave.c`).
+
+Homebrew asks the unit's app manager for it with the request that removes any other app ([qtarbiter.md](qtarbiter.md#removing)).
+Gone then: `\HDD3\Qt\0x000000C1` with the settings, the two launcher icons, and `\HDD3\homebrew\Store`. What stays:
+
+* the logs in `\HDD3\homebrew\logs`, of Homebrew and of other apps. **Clear cache and logs** deletes all but those that are open;
+* the version letters that the unit's software download noted for part `31667039`. To put Homebrew on again, use a VBF with later letters;
+* apps that came to the unit another way than through Homebrew.
+
+If the unit does not do it, Homebrew is still there and says so, at once or when it is opened after the next start of the unit.
 
 ## Reading back what happened
 

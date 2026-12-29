@@ -9,7 +9,7 @@ Column {
     default property alias rows: list.data
 
     width: parent.width; spacing: 10 * u
-    Text { x: 24 * u; text: group.title; color: M.primary; font.pixelSize: 24 * u }
+    Text { x: 24 * u; text: tr(group.title); color: M.primary; font.pixelSize: 24 * u }
     Rectangle {
         width: parent.width; height: list.height + 16 * u; radius: 24 * u; color: M.card
         Column { id: list; y: 8 * u; width: parent.width }

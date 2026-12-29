@@ -1,5 +1,6 @@
 """The power goes while one of the Store's own files is written (pl_write_all): the old one is deleted, and the new one still has its
-name for the time being. It is complete then, so the next start has to use it."""
+name for the time being. It is complete then, so the next start has to use it. The same for an app that is being replaced: the version before is in the work
+folder then. And the connection goes in the middle of a download, which goes on from there."""
 from harness import *
 
 ID = 0x51
@@ -67,5 +68,52 @@ def run(certs):
             stop()
             if os.path.exists(f("repos.txt")):
                 os.remove(f("repos.txt"))
+
+        # --- while an app is put into place without the unit's app manager: data/tmp has the version before
+        open(f("repos.txt"), "wb").write(now)
+        svc = start_service(root)
+        state()
+        job("/api/refresh")
+        s = job("/api/install?repo=0&id=0x%08X" % ID)
+        home, aside = os.path.join(root, "HDD3", "Qt", "0x%08X" % ID), os.path.join(data, "tmp", "old-0x%08X" % ID)
+        check("powercut: the app is there again", s["job"]["error"] == "" and installed(s) == [("Radio", 2)], s["job"])
+        open(os.path.join(home, "data", "mine.txt"), "w").write("the user's")
+        whole = tree_hash(home)
+        left = lambda: os.listdir(os.path.join(data, "tmp"))
+        for what in ("nothing", "an empty folder"):
+            stop()
+            os.makedirs(os.path.join(data, "tmp"), exist_ok=True)
+            os.rename(home, aside)
+            if what != "nothing":
+                os.makedirs(home)
+            svc = start_service(root)
+            s = state()
+            check("powercut: it goes when there is %s in the app's place: the version before is back, with its data" % what,
+                  installed(s) == [("Radio", 2)] and tree_hash(home) == whole and not left(), (s["installed"], left()))
+        for other in (False, True):
+            stop()
+            os.makedirs(aside + ("-other" if other else ""))
+            os.rename(os.path.join(home, "data"), os.path.join(aside + ("-other" if other else ""), "data"))
+            svc = start_service(root)
+            s = state()
+            mine = os.path.isfile(os.path.join(home, "data", "mine.txt"))
+            check("powercut: it goes when the new version has no data yet: %s" % ("that of another app is not given to it" if other else "the app's data is back"),
+                  installed(s) == [("Radio", 2)] and mine is not other and not left(), (s["installed"], left()))
+
+        # --- the connection goes during a download
+        third = make_pkg(os.path.join(WORK, "app-3"), ID, "Radio", 3, {"large.bin": os.urandom(1500000)})       # the server sends parts of files this large, of others all
+        small = make_pkg(os.path.join(WORK, "small"), ID + 1, "Small", 1)
+        subprocess.check_call(REPO_TOOL + ["add", repo, third, "--version", "3.0"], **QUIET)
+        subprocess.check_call(REPO_TOOL + ["add", repo, small, "--version", "1.0"], **QUIET)
+        os.makedirs(os.path.join(repo, "api"), exist_ok=True)
+        s = job("/api/refresh")
+        for pid, name, folder, status in ((ID, "0x%08X-3.0.zip" % ID, third, 206), (ID + 1, "0x%08X-1.0.zip" % (ID + 1), small, 200)):
+            open(os.path.join(repo, "api", "cut"), "w").write(name)
+            at, broke = len(Handler.log), lambda: open(f("store.log"), "rb").read().count(b"the download broke off at ")
+            before = broke()
+            s = job("/api/install?repo=0&id=0x%08X" % pid)
+            asked = [x[3] for x in Handler.log[at:] if x[2].endswith(name)]        # also by who looks for the app's picture, at the same time
+            check("download: it breaks off and goes on, with a server that sends %s" % ("the rest only" if status == 206 else "everything again"), s["job"]["error"] == "" and broke() == before + 1 and
+                  status in asked[asked.index(200) + 1:] and tree_hash(os.path.join(root, "HDD3", "Qt", "0x%08X" % pid, "app")) == tree_hash(folder), (s["job"], asked, before, broke()))
     finally:
         stop()

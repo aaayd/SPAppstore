@@ -20,9 +20,9 @@ Rectangle {
         Text { objectName: "bannerTitle"; text: "Homebrew"; color: M.text; font.pixelSize: 44; font.bold: true }
         Text {
             width: parent.width; elide: Text.ElideRight; color: M.text2; font.pixelSize: 22
-            text: !store.online ? "Starting..."
+            text: store.tr(!store.online ? "Starting..."
                   : store.installed.length + " installed, " + store.offers.length + " available"
-                    + (banner.updates > 0 ? ", " + banner.updates + (banner.updates === 1 ? " update" : " updates") : "")
+                    + (banner.updates > 0 ? ", " + banner.updates + (banner.updates === 1 ? " update" : " updates") : ""))
         }
     }
 }

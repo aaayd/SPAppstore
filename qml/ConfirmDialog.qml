@@ -16,7 +16,7 @@ Rectangle {
     property bool ticked: false
     function ask(title, detail, path, working, word, unasked) {
         never = unasked ? unasked : ""; ticked = false
-        confirmTitle.text = title; confirmDetail.text = detail; action = path; doing = working ? working : ""; yes = word ? word : ""; visible = true
+        confirmTitle.said = title; confirmDetail.said = detail; action = path; doing = working ? working : ""; yes = word ? word : ""; visible = true
     }
     MouseArea { anchors.fill: parent }                 // swallow touches behind the box
     Rectangle {
@@ -24,8 +24,8 @@ Rectangle {
         Column {
             id: confirmBody
             x: 36 * u; y: 32 * u; width: parent.width - 72 * u; spacing: 18 * u
-            Text { id: confirmTitle; textFormat: Text.PlainText; width: parent.width; wrapMode: Text.WordWrap; color: M.text; font.pixelSize: 34 * u }
-            Text { id: confirmDetail; textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; color: M.text2; font.pixelSize: 24 * u }
+            Text { id: confirmTitle; property string said: ""; text: tr(said); textFormat: Text.PlainText; width: parent.width; wrapMode: Text.WordWrap; color: M.text; font.pixelSize: 34 * u }
+            Text { id: confirmDetail; property string said: ""; text: tr(said); textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; color: M.text2; font.pixelSize: 24 * u }
             Item {
                 property string label: "Don't show again"
                 visible: confirm.never !== ""
@@ -37,7 +37,7 @@ Rectangle {
                     color: on ? M.primary : "transparent"; border.color: M.text2; border.width: on ? 0 : 3 * u
                     Image { anchors.centerIn: parent; width: 30 * u; height: 30 * u; smooth: true; visible: confirm.ticked; source: "icon-check.png" }
                 }
-                Text { id: neverText; x: 54 * u; anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: M.text; font.pixelSize: 24 * u }
+                Text { id: neverText; x: 54 * u; anchors.verticalCenter: parent.verticalCenter; text: tr(parent.label); color: M.text; font.pixelSize: 24 * u }
                 MouseArea { anchors.fill: parent; onClicked: confirm.ticked = !confirm.ticked }
             }
         }

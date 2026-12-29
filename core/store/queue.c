@@ -11,8 +11,8 @@
 
 #define MOST 64
 
-enum { WAITS, RUNS, DONE, FAILED, SKIPPED };
-static const char *const STATES[] = { "waiting", "running", "done", "failed", "skipped" };
+enum { WAITS, RUNS, DONE, FAILED, SKIPPED, CANCELLED };
+static const char *const STATES[] = { "waiting", "running", "done", "failed", "skipped", "cancelled" };
 
 typedef struct { u32 repo, id; int state, live, update, own; char name[64], error[200]; } entry;
 static entry g_queue[MOST];                           /* these two under the lock */
@@ -40,17 +40,16 @@ static void queue_thread(void *arg)
     }
     g_queue[i].state = RUNS;
     repo = g_queue[i].repo; id = g_queue[i].id; own = g_queue[i].own;
-    g_st.job.live = 0;
-    job_app(job, g_queue[i].name);
+    job_next(g_queue[i].name);
     pl_unlock();
     job_phase(job, "starting", 0);
     why = own ? background_before(id, g_queue[i].name) : 0;      /* the name does not change while it runs */
     if (!why) why = install_listed(job, repo, id, err, sizeof err);
     if (own) background_after(id, why);
     pl_lock();
-    g_queue[i].state = why ? FAILED : DONE;
+    g_queue[i].state = !why ? DONE : st_eq(why, JOB_CANCELLED) ? CANCELLED : FAILED;
     g_queue[i].live = g_st.job.live;
-    st_copy(g_queue[i].error, sizeof g_queue[i].error, why ? why : "");
+    st_copy(g_queue[i].error, sizeof g_queue[i].error, g_queue[i].state == FAILED ? why : "");
     pl_log("queue: %u of %u, 0x%08X: %s", i + 1, g_n, id, why ? why : "done");
     if (why && (st_starts(why, "Cannot reach") || st_starts(why, INSTALL_STUCK))) skip_rest();
     pl_unlock();
@@ -109,6 +108,23 @@ void queue_stop(void)
   skip_rest();
   pl_unlock();
   pl_log("queue: the rest is not wanted");
+}
+
+/* one of them: at once if it still waits, or by breaking off its download */
+const char *queue_cancel(u32 id)
+{
+  const char *why = "It is not on its way any more.";
+  u32 i;
+  pl_lock();
+  for (i = 0; i < g_n; i++) {
+    if (g_queue[i].id != id || g_queue[i].state > RUNS) continue;
+    why = 0;
+    if (g_queue[i].state == WAITS) { g_queue[i].state = CANCELLED; pl_log("queue: 0x%08X is not wanted any more", id); }
+    else if (!job_cancel() && !job_cancelled()) why = "It is downloaded, and being installed already.";
+    break;
+  }
+  pl_unlock();
+  return why;
 }
 
 void queue_json(st_buf *b)

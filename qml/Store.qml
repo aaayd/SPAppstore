@@ -1,9 +1,10 @@
 // SPAppstore - the app itself (main.qml puts it into place). QtQuick 2.0 only, as on the IHU's Qt 5.1.
-// All work is done by the Store service. This file holds the state it gives and the requests it takes
-// over the loopback API (core/api.c); the parts of the screen are in files of their own.
+// All work is done by the Store service. ServiceLink.qml holds the state it gives; this file decides what follows from that and what
+// is asked of the service. The parts of the screen are in files of their own: they show the state, and call the functions here.
 import QtQuick 2.0
 import "Material.js" as M
 import "Phases.js" as Phases
+import "Words.js" as Words
 
 Rectangle {
     id: root
@@ -11,7 +12,7 @@ Rectangle {
     color: M.surface
     clip: true
 
-    property string api: "http://127.0.0.1:47110"
+    property alias api: service.api
     property bool widget: height < 600            // the place on the home screen, 748 x 397
     property real u: widget ? Math.max(0.66, height / 680) : width / 768   // size unit: smaller there, so that lists and buttons fit
     property bool compact: height < 250           // too small for anything but a summary
@@ -19,17 +20,27 @@ Rectangle {
     // Every opening of the app reads the repositories and looks for a newer Store. The unit often only hides
     // the app and shows the same screen again, and the service runs on, so neither one starting is enough.
     property bool onScreen: true
-    property bool lookWanted: true                // do it as soon as the service is free
+    RefreshState { id: refresh }                  // which one runs, and which is done as soon as the service is free
     property double lookedAt: 0
     property int lookTries: 0                     // the phone's connection may come up later than the app
-    onOnScreenChanged: if (onScreen && Date.now() - lookedAt > 60000) { lookTries = 0; lookWanted = true }
-    Timer { id: lookAgain; interval: 20000; onTriggered: root.lookWanted = true }
+    onOnScreenChanged: {
+        release()
+        if (!onScreen) return
+        if (Date.now() - lookedAt > 60000) { lookTries = 0; refresh.want("auto") }
+        poll()                                    // out of sight it is seldom done
+    }
+    Timer { id: lookAgain; interval: 20000; onTriggered: refresh.want("auto") }
     signal fullScreenAsked()
-    property var st: null                         // last state from the service
-    property bool online: false
-    property int misses: 0
+    function openPage(id, name) { appPage.open(id, name, null, null) }        // all there is to know of an app (AppPage.qml)
+    property string flying: appPage.visible && appPage.flies ? "" + appPage.appId : ""      // the app whose picture is on its way: not on its card, too
+    function openPageFrom(id, name, card, face) { appPage.open(id, name, card, face) }        // the same, out of its card in a list
+    // The last state from the service. No alias of service.st: the unit's Qt 5.1 copies all that is in a "var" each time it is read through
+    // one, and the state is read hundreds of times for each answer. That held the screen up for most of a download
+    property var st: null
+    property alias online: service.online
     property string tab: "apps"
-    property var tabs: ["apps", "installed", "repos"]
+    // what is shown: "apps", "installed" (the same section with its filter Manage) or "repos"; side: which of the first two it was last
+    property string side: "apps"
     property string notice: ""                    // one-line message under the header
     // A refresh goes on in the background: what was listed the last time is there to be used, and anything the user
     // does takes the place of the refresh. Only the other jobs make the buttons wait.
@@ -49,17 +60,27 @@ Rectangle {
         for (var i = 0; i < offers.length; i++) if (offers[i].app.state === "update" && !queuedAs(offers[i].app)) n++
         return n
     }
-    // Apps that are or were on their way keep their place in the list for a while after the last of them is done: the next
-    // tap must not hit another app because one has moved. The group (AppsTab.qml) each is kept in, by its ID
+    // Apps that are or were on their way, or have been removed, keep their place for as long as the list is looked at: the next
+    // tap must not hit another app because one has moved, and none seems to vanish. They are sorted anew when the list is out of sight. The group (AppsTab.qml) each is kept in, by its ID
     property var held: ({})
     property string heldKey: "{}"
-    function hold() {
+    function hold(changed) {                      // changed: the apps are not those of the last answer
         var h = JSON.parse(heldKey)
         for (var i = 0; updating && i < st.queue.length; i++) { var id = "" + parseInt(st.queue[i].id); if (h[id] === undefined) h[id] = st.queue[i].update ? 0 : 1 }
+        var was = {}
+        for (i = 0; changed && onScreen && i < apps.length; i++) was["" + parseInt(apps[i].id)] = apps[i].state
+        for (i = 0; changed && onScreen && i < st.apps.length; i++) {        // installed or removed in any other way
+            var now = st.apps[i].state, old = was["" + parseInt(st.apps[i].id)]
+            if (h["" + parseInt(st.apps[i].id)] !== undefined || old === now) continue
+            if (now === "installed" && (old === "available" || old === "update")) h["" + parseInt(st.apps[i].id)] = old === "update" ? 0 : 1
+            else if (now === "available" && (old === "installed" || old === "update")) h["" + parseInt(st.apps[i].id)] = old === "update" ? 0 : 3
+        }
         var k = JSON.stringify(h)
         if (k !== heldKey) { heldKey = k; held = h }
     }
-    Timer { interval: 6000; running: !root.updating && root.heldKey !== "{}"; onTriggered: { root.heldKey = "{}"; root.held = {} } }
+    function release() { if (!updating && removing === "" && heldKey !== "{}") { heldKey = "{}"; held = {} } }
+    Landing { id: landing; quiet: root.updating; watched: root.tab === "installed"; installed: root.installed; offers: root.offers }
+    property alias landing: landing
     // how much of the app is downloaded that is on its way, 0 to 1; -1 before and after that
     property real loaded: updating && st.job.phase === "downloading" && st.job.total > 0 ? Math.min(1, st.job.done / st.job.total) : -1
 
@@ -99,34 +120,53 @@ Rectangle {
     property bool details: !!(st && st.details)                   // a card can be opened, to see all there is to know of the app
     property bool installAsk: !st || st.installAsk !== false      // so does the Apps tab before it installs one
     property bool uninstallAsk: !st || st.uninstallAsk !== false  // and the Installed tab before it removes one
+    // how the Apps section lists them: "list", "names" (tiles) or "pictures". The service keeps it; an older one cannot, and it lasts as long as the screen
+    property string viewNow: ""
+    property string view: viewNow !== "" ? viewNow : st && st.view ? st.view : "list"
+    function setView(name) {
+        viewNow = name
+        if (st && st.view) request("POST", "/api/view?as=" + name, function (r) { if (!r || !r.ok) notice = r ? r.error : "The choice could not be saved." })
+    }
     property string removing: ""                  // the ID of the app that is being removed
 
-    // ---- talking to the service ------------------------------------------------
-    function request(method, path, done) {
-        var xhr = new XMLHttpRequest()
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== 4) return
-            var obj = null
-            if (xhr.status === 200 || xhr.status === 404) {
-                try { obj = JSON.parse(xhr.responseText) } catch (e) { obj = null }
-            }
-            done(obj)
-        }
-        xhr.open(method, root.api + path)
-        xhr.send()
+    // ---- the language of the screen
+    // All texts are English up to where they are drawn: tr() is there for that, and the files of this folder can call it as it is.
+    // Names, addresses and what the author of an app wrote are not given to it.
+    property var dictionary: null                 // null: English
+    property string language: "en"                // the one that is drawn
+    // what the unit says that it speaks, like ["pl_PL"]. Whether Volvo's menu sets it is not known: "Automatic" shows what came
+    property var spoken: { var l = [], q; try { q = Qt.locale(); if (q.uiLanguages) l = l.concat([].slice.call(q.uiLanguages)); if (q.name) l.push(q.name) } catch (e) {} return l }
+    function chosen(s) { return s.language !== "" ? s.language : Words.pick(spoken, (s.languages || []).map(function (l) { return l.id })) || "en" }
+    function tr(text) { return dictionary ? Words.say(dictionary, text) : text }
+    function speak(id) {
+        language = id
+        if (id === "en") { dictionary = null; return }
+        request("GET", "/api/language?id=" + id, function (r) {
+            if (language !== id) return
+            if (r && r.words) dictionary = Words.read(r)
+            else language = "?"                   // the next poll tries again
+        })
     }
 
-    function poll(done) {
-        request("GET", "/api/state", function (s) {
-            if (!s) { misses++; if (misses > 3) online = false; if (done) done(); return }
-            misses = 0
-            var first = !online
-            if (first) request("POST", "/api/shown", function (r) {})      // this screen works: an update is not on trial any more
-            st = s                                // before online: the items on the screen look at both
-            online = true
-            if (done) done()
-            hold()                                // before the lists change
+    // ---- talking to the service ------------------------------------------------
+    function request(method, path, done) { service.request(method, path, done) }
+    function poll(done) { service.poll(done) }
+    ServiceLink {
+        id: service
+        // The unit mostly hides the app instead of closing it: unseen, it asks seldom
+        every: !root.onScreen ? 5000 : root.busy || root.looking || !online || (root.discover && root.discover.looking) ? 500 : 1500
+        onStChanged: root.st = st
+        onAnswered: root.follow(first, same)
+    }
+
+    // What follows from an answer of the service: the lists, how the job goes, and what the screen does by itself
+    function follow(first, same) {
+        var s = st
+        if (first) request("POST", "/api/shown", function (r) {})      // this screen works: an update is not on trial any more
+        if (s.language !== undefined && chosen(s) !== language) speak(chosen(s))
+        if (!same) {
             var k = JSON.stringify(s.apps)
+            hold(k !== appsKey)               // before the lists change
             if (k !== appsKey) { appsKey = k; apps = s.apps }
             k = JSON.stringify(s.installed)
             if (k !== installedKey) { installedKey = k; installed = s.installed }
@@ -134,61 +174,67 @@ Rectangle {
             if (k !== reposKey) { reposKey = k; repos = s.repos }
             k = appsKey + installedKey + reposKey
             if (k !== offersKey) { offersKey = k; offers = together() }
-            var shown = s.job.kind !== "refresh" && s.job.kind !== "" && s.job.kind !== "update" && s.job.kind !== "test"      // jobs that get the dialog
-                        && (s.job.kind !== "uninstall" || (!s.job.running && s.job.error !== ""))      // a removal only if it went wrong
-            if (s.job.running) {
-                seenJob = true
-                if (s.job.kind === "update" || s.job.kind === "uninstall") outcome = null
-                if (shown) {
-                    if (!progress.visible || !progress.running) progress.start(jobTitle(s.job))
-                    else progress.title = jobTitle(s.job)
-                    progress.selfUpdate = s.job.kind === "selfupdate"
-                    progress.phase = s.job.phase; progress.done = s.job.done; progress.total = s.job.total
-                }
-            } else if (seenJob) {
-                seenJob = false
-                removing = ""
-                if (s.job.kind === "refresh") {
-                    lookAsked = false
-                    if (!lookFailed(s)) lookTries = 0
-                    else if (lookTries > 0 && lookTries < 6) lookAgain.restart()
-                } else if (lookTries > 0 && lookTries < 6) lookAgain.restart()      // it may have taken the place of a look
-                var said = s.job.error !== "" ? s.job.error
-                         : s.job.kind === "install" ? s.job.app + (s.job.live ? " is installed and ready. No restart is needed."
-                                                                             : " is installed. It appears after the next restart of the unit.") + keptText(s)
-                         : s.job.kind === "selfupdate" ? (s.restartNeeded ? "Homebrew is now version " + s.version + ". This screen changes with it after the next restart of the unit."
-                                                                            : "The new version is checked and ready. The Store's service starts again to use it.")
-                         : ""
-                if (shown) {
-                    progress.title = jobTitle(s.job, true)
-                    progress.finish(said, s.job.error !== "")
-                    notice = ""
-                } else notice = said
-                if (s.job.kind === "update" && s.queue) outcome = outcomeOf(s.queue)
-                if (s.job.kind === "uninstall" && !shown) outcome = { "title": jobTitle(s.job, true), "count": "", "part": 1, "failed": false,
-                    "detail": s.job.live ? "No restart is needed." : "It disappears after the next restart of the unit." }
+            letGo()
+        }
+        var shown = s.job.kind !== "refresh" && s.job.kind !== "" && s.job.kind !== "update" && s.job.kind !== "test"      // jobs that get the dialog
+                    && (s.job.kind !== "uninstall" || (!s.job.running && s.job.error !== ""))      // a removal only if it went wrong
+        if (s.job.running) {
+            seenJob = true
+            if (s.job.kind === "update" || s.job.kind === "uninstall") outcome = null
+            if (shown) {
+                if (!progress.visible || !progress.running) progress.start(jobTitle(s.job))
+                else progress.title = jobTitle(s.job)
+                progress.selfUpdate = s.job.kind === "selfupdate"
+                progress.leaving = s.job.kind === "leave"
+                progress.canCancel = s.job.cancel === true
+                progress.phase = s.job.phase; progress.done = s.job.done; progress.total = s.job.total
             }
-            if (channelLook && !s.job.running) { channelLook = false; offerChannel(s) }
-            // the service is another version than a moment ago: an update of the Store went in
-            if (seenVersion !== "" && s.version !== seenVersion) {
-                var now = "Homebrew is now version " + s.version + ". It closes once more to finish: open it again then."
-                if (progress.visible) { progress.title = "Homebrew is updated"; progress.finish(now, false) }
-                else notice = now
-                lookWanted = true                 // the new service has not read anything yet
+        } else if (seenJob) {
+            seenJob = false
+            removing = ""
+            if (s.job.kind === "refresh") {
+                lookAsked = refresh.next === "full"
+                if (!lookFailed(s)) lookTries = 0
+                else if (lookTries > 0 && lookTries < 6) lookAgain.restart()
+            } else if (lookTries > 0 && lookTries < 6) lookAgain.restart()      // it may have taken the place of a look
+            var said = s.job.error !== "" ? s.job.error
+                     : s.job.kind === "install" ? s.job.app + (s.job.live ? " is installed and ready. No restart is needed."
+                                                                         : " is installed. It appears after the next restart of the unit.") + keptText(s)
+                     : s.job.kind === "selfupdate" ? (s.restartNeeded ? "Homebrew is now version " + s.version + ". This screen changes with it after the next restart of the unit."
+                                                                        : "The new version is checked and ready. The Store's service starts again to use it.")
+                     : ""
+            if (shown && s.job.error.indexOf("Cancelled.") === 0) { progress.running = false; progress.visible = false; notice = "" }      // the user knows
+            else if (shown) {
+                progress.title = jobTitle(s.job, true)
+                progress.finish(said, s.job.error !== "")
+                notice = ""
+            } else notice = said
+            if (s.job.kind === "update" && s.queue) outcome = outcomeOf(s.queue)
+            if (s.job.kind === "uninstall" && !shown) outcome = { "title": jobTitle(s.job, true), "count": "", "part": 1, "failed": false,
+                "detail": s.job.live ? "No restart is needed." : "It disappears after the next restart of the unit." }
+        }
+        if (first && s.stayed) tell("Homebrew is still here", "The unit was asked to remove it and did not. Restart the unit and try again.")
+        if (channelLook && !s.job.running) { channelLook = false; offerChannel(s) }
+        // the service is another version than a moment ago: an update of the Store went in
+        if (seenVersion !== "" && s.version !== seenVersion) {
+            var now = "Homebrew is now version " + s.version + ". It closes once more to finish: open it again then."
+            if (progress.visible) { progress.title = "Homebrew is updated"; progress.finish(now, false) }
+            else notice = now
+            refresh.want("auto")              // the new service has not read anything yet
+        }
+        seenVersion = s.version
+        if (first && s.apps.length === 0) refresh.want("auto")
+        if (!s.job.running) refresh.ended()
+        if (refresh.next !== "none" && onScreen && !s.job.running) {
+            var kind = refresh.take()
+            if (s.repos.length > 0 || (s.update && s.update.source)) {
+                lookedAt = Date.now()
+                if (kind === "auto") lookTries++
+                request("POST", kind === "full" ? "/api/refresh" : "/api/refresh?auto=1", function (r) { if (r && r.ok) { seenJob = true; refresh.started(kind) } poll() })
             }
-            seenVersion = s.version
-            if (first && s.apps.length === 0) lookWanted = true
-            if (lookWanted && onScreen && !s.job.running) {
-                lookWanted = false
-                if (s.repos.length > 0 || (s.update && s.update.source)) {
-                    lookedAt = Date.now()
-                    lookTries++
-                    request("POST", "/api/refresh?auto=1", function (r) { if (r && r.ok) seenJob = true; poll() })
-                }
-            }
-            offerShare()
-            tellShare()
-        })
+        }
+        offerShare()
+        tellShare()
     }
 
     // The report about the hardware (core/store/telemetry.c): null where this build has none. The question comes once, ever, when
@@ -208,8 +254,8 @@ Rectangle {
                : s === "sent" ? thanks : notice
     }
     function offerShare() {
-        if (shareAsked || !telemetry || telemetry.asked || !online || !onScreen || compact || looking || busy || lookWanted || lookedAt === 0) return
-        if (progress.visible || confirm.visible || settings.visible || info.visible || usbList.visible || discoverList.visible || keyboard.visible || searchKeys.visible
+        if (shareAsked || !telemetry || telemetry.asked || !online || !onScreen || compact || looking || busy || refresh.next !== "none" || lookedAt === 0) return
+        if (progress.visible || confirm.visible || settings.visible || info.visible || appPage.visible || warningPanel.visible || usbList.visible || discoverList.visible || keyboard.visible || searchKeys.visible
             || sourceChoice.visible || branchChoice.visible || versionChoice.visible || logs.visible) return
         shareAsked = true
         share.ask()
@@ -219,7 +265,7 @@ Rectangle {
     function keptText(s) {
         for (var i = 0; i < s.installed.length; i++) {
             var a = s.installed[i]
-            if (a.name === s.job.app && a.previous) return "\n\nIf it does not work, Versions on the Installed tab goes back to " + a.previous.version + "."
+            if (a.name === s.job.app && a.previous) return "\n\nIf it does not work, Versions beside the app under Manage goes back to " + a.previous.version + "."
         }
         return ""
     }
@@ -234,14 +280,16 @@ Rectangle {
     function look() {
         lookAsked = true
         if (!looking) act("/api/refresh")
+        else refresh.want("full")
     }
 
     // "answered", if given, is called when the state after it is there
     function act(path, answered) {
         var add = path.indexOf("/api/repo/add") === 0
         notice = ""
-        if (looking && !add && path.indexOf("/api/repo/") === 0) lookWanted = true         // it stops the refresh: do that again
+        if (looking && !add && path.indexOf("/api/repo/") === 0) refresh.interrupted()     // it stops the refresh: do that again
         request("POST", path, function (r) {
+            if (r && r.ok && path === "/api/refresh") refresh.started("full")
             if (!r) notice = "The Store service did not answer."
             else if (!r.ok) notice = r.error
             else if (add || path === "/api/allow?on=1" || path === "/api/cache/clear") { act("/api/refresh"); return }      // read it, or try again, at once
@@ -279,12 +327,61 @@ Rectangle {
         })
     }
 
-    // to the tab on the right (1) or on the left (-1), if there is one
+    // ---- room for the lists: with a scroll down what is over them goes up behind the bar at the top, and in the place on the home screen the
+    // bar with Full screen goes, too. A scroll up brings it back, wherever one is. It moves as far as the finger does, so the rows stay under it
+    property real fold: 0                         // how far, in pixels
+    property real strips: status.height > 0 ? status.height + 22 * u : 8 * u
+    property real lead: tab === "repos" ? strips : appsTab.lead
+    property real foldMost: Math.max(lead, bottomBar.full)
+    property real folded: Math.min(fold, lead)    // of it, what is above the list
+    onFoldMostChanged: if (fold > foldMost) fold = foldMost
+    property string before: "apps"
+    property var foldOf: ({})                     // on each tab, to find it again as it was left
+    onTabChanged: {
+        notice = ""
+        release()
+        var turned = tab !== "repos" && tab !== side && before !== "repos"
+        if (tab !== "repos") side = tab
+        before = tab
+        var was = foldOf[tab] || 0, list = tab === "repos" ? reposTab.list : appsTab.list
+        if (turned) { list.toTop(); was = 0 }     // the filter: its list begins at the top, and the search stays
+        foldTo(was > 0 && list.far() > 0 ? Math.min(was, list.far()) : 0)
+    }
+    onWidgetChanged: { foldOf = {}; foldTo(0) }
+    onCompactChanged: { foldOf = {}; foldTo(0) }
+    function foldTo(to) { bars.stop(); if (fold !== to) { bars.to = to; bars.start() } }
+    function scrolled(by, far) {                  // far may be a guess: down it only holds back, it never opens anything
+        if (by !== 0) bars.stop()
+        if (bars.running) return
+        fold = by > 0 ? Math.max(fold, Math.min(fold + by, foldMost, far)) : Math.max(0, Math.min(fold + by, far))
+        foldOf[tab] = fold
+    }
+    // A list was let go: the bars are never left halfway. Answers where it should go on to, or -1: the bars go by themselves
+    function barsTo(far) {
+        if (fold <= 0 || fold >= foldMost - 0.5) return -1
+        var to = fold > foldMost / 2 ? foldMost : 0
+        if (fold >= far - 1) return to
+        foldOf[tab] = far >= foldMost ? to : 0
+        foldTo(foldOf[tab])
+        return -1
+    }
+    NumberAnimation { id: bars; target: root; property: "fold"; duration: 180; easing.type: Easing.OutCubic; onStopped: if (root.fold > root.foldMost) root.fold = root.foldMost }
+
+    // to the section on the right (1) or on the left (-1), if there is one
     function turn(step) {
-        var to = root.tabs.indexOf(tab) + step
-        if (to < 0 || to >= root.tabs.length) return
-        tab = root.tabs[to]; notice = ""
+        if ((tab === "repos") !== (step < 0)) return
+        tab = tab === "repos" ? side : "repos"
         entering.stop(); pager.enter = step * 0.4 * width; entering.start()
+    }
+    function goTo(section) {                      // the switch at the top. Again on Apps: all of them, from the top
+        if ((tab === "repos") !== (section === 1)) turn(section === 1 ? 1 : -1)
+        else if (tab === "installed") filterInstalled(false)
+        else { (section === 1 ? reposTab : appsTab).list.toTop(); foldTo(0) }
+    }
+    function filterInstalled(on) { tab = on ? "installed" : "apps" }
+    function updateOf(item) {                     // what the repositories have for one that is installed, if that is newer; or null
+        for (var i = 0; i < offers.length; i++) if (parseInt(offers[i].app.id) === parseInt(item.id) && offers[i].app.state === "update" && offers[i].app.supported !== false) return offers[i]
+        return null
     }
 
     // ---- the same app in several repositories
@@ -294,12 +391,13 @@ Rectangle {
     property var offers: []
     property string offersKey: ""
     function together() {
-        var out = [], done = {}
-        for (var i = 0; i < apps.length; i++) {
-            var a = apps[i], key = a.id + " " + a.name.toLowerCase(), same = [], all = []
+        var out = [], done = {}, byId = {}
+        for (var i = 0; i < apps.length; i++) { if (!byId[apps[i].id]) byId[apps[i].id] = []; byId[apps[i].id].push(apps[i]) }
+        for (i = 0; i < apps.length; i++) {
+            var a = apps[i], key = a.id + " " + a.name.toLowerCase(), same = [], all = byId[a.id]
             if (done[key]) continue
             done[key] = true
-            for (var k = 0; k < apps.length; k++) if (apps[k].id === a.id) { all.push(apps[k]); if (apps[k].name.toLowerCase() === a.name.toLowerCase()) same.push(apps[k]) }
+            for (var k = 0; k < all.length; k++) if (all[k].name.toLowerCase() === a.name.toLowerCase()) same.push(all[k])
             var inst = installedItem(a.id), from = inst ? sourceOf(inst) : -1, best = null, own = null
             for (k = 0; k < same.length; k++) {
                 if (same[k].repo === from) own = same[k]
@@ -325,6 +423,25 @@ Rectangle {
         return offer.from < 0 && n > 1
     }
     // ---- several apps one after the other
+    // What is still being downloaded, or waits for that, can be called off; an older service cannot do it
+    property var dropping: ({})                   // those the user has called off just now, until the service has let go of them
+    function dropped(q) { return !!q && dropping["" + parseInt(q.id)] === true }
+    function mayCancel(q) { return !!q && !!st && st.job.cancel !== undefined && !dropped(q) && (q.state === "waiting" || q.state === "running" && st.job.cancel === true) }
+    function cancel(q) {
+        if (!mayCancel(q)) return
+        var id = "" + parseInt(q.id)
+        mark(id, true)
+        request("POST", "/api/queue/cancel?id=" + q.id, function (r) { if (!r || !r.ok) mark(id, false); poll() })
+    }
+    function mark(id, on) { var all = {}; for (var k in dropping) if (k !== id) all[k] = true; if (on) all[id] = true; dropping = all }
+    function letGo() {
+        for (var k in dropping) {
+            var there = false
+            for (var i = 0; st.queue && i < st.queue.length; i++) if ("" + parseInt(st.queue[i].id) === k && (st.queue[i].state === "waiting" || st.queue[i].state === "running")) there = true
+            if (!there || !updating) mark(k, false)
+        }
+    }
+    function running() { for (var i = 0; updating && i < st.queue.length; i++) if (st.queue[i].state === "running") return st.queue[i]; return null }
     function queuedAs(app) {
         if (!updating) return null
         for (var i = 0; i < st.queue.length; i++) {
@@ -360,7 +477,8 @@ Rectangle {
         ask("Update " + count(updates.length, "app") + "?", namesOf(updates, 8) + "\n\nThey are updated one after the other, from the repositories they came from. You can go on using Homebrew meanwhile.\n\n"
             + "Apps run with full access to the head unit. Install only from sources you trust.", path, "", "", "/api/ask?what=install&on=0")
     }
-    function outcomeOf(queue) {
+    function outcomeOf(all) {
+        var queue = all.filter(function (q) { return q.state !== "cancelled" })      // the user knows of those
         var good = 0, news = 0, later = 0, failed = 0, skipped = 0, bad = []
         for (var i = 0; i < queue.length; i++) {
             var q = queue[i]
@@ -370,9 +488,9 @@ Rectangle {
             else skipped++
         }
         if (queue.length === 0) return null
-        var did = news === 0 ? "updated" : "installed", all = good === queue.length
+        var did = news === 0 ? "updated" : "installed", fine = good === queue.length
         if (skipped > 0) bad.push(count(skipped, "app") + (skipped === 1 ? " was" : " were") + " not started.")
-        return { "title": queue.length === 1 ? queue[0].name + (all ? " is " : " was not ") + did : (all ? "" : good + " of ") + count(queue.length, "app") + " " + did,
+        return { "title": queue.length === 1 ? queue[0].name + (fine ? " is " : " was not ") + did : (fine ? "" : good + " of ") + count(queue.length, "app") + " " + did,
                  "detail": bad.length > 0 ? bad.join("\n") : later > 0 ? "Finished after the next restart of the unit." : "Ready to use.",
                  "count": "", "part": 1, "failed": failed > 0 }
     }
@@ -444,6 +562,7 @@ Rectangle {
     function jobTitle(j, over) {
         if (j.kind === "selfupdate" && goingTo !== "") return over ? (j.error !== "" ? "Homebrew was not changed" : "Homebrew " + goingTo + " is ready") : "Changing Homebrew to " + goingTo
         if (j.kind === "selfupdate") return over ? (j.error !== "" ? "Homebrew was not updated" : st.restartNeeded ? "Homebrew is updated" : "Update downloaded") : "Updating Homebrew"
+        if (j.kind === "leave") return over ? "Homebrew was not removed" : "Removing Homebrew"       // when it was, nobody is there to say so
         var name = j.app !== "" ? j.app : "The app"
         if (j.kind === "uninstall") return over ? (j.error !== "" ? name + " was not removed" : name + " removed") : "Uninstalling " + name
         return over ? (j.error !== "" ? name + " was not installed" : name + " installed") : "Installing " + name
@@ -465,7 +584,7 @@ Rectangle {
     // uses a repository and reads it straight away, or keeps it in the list without its apps
     function switchRepo(index, on) {
         notice = ""
-        if (looking && !on) lookWanted = true
+        if (looking && !on) refresh.interrupted()
         request("POST", "/api/repo/switch?index=" + index + "&on=" + (on ? 1 : 0), function (r) {
             if (!r || !r.ok) { notice = r ? r.error : "The Store service did not answer."; return }
             if (on) act("/api/refresh")
@@ -537,15 +656,15 @@ Rectangle {
         for (var i = 0; list && i < list.length; i++) out.push(list[i].version)
         return out.join(", ")
     }
-    // what a card says when it is opened. app: as a repository lists it, or null; item: as it is installed, or null
+    // what the page of an app says at its end. app: as a repository lists it, or null; item: as it is installed, or null
     function factsOf(app, item, unread) {
         var r = app ? repos[app.repo] : null, out = [], id = (app || item).id
-        if (app) out.push([item ? "Newest version" : "Version", app.version + " (number " + app.versionCode + ")"])
-        if (item) out.push(["Installed version", item.version + " (number " + item.versionCode + ")"])
-        else out.push(["Installed", app.state === "self" ? "Yes, this is the Store" : app.state === "foreign" ? "Yes, but not by the Store" : "No"])
-        if (app) out.push(["Download size", sizeText(app.size)], ["Made for", app.ihu ? "IHU " + app.ihu : "Every IHU version"], ["Author", app.author])
+        if (app) out.push([item ? "Newest version" : "Version", tr(app.version + " (number " + app.versionCode + ")")])
+        if (item) out.push(["Installed version", tr(item.version + " (number " + item.versionCode + ")")])
+        else out.push(["Installed", tr(app.state === "self" ? "Yes, this is the Store" : app.state === "foreign" ? "Yes, but not by the Store" : "No")])
+        if (app) out.push(["Download size", sizeText(app.size)], ["Made for", app.ihu ? "IHU " + app.ihu : tr("Every IHU version")], ["Author", app.author])
         out.push(["App ID", id])
-        if (item) out.push(["Starts with the car", st && parseInt(st.autostart) === parseInt(id) ? "Yes" : ""], ["Kept to go back to", item.previous ? item.previous.version : ""])
+        if (item) out.push(["Starts with the car", st && parseInt(st.autostart) === parseInt(id) ? tr("Yes") : ""], ["Kept to go back to", item.previous ? item.previous.version : ""])
         if (app) out.push(["Older versions", versionsText(app.versions)], ["Description", unread ? app.summary : "", true])
         out.push(["Repository", r ? (r.name !== "" ? r.name + "  (" + repoText(r) + ")" : repoText(r)) : item ? (item.repoLabel ? item.repoLabel : item.repo) : "", true])
         out.push(["Folder on the unit", item && item.folder ? item.folder : app ? app.folder : "", true])
@@ -563,8 +682,24 @@ Rectangle {
         // shown when the app is opened, too; only what it tries again without a connection, every 20 seconds, is not
         if (looking && !lookAsked && !channelLook && (root.compact || (lookTries > 1 && apps.length > 0))) return ""
         var s = jobSays()
-        return s.title + ": " + s.detail + (s.count !== "" ? "  " + s.count : "")
+        return tr(s.title) + ": " + tr(s.detail) + (s.count !== "" ? "  " + tr(s.count) : "")
     }
+
+    // What is not as it should be, but asks for nothing: behind the warning sign. done: tells the service that it was read
+    property var warnings: warningsNow()
+    property string warningKey: { var k = ""; for (var i = 0; i < warnings.length; i++) k += warnings[i].title + "|" + warnings[i].text + "|"; return k }
+    property string warningsSeen: ""
+    function warningsNow() {
+        var out = []
+        if (!online || !st) return out
+        if (st.restartNeeded) out.push({ "title": "Restart to finish", "text": "Some changes to apps are not finished yet: they show after the next restart of the unit.", "done": "" })
+        if (upd.pending) out.push({ "title": "Homebrew is partly updated", "text": "The rest of the update follows by itself when its files are no longer in use.", "done": "" })
+        if (back !== null && back.off !== "") out.push({ "title": "Updates in the background are off", "text": back.off, "done": "/api/background/seen" })
+        if (back !== null && back.state === "second" && back.note !== "" && free)     // while the test goes well nothing is said about it
+            out.push({ "title": "The background test did not get through", "text": "It is tried again when the car starts. " + back.note, "done": "" })
+        return out
+    }
+    function showWarnings(sign) { warningsSeen = warningKey; warningPanel.open(sign) }
 
     // the switch in the settings for updates without the screen
     function backText() {
@@ -587,14 +722,14 @@ Rectangle {
         if (!st) return says
         var j = st.job
         if (j.kind === "update") {
-            var at = 0
-            for (var k = 0; k < st.queue.length; k++) if (st.queue[k].state === "running") at = k
-            var q = st.queue[at], waiting = 0
-            for (k = 0; k < st.queue.length; k++) if (st.queue[k].state === "waiting") waiting++
+            var at = 0, list = st.queue.filter(function (q) { return q.state !== "cancelled" })
+            for (var k = 0; k < list.length; k++) if (list[k].state === "running") at = k
+            var q = list[at], waiting = 0
+            for (k = 0; k < list.length; k++) if (list[k].state === "waiting") waiting++
             says.title = (q && !q.update ? "Installing " : "Updating ") + (j.app !== "" ? j.app : q ? q.name : "")
             says.detail = Phases.text(j.phase, j.done, j.total)
             if (j.total > 0) says.part = Math.min(1, j.done / j.total)
-            if (st.queue.length > 1) says.count = (at + 1) + " of " + st.queue.length
+            if (list.length > 1) says.count = (at + 1) + " of " + list.length
             says.waiting = waiting
             says.line = says.title + "  |  " + says.detail
             return says
@@ -624,66 +759,104 @@ Rectangle {
         return says
     }
 
-    Timer { interval: root.busy || root.looking || !root.online || (root.discover && root.discover.looking) ? 500 : 1500; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.poll() }
+    // ---- the small tile: a summary only --------------------------------------------
+    Text {
+        visible: root.compact
+        anchors.top: header.bottom; anchors.topMargin: 20 * u; x: 28 * u; width: parent.width - 56 * u
+        wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 26 * u
+        text: !root.online ? tr("Starting the Store service...")
+              : root.jobText() !== "" ? root.jobText()
+              : tr(root.installed.length + " app(s) installed, " + root.offers.length + " available. Open to manage.")
+    }
 
     // not in the place on the home screen: the unit's own banner has the name there, and every line counts
-    StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onInfoAsked: info.open(); onSettingsAsked: settings.open() }
+    StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onInfoAsked: info.open(button); onSettingsAsked: settings.open(button); onWarningsAsked: root.showWarnings(sign) }
+
+    Item {
+        id: page
+        visible: !root.compact
+        anchors.fill: parent
+
+        StoreTabs {
+            id: tabs
+            objectName: "tabs"
+            property real bar: header.visible ? header.height : 80 * u             // the bar it is in
+            property real room: (root.warnings.length > 0 ? 248 : 174) * u         // for the icons beside it
+            z: 2; store: root
+            x: (header.visible ? 108 : 20) * u; y: Math.round((bar - height) / 2)
+            width: Math.min(560 * u, parent.width - x - room)
+            Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        }
+        WarningButton {
+            id: smallSign
+            z: 2
+            u: root.u
+            count: header.visible ? 0 : root.warnings.length; key: root.warningKey; seen: root.warningsSeen
+            anchors.right: smallGear.left; anchors.rightMargin: 10 * u; anchors.verticalCenter: tabs.verticalCenter
+            onClicked: root.showWarnings(smallSign)
+        }
+        SettingsButton {
+            id: smallGear
+            z: 2
+            u: root.u
+            visible: !header.visible
+            anchors.right: infoButton.left; anchors.rightMargin: 10 * u; anchors.verticalCenter: tabs.verticalCenter
+            onClicked: settings.open(smallGear)
+        }
+        InfoButton {
+            id: infoButton
+            z: 2
+            u: root.u
+            visible: !header.visible
+            anchors.right: parent.right; anchors.rightMargin: 20 * u; anchors.verticalCenter: tabs.verticalCenter
+            onClicked: info.open(infoButton)
+        }
+        Item {                                    // over the first rows of the list; it goes up with the scroll, and is cut off at the bar
+            id: strip
+            z: 1; y: tabs.bar; width: parent.width; height: parent.height - y; clip: true
+            Rectangle {
+                property bool full: status.height > 0 || root.tab !== "repos" && appsTab.searching      // else the rows go up to the bar
+                y: -root.folded; width: parent.width; height: root.strips; color: full ? M.surface : "transparent"
+                MouseArea { anchors.fill: parent; enabled: parent.full }        // the rows under it are not touched
+                StatusLines { id: status; store: root; y: 8 * u; x: 20 * u; width: parent.width - 40 * u }
+            }
+            Rectangle { width: parent.width; height: 1; color: M.line; opacity: root.fold > 0 ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } }
+        }
+        // below the lists: they stay where they are when it comes, so that the next tap hits what was aimed at
+        JobBanner { id: jobs; z: 1; store: root; x: 20 * u; width: parent.width - 40 * u; anchors.bottom: parent.bottom; anchors.bottomMargin: bottomBar.visible ? Math.max(bottomBar.height, Math.min(12 * u, height)) : Math.min(14 * u, height) }
+        Item {
+            id: pager                             // the tab shown; SwipeList.qml tells when to turn to another one
+            property real enter: 0                // a new page comes in from its side
+            property real slip: root.tab === "repos" ? reposTab.slip : appsTab.slip
+            clip: true
+            NumberAnimation { id: entering; target: pager; property: "enter"; to: 0; duration: 180; easing.type: Easing.OutCubic }
+            y: tabs.bar; width: parent.width; height: parent.height - y - (jobs.height > 0 ? jobs.height + (bottomBar.visible ? 0 : Math.min(14 * u, jobs.height)) + Math.min(12 * u, jobs.height) : 0)
+          Item {
+            x: Math.round(20 * u) + pager.slip + pager.enter; width: parent.width - 2 * Math.round(20 * u); height: parent.height
+            AppsTab { id: appsTab; store: root; above: root.strips; tail: bottomBar.full; anchors.fill: parent; visible: root.tab !== "repos"; onVersionsAsked: versionChoice.open(root.versionsOf(item)); onSearchAsked: searchKeys.ask(appsTab); onSourcesAsked: sourceChoice.open(offer) }
+            ReposTab { id: reposTab; store: root; above: root.strips; tail: bottomBar.full; anchors.fill: parent; visible: root.tab === "repos"; onDiscoverAsked: discoverList.open(); onUsbAsked: usbList.open(); onAddAsked: keyboard.open(); onEditAsked: keyboard.edit(index, address); onBranchAsked: branchChoice.open(repo) }
+          }
+        }
+    }
+
     BottomBar {
         id: bottomBar
         store: root
         anchors.bottom: parent.bottom; width: parent.width
     }
 
-    // ---- the small tile: a summary only --------------------------------------------
-    Text {
-        visible: root.compact
-        anchors.top: header.bottom; anchors.topMargin: 20 * u; x: 28 * u; width: parent.width - 56 * u
-        wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 26 * u
-        text: !root.online ? "Starting the Store service..."
-              : root.jobText() !== "" ? root.jobText()
-              : root.installed.length + " app(s) installed, " + root.offers.length + " available. Open to manage."
-    }
-
-    Item {
-        id: page
-        visible: !root.compact
-        anchors.top: header.visible ? header.bottom : parent.top; anchors.bottom: bottomBar.top; width: parent.width
-
-        StoreTabs { id: tabs; store: root; width: parent.width - (header.visible ? 0 : 180 * u) }
-        SettingsButton {
-            u: root.u
-            visible: !header.visible
-            anchors.right: infoButton.left; anchors.rightMargin: 20 * u; anchors.verticalCenter: tabs.verticalCenter
-            onClicked: settings.open()
-        }
-        InfoButton {
-            id: infoButton
-            u: root.u
-            visible: !header.visible
-            anchors.right: parent.right; anchors.rightMargin: 20 * u; anchors.verticalCenter: tabs.verticalCenter
-            onClicked: info.open()
-        }
-        StatusLines { id: status; store: root; anchors.top: tabs.bottom; anchors.topMargin: 14 * u; x: 20 * u; width: parent.width - 40 * u }
-        // below the lists: they stay where they are when it comes, so that the next tap hits what was aimed at
-        JobBanner { id: jobs; store: root; x: 20 * u; width: parent.width - 40 * u; anchors.bottom: parent.bottom; anchors.bottomMargin: bottomBar.visible ? 0 : Math.min(14 * u, height) }
-        Item {
-            id: pager                             // the tab shown; SwipeList.qml tells when to turn to another one
-            property real enter: 0                // a new page comes in from its side
-            property real slip: root.tab === "apps" ? appsTab.slip : root.tab === "installed" ? installedTab.slip : reposTab.slip
-            clip: true
-            NumberAnimation { id: entering; target: pager; property: "enter"; to: 0; duration: 180; easing.type: Easing.OutCubic }
-            anchors.top: status.bottom; anchors.topMargin: 14 * u; anchors.bottom: jobs.top; anchors.bottomMargin: Math.min(12 * u, jobs.height); width: parent.width
-          Item {
-            x: Math.round(20 * u) + pager.slip + pager.enter; width: parent.width - 2 * Math.round(20 * u); height: parent.height
-            AppsTab { id: appsTab; store: root; anchors.fill: parent; visible: root.tab === "apps"; onSearchAsked: searchKeys.ask(appsTab); onSourcesAsked: sourceChoice.open(offer) }
-            InstalledTab { id: installedTab; store: root; anchors.fill: parent; visible: root.tab === "installed"; onVersionsAsked: versionChoice.open(root.versionsOf(item)) }
-            ReposTab { id: reposTab; store: root; anchors.fill: parent; visible: root.tab === "repos"; onDiscoverAsked: discoverList.open(); onUsbAsked: usbList.open(); onAddAsked: keyboard.open(); onEditAsked: keyboard.edit(index, address); onBranchAsked: branchChoice.open(repo) }
-          }
-        }
-    }
 
     // ---- over everything else; the settings first: what is asked from there comes over them ----
-    SettingsPage { id: settings; anchors.fill: parent; store: root; onChannelAsked: branchChoice.open(root.ownBranches()); onLogDaysAsked: logDays.open(); onReportAsked: share.look() }
+    SettingsPage { id: settings; anchors.fill: parent; store: root; onChannelAsked: branchChoice.open(root.ownBranches()); onLogDaysAsked: logDays.open(); onLanguageAsked: languages.open(); onReportAsked: share.look() }
+    WarningPanel { id: warningPanel; anchors.fill: parent; store: root }
+    AppPage {
+        id: appPage
+        anchors.fill: parent; store: root
+        onSourcesAsked: sourceChoice.open(offer)
+        onVersionsAsked: versionChoice.open(root.versionsOf(item))
+        onPictureAsked: pictures.open(all, url)
+    }
+    PicturePage { id: pictures; anchors.fill: parent; u: root.u; api: root.api }
     UsbDialog { id: usbList; anchors.fill: parent; store: root }
     DiscoverDialog { id: discoverList; anchors.fill: parent; store: root; onSearchAsked: searchKeys.ask(discoverList) }
     SourceDialog { id: sourceChoice; anchors.fill: parent; store: root }
@@ -698,11 +871,12 @@ Rectangle {
             if (action.indexOf("/api/uninstall?") === 0) root.remove(action); else if (doing !== "") root.actShown(action, doing); else root.act(action)
         }
     }
-    JobDialog { id: progress; anchors.fill: parent; u: root.u }
+    JobDialog { id: progress; anchors.fill: parent; u: root.u; onCancelAsked: root.request("POST", "/api/cancel", function (r) { root.poll() }) }
     BranchDialog { id: branchChoice; anchors.fill: parent; store: root }
     VersionDialog { id: versionChoice; anchors.fill: parent; store: root }
     InfoDialog { id: info; anchors.fill: parent; store: root; onLogsAsked: logs.open(); onVersionsAsked: versionChoice.open(root.ownVersions); onShareAsked: share.askAgain() }
     LogDaysDialog { id: logDays; anchors.fill: parent; store: root }
+    LanguageDialog { id: languages; anchors.fill: parent; store: root }
     TelemetryDialog { id: share; anchors.fill: parent; store: root }
     Diagnostics { id: logs; anchors.fill: parent; u: root.u; store: root }
     Keyboard {

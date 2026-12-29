@@ -88,7 +88,7 @@ Rectangle {
         radius: 28 * u; color: M.dialog
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Text { id: title; x: 28 * u; y: 32 * u; width: parent.width - 320 * u; elide: Text.ElideRight
-               text: store.widget ? "Discover" : "Discover repositories"; color: M.text; font.pixelSize: 34 * u }
+               text: tr(store.widget ? "Discover" : "Discover repositories"); color: M.text; font.pixelSize: 34 * u }
         Row {
             anchors.right: parent.right; anchors.rightMargin: 24 * u; y: 20 * u; spacing: 10 * u
             StoreButton {
@@ -119,7 +119,8 @@ Rectangle {
             }
             Rectangle {                           // one of the two
                 id: choice
-                anchors.right: parent.right; width: 256 * u; height: parent.height; radius: height / 2
+                property real longer: store.dictionary ? 44 * u : 0          // "All" is a longer word elsewhere
+                anchors.right: parent.right; width: 256 * u + longer; height: parent.height; radius: height / 2
                 color: "transparent"; border.color: M.line; border.width: 2
                 StoreButton {
                     u: dialog.u
@@ -129,7 +130,7 @@ Rectangle {
                 }
                 StoreButton {
                     u: dialog.u
-                    anchors.right: parent.right; width: 100 * u; height: parent.height; textSize: 23; kind: dialog.all ? "tonal" : "icon"
+                    anchors.right: parent.right; width: 100 * u + choice.longer; height: parent.height; textSize: 23; kind: dialog.all ? "tonal" : "icon"
                     label: "All"
                     onClicked: dialog.show(true)
                 }
@@ -151,19 +152,19 @@ Rectangle {
             Text {
                 objectName: "discoverSaid"
                 width: parent.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 23 * u
-                text: dialog.working ? (dialog.finding.total > 0 ? "Reading repository " + Math.min(dialog.finding.checked + 1, dialog.finding.total) + " of " + dialog.finding.total + "..." : "Searching GitHub...")
+                text: tr(dialog.working ? (dialog.finding.total > 0 ? "Reading repository " + Math.min(dialog.finding.checked + 1, dialog.finding.total) + " of " + dialog.finding.total + "..." : "Searching GitHub...")
                       : dialog.shown.length > 0 ? ""
                       : dialog.found.length === 0 ? (dialog.finding.error !== "" ? "" : "No repositories were found.")
                       : dialog.query === "" ? "You have added every repository that was found."
                       : dialog.hiddenAdded > 0 ? "\"" + dialog.query + "\" only matches repositories that you have added."
-                      : "Nothing matches \"" + dialog.query + "\". If you know the address of a repository, use Add repository."
+                      : "Nothing matches \"" + dialog.query + "\". If you know the address of a repository, use Add repository.")
                 visible: text !== ""; textFormat: Text.PlainText
             }
             Text {
                 objectName: "discoverError"
                 visible: text !== ""
                 width: parent.width; wrapMode: Text.Wrap; color: M.danger; font.pixelSize: 23 * u; textFormat: Text.PlainText
-                text: dialog.working ? "" : store.notice !== "" ? store.notice : dialog.finding.error
+                text: dialog.working ? "" : tr(store.notice !== "" ? store.notice : dialog.finding.error)
             }
             StoreButton {
                 u: dialog.u
@@ -228,7 +229,7 @@ Rectangle {
                     Text { width: parent.width; elide: Text.ElideMiddle; textFormat: Text.PlainText
                            text: modelData.full; color: M.primary; font.pixelSize: 21 * u }
                     Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText
-                           text: store.count(modelData.apps, "app") + (modelData.names !== "" && !row.open ? ": " + modelData.names : ""); color: M.text2; font.pixelSize: 20 * u }
+                           text: tr(store.count(modelData.apps, "app")) + (modelData.names !== "" && !row.open ? ": " + modelData.names : ""); color: M.text2; font.pixelSize: 20 * u }
                 }
                 StoreButton {
                     u: dialog.u
@@ -260,16 +261,16 @@ Rectangle {
                                        color: other.visible ? M.text3 : M.text2; font.pixelSize: 21 * u }
                             }
                             Text { id: other; visible: !modelData.supported && !!store.st && !!store.st.ihu; anchors.right: parent.right; y: 6 * u
-                                   text: "not for your IHU"; color: M.text2; font.pixelSize: 20 * u }
+                                   text: tr("not for your IHU"); color: M.text2; font.pixelSize: 20 * u }
                         }
                     }
                     Text { visible: row.open && dialog.openApps.length > 0 && modelData.apps > dialog.openApps.length; width: parent.width; color: M.text2; font.pixelSize: 20 * u
-                           text: "and " + (modelData.apps - dialog.openApps.length) + " more" }
+                           text: tr("and " + (modelData.apps - dialog.openApps.length) + " more") }
                 }
             }
             footer: Text { width: list.width; height: visible ? 64 * u : 0; visible: !dialog.working && dialog.finding.skipped > 0 && dialog.found.length > 0
                            verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter
-                           text: dialog.finding.skipped + " more could not be read just now"; color: M.text2; font.pixelSize: 21 * u }
+                           text: tr(dialog.finding.skipped + " more could not be read just now"); color: M.text2; font.pixelSize: 21 * u }
         }
     }
 }

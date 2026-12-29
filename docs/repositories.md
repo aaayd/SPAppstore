@@ -192,6 +192,33 @@ of 1 MB at most; a square one looks best, and it is shown about 70 pixels wide. 
 To look into a zip the Store asks the server for the parts it needs, not for all of it. A VBF has to be downloaded
 for it, so the Store looks only into those up to 4 MB; for a larger one `add` takes the picture out and puts it into `images/`.
 
+## The page of an app
+
+A tap on an app opens its page. Every app has one, with its name, its button and its facts. You can add a text of your own, with
+pictures, and what is new in each version. Both are Markdown files, so the README and CHANGELOG that you have already may do:
+
+```sh
+python tools/repo-tool.py page myrepo "My app" --page path/to/README.md --changes path/to/CHANGELOG.md
+python tools/preview.py --repo myrepo --open "My app"      # see it on this PC (needs PySide6 and python build.py host)
+```
+
+The tool copies both to `pages/<id>/`, the pictures they show along with them, writes the two lines into the index, and says which
+pictures will not be shown. Files that are in the repository already are used where they are. Run it again after a change. A new
+version of the app keeps its page; `page myrepo "My app" --remove` takes it away.
+
+* **Pictures**: `![What it shows](images/one.png)` or `<img src="images/one.png">`. They have to be files of the repository: one of another
+  server is not shown, so a page cannot tell anyone else who reads it. Their names may have letters, digits and `- _ . + @` in them, no
+  spaces (the tool renames those it copies).
+* PNG is the safe choice. JPEG should work too, but no car has shown one yet. Not GIF, SVG or WebP.
+* At most 12 pictures, each up to 1 MB, 2560 pixels on a side and 3 million in all. A screenshot of the unit has 768 x 1024.
+* Several pictures one after the other, with nothing in between, stand side by side and can be pushed along. A tap shows one as large as the screen.
+* **Text**: headings, bold, italic, struck out, `code`, lists, tasks, quotes, notes such as `> [!WARNING]`, tables, code blocks and lines. Links are
+  shown as text, as a car has no browser. Other HTML is left out. Up to 64 kB of each file; the rest is left out.
+* **What is new**: a heading for each version, the newest first, with the version in it: `## 1.2.0`, `## v1.2.0`, `## [1.2.0] - 2026-12-29`. The page
+  shows the version that is offered, and the others after a tap on **Show more**. The heading should have the same number as `version`.
+* The page is read when it is opened, not before, and kept, so that it is there without a connection too.
+* Stores before this one do not know the two lines, and show the app as ever.
+
 The Store takes three things from the manifest:
 
 * `PackageID`: the app's identity. Pick a 32-bit number nobody else uses and
@@ -235,7 +262,7 @@ new ones. `remove myrepo "App name"` takes an app out; units that have it instal
 ## Older versions
 
 The version an `add` replaces stays in the repository, and people can go back to it: in
-Homebrew, **Installed**, **Versions**. An app without older versions has no such button.
+Homebrew, **Apps**, **Manage**, **Versions**. An app without older versions has no such button.
 
 ```sh
 python tools/repo-tool.py add    myrepo old/my-app-1.0.0.zip --version 1.0.0 --older   # one from before the one listed
@@ -316,6 +343,7 @@ that address. `check` downloads it to make sure.
 | `url` | relative to the index, or a full `https://` address |
 | `size`, `sha256` | of the package, exactly |
 | `icon` | optional: the app's picture, a PNG, relative to the index or a full `https://` address |
+| `page`, `changes` | optional: Markdown files for the app's page, below the index, such as `pages/0x0000ABCD/README.md`; see [above](#the-page-of-an-app) |
 | `versions` | optional: older versions, a list of `{ "version", "versionCode", "url", "size", "sha256" }`, each with an `ihu` if it has one, and a `versionCode` below that of the app |
 | `ihu` | the IHU versions the app is made for, such as `["3.0"]` or `["3.1", "3.2"]`; left out, every one |
 

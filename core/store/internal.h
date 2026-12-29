@@ -8,6 +8,7 @@ void app_root(char *out, u32 cap, u32 id);
 void icon_path(char *out, u32 cap, const char *kind, u32 id);  /* kind: "APPICON" or "OTAICON" */
 void save_repos(void);
 void save_installed(void);
+void own_icons(void);                                          /* the Store's own launcher icons, when missing or changed */
 
 /* jobs.c */
 u32 job_begin(const char *kind, const char *app);              /* its number; 0: another job is running. A refresh gives way */
@@ -18,6 +19,11 @@ int job_stopped(u32 job);                                      /* a refresh: som
 void job_phase(u32 job, const char *phase, u32 total);         /* these four do nothing for a job no longer shown */
 void job_app(u32 job, const char *app);
 void job_done(u32 job, u32 bytes);
+extern const char JOB_CANCELLED[];                             /* why a job came to nothing that the user has called off */
+int job_cancelled(void);
+int job_past(u32 job, const char *phase);                      /* job_phase, from which on it is too late; 0: it was called off before */
+void job_next(const char *app);                                /* the same job goes on with another app; with the lock held */
+int job_may_cancel(void);                                      /* with the lock held */
 void job_end(u32 job, const char *error);                      /* 0: it went well */
 void net_begin(void);                                          /* around all network use of a job */
 void net_end(void);
@@ -27,10 +33,14 @@ int net_wanted(void);                                          /* somebody waits
 #define INSTALL_STUCK "The unit started to install the app and has not finished."
 const char *install_listed(u32 job, u32 repo, u32 id, char *err, u32 errcap);     /* within a job: what a repository lists, but not in another app's place */
 
+int install_back(void);                                        /* at the start: an app that was being replaced when the power went. -1: not possible now */
+
 /* queue.c */
 void queue_json(st_buf *b);                                    /* with the lock held */
 
 /* logs.c */
+void language_load(void);
+void language_json(st_buf *b);                                 /* with the lock held */
 void logs_load(void);
 void logs_clear(void);                                         /* all in the folder the apps share, but for those that are open */
 
@@ -107,6 +117,10 @@ void manifest_back(const char *path);
 int store_start_install_from(const st_app *app, const char *repo, int from, int replace);
 int store_start_selfupdate_from(const st_app *app, int from);
 
+/* leave.c */
+void leave_load(void);
+int leave_stayed(void);                                        /* the unit was asked to remove Homebrew the last time, and did not */
+
 /* previous.c */
 int previous_pack(u32 id);                                     /* packs the installed version; it counts only after ... */
 int previous_commit(u32 id, const char *name, const char *version, u32 code, const char *repo);     /* ... this */
@@ -152,6 +166,10 @@ void notify_updated_self(void);
 void notify_self(const char *version);                         /* the Store updates itself; 0: that has ended */
 void notify_off(const char *why);                              /* switches all of them off; why: for the user to read */
 void notify_json(st_buf *b);                                   /* with the lock held */
+
+/* page.c */
+int page_path(const char *from, const char *ref, char *out, u32 cap);     /* where a file below the index is; 0: not allowed */
+void page_first(int (*stopped)(void));                         /* a refresh lets a page that the user waits for go first */
 
 /* icons.c */
 int icon_png(const u8 *p, u32 n);

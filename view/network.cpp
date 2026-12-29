@@ -77,13 +77,28 @@ static void access_tick()
   refused = now == NotAccessible;
 }
 
+/* This timer runs on the thread that draws. When it comes late the screen stood still for that long: the log says so, at most
+ * every ten seconds, as nothing else tells from outside why an owner found it slow */
+static void held_up(unsigned now)
+{
+  static unsigned last, since, times, all, longest;
+  unsigned late = last ? now - last : 0;
+  last = now;
+  late = late > PERMIT_BEAT_MS ? late - PERMIT_BEAT_MS : 0;
+  if (!g_shown) { times = all = longest = 0; since = now; return; }
+  if (late >= 100) { times++; all += late; if (late > longest) longest = late; }
+  if (now - since < 10000) return;
+  if (times) ihu_log(L"[store] the screen was held up %d times in %d s: %d ms, the longest %d ms", times, (now - since) / 1000, all, longest);
+  times = all = longest = 0; since = now;
+}
+
 class PermitPump : public QObject {
 public:
   PermitPump() : QObject(0) {}
   const QMetaObject *metaObject() const override { return qobject_meta_import; }   /* no signals or slots of its own */
   void start() { ihu_log(L"[permit] waiting for the service, timer %d", startTimer(PERMIT_BEAT_MS, Qt::CoarseTimer)); }
 protected:
-  void timerEvent(QTimerEvent *) override { access_tick(); g_permit.tick(GetTickCount(), !g_shown); notices_tick(); }
+  void timerEvent(QTimerEvent *) override { held_up(GetTickCount()); access_tick(); g_permit.tick(GetTickCount(), !g_shown); notices_tick(); }
 };
 
 bool permit_start(QQmlEngine *engine)

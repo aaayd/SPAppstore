@@ -70,6 +70,10 @@ QtArbiter refuses while its check "IsFourTileData" is true, a state of the home 
 understood. After a refusal or a roll-back the Store deletes the files itself, and the app leaves the menu at
 the next restart.
 
+Homebrew removes itself with the same request (`core/store/leave.c`). QtArbiter can only stop a service that it started, so one that
+the Store started ends as soon as the request is taken. Nothing can be deleted "the old way" then: the programs would be deleting themselves.
+**Not tried on a car yet.**
+
 ## Opening an app
 
 ```

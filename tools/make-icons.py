@@ -110,15 +110,26 @@ def button_icons():
         d.line([a, b], fill=255, width=round(2.4 * k))
     check, d = canvas()                                    # the tick in a box: it lies on the light blue, so it is dark
     d.line([pt(5, 12.6), pt(10, 17.4), pt(19.4, 7.2)], fill=255, width=round(3 * k), joint="curve")
-    gear, d = canvas()                                     # eight teeth around a ring
-    for i in range(8):
-        a = math.pi * i / 4
-        x, y, sx, sy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
-        d.polygon([pt(12 + x * r + sx * w, 12 + y * r + sy * w) for r, w in ((6, 2.3), (10, 1.5), (10, -1.5), (6, -2.3))], fill=255)
-    d.ellipse([pt(4.6, 4.6), pt(19.4, 19.4)], fill=255)
-    d.ellipse([pt(8.6, 8.6), pt(15.4, 15.4)], fill=0)
+    gear, d = canvas()                                     # a gear: a ring with round teeth, and a smaller ring in it
+    def wheel():
+        out = []
+        for i in range(720):
+            a = 2 * math.pi * i / 720
+            tooth = max(-1.0, min(1.0, 1.6 * math.cos(8 * a)))            # flat on top and in the gaps, round between
+            r = 8.7 + 1.35 * math.sin(tooth * math.pi / 2)
+            out.append(pt(12 + r * math.cos(a), 12 + r * math.sin(a)))
+        return out
+    d.polygon(wheel(), fill=255)
+    d.ellipse([pt(5.6, 5.6), pt(18.4, 18.4)], fill=0)
+    d.ellipse([pt(8.4, 8.4), pt(15.6, 15.6)], fill=255)
+    d.ellipse([pt(10.6, 10.6), pt(13.4, 13.4)], fill=0)
+    info, d = canvas()                                     # an i; the button is its ring
+    d.ellipse([pt(10.3, 4.2), pt(13.7, 7.6)], fill=255)
+    d.line([pt(12, 11.4), pt(12, 18.4)], fill=255, width=round(2.8 * k))
+    for y in (11.4, 18.4):
+        d.ellipse([pt(10.6, y - 1.4), pt(13.4, y + 1.4)], fill=255)
     tick = check                                           # the same, on a filter that is on
-    inks = {"tick": (215, 227, 248, 0), "check": (6, 46, 111, 0), "settings": (196, 199, 197, 0), "branch": (196, 199, 197, 0), "down": (196, 199, 197, 0), "back": (227, 227, 227, 0)}         # onTonal, onPrimary text and text2 of qml/Material.js; the others are white
+    inks = {"go": (142, 145, 143, 0), "here": (10, 56, 24, 0), "tick": (215, 227, 248, 0), "check": (6, 46, 111, 0), "settings": (215, 227, 248, 0), "info": (215, 227, 248, 0), "branch": (196, 199, 197, 0), "down": (196, 199, 197, 0), "back": (227, 227, 227, 0)}         # onTonal, onPrimary text and text2 of qml/Material.js; the others are white
     branch, d = canvas()                                   # a line with three dots, one of them beside it
     d.line([pt(7, 6), pt(7, 18)], fill=255, width=round(2 * k))
     d.line([pt(17, 8), pt(17, 10), pt(15, 12.6), pt(7, 13.6)], fill=255, width=round(2 * k), joint="curve")
@@ -135,6 +146,8 @@ def button_icons():
     back, d = canvas()                                     # an arrow to the left: out of a page
     stroke(d, (4.8, 12), (19.4, 12))
     stroke(d, (11.4, 5.4), (4.8, 12), (11.4, 18.6))
+    go, d = canvas()                                       # there is more behind it
+    stroke(d, (9, 5.6), (15.4, 12), (9, 18.4), wide=2.8)
     install, d = canvas()                                  # an arrow down into a tray
     stroke(d, (12, 3.6), (12, 14.6))
     stroke(d, (7.2, 10), (12, 14.8), (16.8, 10))
@@ -157,11 +170,49 @@ def button_icons():
     d.polygon([pt(12.6, 12), pt(1, 12), pt(1, 19.5), pt(6.5, 19.5)], fill=0)
     d.polygon([pt(1.4, 11), pt(8.8, 11), pt(5.1, 15.4)], fill=255)
     d.line([pt(12.6, 7.6), pt(12.6, 12.4), pt(16, 14.6)], fill=255, width=round(2 * k), joint="curve")
+    warning, d = canvas()                                  # a triangle with round corners, and a mark in it
+    corners = ((12, 4.6), (20.6, 19.2), (3.4, 19.2))
+    d.polygon([pt(*p) for p in corners], fill=255)
+    stroke(d, *corners, corners[0], wide=3.2)
+    d.line([pt(12, 9.6), pt(12, 14)], fill=0, width=round(2.4 * k))
+    for y, r in ((9.6, 1.2), (14, 1.2), (17.6, 1.4)):
+        d.ellipse([pt(12 - r, y - r), pt(12 + r, y + r)], fill=0)
+    apps, d = canvas()                                     # four tiles
+    for x, y in ((3.4, 3.4), (13.4, 3.4), (3.4, 13.4), (13.4, 13.4)):
+        d.rounded_rectangle([pt(x, y), pt(x + 7.2, y + 7.2)], 2 * k, fill=255)
+    def tile(d, x, y, side, r):
+        d.rounded_rectangle([pt(x, y), pt(x + side, y + side)], r * k, fill=255)
+    view_list, d = canvas()                                # how the apps are listed: a picture and a line, three times
+    for y in (3.6, 9.7, 15.8):
+        tile(d, 3, y, 4.6, 1.3)
+        stroke(d, (11, y + 2.3), (20, y + 2.3), wide=2.2)
+    view_names, d = canvas()                               # tiles with a line under each
+    for x in (3.2, 13.6):
+        for y in (2.6, 13):
+            tile(d, x, y, 6.6, 1.8)
+            stroke(d, (x + 1, y + 8.5), (x + 5.6, y + 8.5), wide=1.5)
+    view_pictures, d = canvas()                            # nothing but tiles
+    for x in (3, 9.7, 16.4):
+        for y in (3, 9.7, 16.4):
+            tile(d, x, y, 4.6, 1.3)
+    repos, d = canvas()                                    # sheets on top of each other
+    stroke(d, (3.6, 16), (12, 20.4), (20.4, 16))
+    stroke(d, (3.6, 11.8), (12, 16.2), (20.4, 11.8))
+    d.polygon([pt(12, 2.8), pt(21, 7.6), pt(12, 12.4), pt(3, 7.6)], fill=255)
+    manage, d = canvas()                                   # three sliders
+    for y, x in ((5.6, 15.4), (12, 8.2), (18.4, 13.6)):
+        stroke(d, (3.8, y), (20.2, y), wide=2)
+        d.ellipse([pt(x - 3.9, y - 3.9), pt(x + 3.9, y + 3.9)], fill=0)
+        d.ellipse([pt(x - 2.7, y - 2.7), pt(x + 2.7, y + 2.7)], fill=255)
+    more, d = canvas()                                     # three dots
+    for x in (5.2, 12, 18.8):
+        d.ellipse([pt(x - 2.1, 9.9), pt(x + 2.1, 14.1)], fill=255)
     text3 = (142, 145, 143, 0)                             # of qml/Material.js, as onGood and onInfoCard are
-    inks.update({"install": (211, 227, 253, 0), "update": (10, 56, 24, 0), "versions": (215, 227, 248, 0)})
+    inks.update({"install": (211, 227, 253, 0), "update": (10, 56, 24, 0), "versions": (215, 227, 248, 0), "warning": (255, 202, 69, 0), "manage": (196, 199, 197, 0), "more": (215, 227, 248, 0), "apps": (215, 227, 248, 0), "repos": (215, 227, 248, 0)})
+    inks.update({"view-" + name: (215, 227, 248, 0) for name in ("list", "names", "pictures")})
     inks.update({name: text3 for name in ("install-off", "update-off", "done", "blocked", "waiting")})
     for name, pic in (("install", install), ("install-off", install), ("update", update), ("update-off", update), ("done", check), ("blocked", blocked),
-                      ("waiting", waiting), ("versions", versions), ("branch", branch), ("back", back), ("down", down), ("settings", gear), ("check", check), ("tick", tick), ("search", search), ("clear", clear), ("refresh", refresh), ("edit", edit), ("remove", remove)):
+                      ("waiting", waiting), ("versions", versions), ("branch", branch), ("back", back), ("down", down), ("settings", gear), ("info", info), ("check", check), ("here", check), ("go", go), ("tick", tick), ("search", search), ("clear", clear), ("refresh", refresh), ("edit", edit), ("remove", remove), ("warning", warning), ("manage", manage), ("more", more), ("apps", apps), ("repos", repos), ("view-list", view_list), ("view-names", view_names), ("view-pictures", view_pictures)):
         out = Image.new("RGBA", (96, 96), inks.get(name, (255, 255, 255, 0)))
         out.putalpha(pic.resize((96, 96), Image.LANCZOS))
         out.save(os.path.join(APP, "qml", "icon-%s.png" % name), optimize=True)

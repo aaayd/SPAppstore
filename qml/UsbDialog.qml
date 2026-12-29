@@ -49,7 +49,7 @@ Rectangle {
         radius: 28 * u; color: M.dialog
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Text { id: title; x: 28 * u; y: 32 * u; width: parent.width - 420 * u; elide: Text.ElideRight
-               text: "Install from USB"; color: M.text; font.pixelSize: 34 * u }
+               text: tr("Install from USB"); color: M.text; font.pixelSize: 34 * u }
         Text { objectName: "usbDir"; visible: dialog.dir !== ""; anchors.top: title.bottom; anchors.topMargin: 2 * u; x: 28 * u; width: parent.width - 56 * u; elide: Text.ElideLeft
                text: dialog.dir.split("\\").join(" / "); color: M.primary; font.pixelSize: 22 * u }
         Row {
@@ -80,10 +80,10 @@ Rectangle {
             objectName: "usbSaid"
             anchors.top: title.bottom; anchors.topMargin: 44 * u; x: 28 * u; width: parent.width - 56 * u; wrapMode: Text.WordWrap
             visible: !dialog.fresh || dialog.files.length === 0; color: M.text2; font.pixelSize: 26 * u
-            text: !dialog.fresh ? "Reading the USB stick..."
+            text: tr(!dialog.fresh ? "Reading the USB stick..."
                   : dialog.dir !== "" ? "There are no .vbf files and no folders in here."
                   : !dialog.usb.stick ? "No USB stick found. Plug one in: its .vbf files and folders are listed here after a few seconds."
-                                      : "There are no .vbf files on the USB stick, and no folders."
+                                      : "There are no .vbf files on the USB stick, and no folders.")
         }
         ListView {
             id: list
@@ -111,7 +111,7 @@ Rectangle {
                        color: row.usable ? M.text2 : "#6b6e6d"; font.pixelSize: 20 * u }
                 Text { visible: !row.folder; x: 102 * u; y: 82 * u; width: parent.width - 306 * u; height: 70 * u; wrapMode: Text.WordWrap
                        maximumLineCount: 2; elide: Text.ElideRight
-                       text: dialog.about(modelData); color: modelData.state === "bad" ? M.danger : M.text2; font.pixelSize: 21 * u }
+                       text: tr(dialog.about(modelData)); color: modelData.state === "bad" ? M.danger : M.text2; font.pixelSize: 21 * u }
                 StoreButton {
                     u: dialog.u
                     anchors.right: parent.right; anchors.rightMargin: 16 * u; anchors.verticalCenter: parent.verticalCenter
@@ -124,7 +124,7 @@ Rectangle {
                 }
             }
             footer: Text { width: list.width; height: dialog.usb.more > 0 ? 60 * u : 0; visible: dialog.usb.more > 0; verticalAlignment: Text.AlignVCenter
-                           text: "and " + dialog.usb.more + " more, which are not shown"; color: M.text2; font.pixelSize: 21 * u }
+                           text: tr("and " + dialog.usb.more + " more, which are not shown"); color: M.text2; font.pixelSize: 21 * u }
         }
     }
 }

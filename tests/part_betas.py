@@ -49,8 +49,11 @@ def run(certs):
         return state()
 
     def becomes(mark, path):
-        api(path, post=True)
         end = time.time() + 60
+        r = api(path, post=True)
+        while not r["ok"] and "Another job" in r["error"] and time.time() < end:          # as in choose()
+            time.sleep(0.5)
+            r = api(path, post=True)
         while time.time() < end and not soon(lambda: open(view, "rb").read().endswith(mark) and file_hash(exe) == file_hash(os.path.join({b"HIGH": high, b"LOW": low}[mark], "SPAppstoreService.exe"))):
             time.sleep(0.2)
         time.sleep(1)

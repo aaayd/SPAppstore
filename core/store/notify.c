@@ -408,7 +408,7 @@ void notify_loaded(const st_app *app, int same, int update, int ok)
   u32 tag;
   int go;
   pl_lock(); go = wanted(N_UPDATING); tag = tag_of(app->id); pl_unlock();
-  if (!go) { away(tag, 1); return; }                  /* it was switched off meanwhile */
+  if (!go || ok < 0) { away(tag, 1); return; }        /* it was switched off meanwhile; or the user has called it off, and knows */
   if (ok) st_fmt(text, sizeof text, update ? "Updated to %s" : "Installed version %s", app->version);
   else st_fmt(text, sizeof text, "Could not be %s. Open Homebrew to try again.", update ? "updated" : "installed");
   post(N_UPDATING, tag, app->name, text, picture_of(app->repo, app->id, same || ok, path, sizeof path));

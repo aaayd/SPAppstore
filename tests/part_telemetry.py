@@ -119,13 +119,22 @@ def run(certs):
             got = subprocess.run([node, "--input-type=module", "-e", js, report], capture_output=True, text=True)
             check("telemetry: the server understands every field of it", got.returncode == 0 and json.loads(got.stdout) == r, got.stdout + got.stderr)
 
+        end()
+        t = begin(root)["telemetry"]
+        ok = api("/api/telemetry/asked", post=True)["ok"]
+        check("telemetry: until the question was shown it still has to come", t["asked"] is False and ok and told()["asked"], t)
+        end()                                               # no answer: the service ends, or the screen is closed
+        t = begin(root)["telemetry"]
+        refresh()
+        check("telemetry: a question that got no answer does not come again, and is a no", t["asked"] and not t["on"] and posts == [], (t, posts))
+
         ok = api("/api/telemetry?on=0", post=True)["ok"]
         refresh()
         end()
         t = begin(root)["telemetry"]
         refresh()
         check("telemetry: a no is kept, and nothing is sent", ok and t["asked"] and not t["on"] and posts == [], (t, posts))
-        ok = api("/api/telemetry?on=1", post=True)["ok"]
+        ok = api("/api/telemetry?on=1", post=True)["ok"] and api("/api/telemetry/asked", post=True)["ok"] and told()["on"]      # a yes stays one
         t = until(lambda t: t["state"] == "sent")
         check("telemetry: after a yes it is sent, word for word what is shown", ok and t["state"] == "sent" and len(posts) == 1 and posts[0][0] == "/v1/report" and
               posts[0][1] == t["report"] and posts[0][2] == "application/json", (t, posts))

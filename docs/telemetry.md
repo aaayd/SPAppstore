@@ -3,7 +3,8 @@
 Homebrew asks once if you would share some information about your hardware. It helps to understand which units and cars
 Homebrew and its apps run on, and to make them better.
 
-* **Nothing is sent unless you say yes.** If you say no, you are never asked again.
+* **Nothing is sent unless you say yes.** If you say no, you are never asked again. If you close Homebrew without an answer,
+  that is a no too.
 * If you say yes, it is sent once. A new version of Homebrew does not send it again. Only a change of the list below does.
 * **Settings, "Share car metrics"** switches it on or off at any time. "What is shared" shows your whole report, word for word.
 * If you want to share it again, with a later version, the info page has a button for that.

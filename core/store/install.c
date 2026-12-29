@@ -29,6 +29,44 @@ void copy_icon(const char *appdir, const char *file, const char *kind, u32 id)
   if (!pl_exists(src) || pl_mkdirs(dir) || pl_copy(src, dst)) pl_log("icon %s for 0x%08X was not written", kind, id);
 }
 
+/* The old version of an app is moved to <data>\tmp\old-0x<id> while the new one takes its place. If the power goes in
+ * between, it is the only copy there is of the app or of its data: at the start of the service, what the new one lacks is
+ * moved back. "-other" after the ID: that was another app, whose data the new one must not get. */
+#define OLD_DIR "old-0x%08X%s"
+
+static void old_one(void *ctx, const char *name, int isdir)
+{
+  char num[12], from[600], target[300], path[340];
+  u32 id;
+  if (!isdir || !st_starts(name, "old-0x") || st_len(name) < 14) return;
+  st_copy(num, 11, name + 4);
+  if (!st_parse_u32(num, &id)) return;
+  app_root(target, sizeof target, id);
+  st_fmt(path, sizeof path, "%s\\app", target);
+  if (!pl_isdir(path)) {
+    st_fmt(from, sizeof from, "%s\\tmp\\%s", g_st.data_dir, name);
+    pl_rmtree(target);                                /* made for the new version, which did not get there */
+    if (pl_rename(from, target)) { *(int *)ctx = -1; pl_log("0x%08X could not be moved back after a power cut", id); }
+    else pl_log("0x%08X was being updated when the power went: the version before is back", id);
+    return;
+  }
+  st_fmt(path, sizeof path, "%s\\data", target);
+  if (name[14] || pl_exists(path)) return;
+  st_fmt(from, sizeof from, "%s\\tmp\\%s\\data", g_st.data_dir, name);
+  if (!pl_isdir(from)) return;
+  if (pl_rename(from, path)) { *(int *)ctx = -1; pl_log("the data of 0x%08X could not be moved back after a power cut", id); }
+  else pl_log("0x%08X was being updated when the power went: its data is back", id);
+}
+
+int install_back(void)
+{
+  char tmp[300];
+  int rc = 0;
+  data_path(tmp, sizeof tmp, "tmp");
+  pl_list(tmp, old_one, &rc);
+  return rc;
+}
+
 /* an app that is gone: its icons, its record, and that it starts with the car. Holds the lock on its own. */
 static void forget(u32 id)
 {
@@ -76,6 +114,7 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   pl_unlock();
   if (other && !g_arg.replace) return err;
   err[0] = 0;
+  if (!updating && g_st.ninst >= ST_MAX_INSTALLED) return "Homebrew cannot keep track of more apps. Remove one first. Nothing was installed.";
 
   why = get_package(job, app, &info, err, errcap);
   if (why) return why;
@@ -91,7 +130,7 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
     if (previous_pack(app->id)) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
   }
   st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", tmp);
-  st_fmt(old, sizeof old, "%s\\old", tmp);
+  st_fmt(old, sizeof old, "%s\\" OLD_DIR, tmp, app->id, other ? "-other" : "");
 
   /* the other app goes only now that the new one is here and checked. When the unit does not remove it live, the
    * new one goes over it like an update, without its data. */
@@ -199,7 +238,7 @@ static const char *install_arg(u32 job, char *err, u32 errcap)
     if (found) job_app(job, app->name);
     if (found && !from) notify_loading(app, same);
     res = found ? do_install(job, app, repo_url, err, errcap) : "That app is no longer in the repository list. Refresh and try again.";
-    if (found && !from) notify_loaded(app, same, update, !res);
+    if (found && !from) notify_loaded(app, same, update, !res ? 1 : st_eq(res, JOB_CANCELLED) ? -1 : 0);
   }
   if (!from) net_end();
   pl_free(app); pl_free(repo_url);

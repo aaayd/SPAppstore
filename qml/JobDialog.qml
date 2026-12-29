@@ -17,10 +17,15 @@ Rectangle {
     property real total: 0                  // bytes of the current step; 0 = not known
     property bool running: false
     property bool selfUpdate: false         // Homebrew itself: the unit closes it on the way
+    property bool leaving: false            // Homebrew is being removed: the unit closes it for good
+    property bool canCancel: false          // it is still being downloaded
+    property bool could: false              // and was so in this job: the place of the button stays
+    onCanCancelChanged: if (canCancel) could = true
+    signal cancelAsked()
     property bool failed: false
     property string result: ""              // what is said when it is over
 
-    function start(what) { title = what; phase = "starting"; done = 0; total = 0; failed = false; result = ""; running = true; visible = true }
+    function start(what) { title = what; phase = "starting"; done = 0; total = 0; failed = false; result = ""; canCancel = false; could = false; running = true; visible = true }
     function finish(text, isError) { result = text; failed = isError; running = false; visible = true }
 
     MouseArea { anchors.fill: parent }                     // nothing behind the dialog can be touched
@@ -78,9 +83,9 @@ Rectangle {
                     width: parent.width - badge.width - 24 * u; spacing: 8 * u
                     anchors.verticalCenter: parent.verticalCenter
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text; font.pixelSize: 34 * u
-                           text: dlg.title }
+                           text: tr(dlg.title) }
                     Text { width: parent.width; elide: Text.ElideRight; color: M.text2; font.pixelSize: 24 * u
-                           visible: dlg.running; text: Phases.text(dlg.phase, dlg.done, dlg.total) }
+                           visible: dlg.running; text: tr(Phases.text(dlg.phase, dlg.done, dlg.total)) }
                 }
             }
 
@@ -116,15 +121,26 @@ Rectangle {
             }
             Text {
                 width: parent.width; visible: dlg.running; wrapMode: Text.WordWrap; color: M.text3; font.pixelSize: 20 * u
-                text: dlg.selfUpdate && dlg.phase === "handing over" ? "Homebrew closes now. Open it again in a moment."
-                                                                    : "Keep the unit on until this is finished."
+                text: tr(dlg.selfUpdate && dlg.phase === "handing over" ? "Homebrew closes now. Open it again in a moment."
+                    : dlg.leaving ? "Homebrew closes by itself. If this stays for more than a minute, restart the unit and look whether it is gone."
+                                                                    : "Keep the unit on until this is finished.")
+            }
+
+            StoreButton {
+                u: dlg.u
+                visible: dlg.running && dlg.could; opacity: dlg.canCancel ? 1 : 0; active: dlg.canCancel
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+                anchors.right: parent.right
+                width: 180 * u; height: 72 * u; kind: "tonal"
+                label: "Cancel"
+                onClicked: { dlg.canCancel = false; dlg.cancelAsked() }
             }
 
             // ---- the outcome ----
             Text {
                 width: parent.width; visible: !dlg.running; wrapMode: Text.WordWrap
                 color: dlg.failed ? M.danger : M.text2; font.pixelSize: 24 * u
-                text: dlg.result
+                text: tr(dlg.result)
             }
             StoreButton {
                 u: dlg.u

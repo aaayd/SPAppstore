@@ -3,7 +3,8 @@
  * What it says is all in write_report(): nothing in it names the car or its owner, and there is no number to tell cars
  * apart or to join two reports. The screen shows the very text that is sent. docs/telemetry.md is the page for users.
  *
- *   <data>\telemetry        "1" the user agreed, "0" did not; not there: was not asked yet. Nobody is asked twice
+ *   <data>\telemetry        "1" the user agreed, "0" did not; not there: was not asked yet. Nobody is asked twice: it is "0" as
+ *                           soon as the question is on the screen, so one that never gets an answer is a no
  *   <data>\telemetry-sent   the version that sent it. From then on nothing goes out by itself any more, as long as FORMAT is the
  *                           same; with another version the user can share it again (the info page)
  *   <data>\telemetry-format what FORMAT was then. Not there: 1
@@ -287,6 +288,20 @@ static void now(void)
   pl_unlock();
   if (go) start();
   if (look) store_start_refresh(0);                   /* not while something else goes on: then it waits for the next one */
+}
+
+/* the question is on the screen. That is kept before there is an answer: the screen can be closed without one, or this
+ * service can end, and then it would come again every time. An answer that is there already stays */
+const char *telemetry_asked(void)
+{
+  int before;
+  if (!there()) return "This build sends no reports.";
+  pl_lock(); before = g_asked; pl_unlock();
+  if (before) return 0;
+  if (put("telemetry", "0")) { pl_log("hardware report: that the user was asked could not be saved"); return "The choice could not be saved."; }
+  pl_lock(); g_asked = 1; pl_unlock();
+  pl_log("hardware report: the user is asked");
+  return 0;
 }
 
 const char *telemetry_set(int on)

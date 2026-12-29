@@ -279,6 +279,16 @@ def run(certs):
         api("/api/details?on=0", post=True)
         check("details: kept for the next start until it is off again", kept and state()["details"] is False and not any("details" in f for _, _, f in os.walk(root)))
 
+        # --- how the screen lists the apps ---------------------------------------------------
+        check("view: a list as shipped", state()["view"] == "list", state()["view"])
+        r = api("/api/view?as=pictures", post=True)
+        kept = [os.path.join(d, "view") for d, _, f in os.walk(root) if "view" in f]
+        check("view: the choice is told, and kept for the next start", r["ok"] and state()["view"] == "pictures" and len(kept) == 1 and open(kept[0]).read() == "pictures", (r, kept))
+        r = api("/api/view?as=nonsense", post=True)
+        check("view: one that there is not is refused, and changes nothing", not r["ok"] and "no such view" in r["error"] and state()["view"] == "pictures", r)
+        api("/api/view?as=list", post=True)
+        check("view: and back", state()["view"] == "list")
+
         # --- uninstall --------------------------------------------------------------------
         r = api("/api/uninstall?id=0x00000014", post=True)
         err = wait_job()["job"]["error"]

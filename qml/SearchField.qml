@@ -15,7 +15,7 @@ Rectangle {
     Image { x: 22 * u; anchors.verticalCenter: parent.verticalCenter; width: 32 * u; height: 32 * u; smooth: true; source: "icon-search.png" }
     Text { x: 66 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - (field.text !== "" ? 142 : 86) * u
            elide: Text.ElideRight; textFormat: Text.PlainText; font.pixelSize: 24 * u
-           text: field.text !== "" ? field.text : field.hint; color: field.text !== "" ? M.text : M.text2 }
+           text: field.text !== "" ? field.text : tr(field.hint); color: field.text !== "" ? M.text : M.text2 }
     MouseArea { anchors.fill: parent; onClicked: field.asked() }
     StoreButton {
         u: field.u

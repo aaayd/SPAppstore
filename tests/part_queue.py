@@ -94,6 +94,59 @@ def run(certs, live=False):
         s = api("/api/state")
         check(tag + "a list with something wrong in it is refused as a whole", not any(bad) and not s["job"]["running"] and s["queue"] == [], (bad, s["job"]))
 
+        # ---- called off
+        cancel = lambda i: api("/api/queue/cancel?id=0x%08X" % i, post=True)["ok"]
+        for i in (0x61, 0x62, 0x63):
+            job("/api/uninstall?id=0x%08X" % i)
+        svc.terminate(); svc.wait()
+        svc = start_service(root, "--slow")
+        state()
+        api(path(0x61, 0x62, 0x63), post=True)
+        s = until(lambda s: s["job"]["phase"] == "downloading" and s["job"]["done"] > 0)
+        t = time.time()
+        said = [s["job"]["cancel"], cancel(0x63), cancel(0x61), cancel(0x64)]
+        s = until(lambda s: states(s)[0][1] != "running")
+        t = time.time() - t
+        check(tag + "one that is being downloaded can be called off, and one that still waits", said == [True, True, True, False] and t < 1.5 and [x for _, x in states(s)] == ["cancelled", "running", "cancelled"],
+              (said, t, states(s)))
+        s = until(lambda s: s["job"]["phase"] in ("verifying", "unpacking", "keeping", "installing"))
+        late = (s["job"]["cancel"], cancel(0x62), api("/api/cancel", post=True)["ok"])
+        s = wait_job()
+        check(tag + "one that is downloaded cannot any more, and is installed whole", late == (False, False, False) and states(s) == [(0x61, "cancelled"), (0x62, "done"), (0x63, "cancelled")] and
+              has(0x62, 200) and s["job"]["error"] == "" and not any(q["error"] for q in s["queue"]), (late, s["queue"]))
+        check(tag + "nothing is left of the others", [int(i["id"], 16) for i in s["installed"]] == [0x62] and not any(os.path.exists(os.path.join(root, "HDD3", "Qt", "0x%08X" % i)) for i in (0x61, 0x63)), s["installed"])
+        api("/api/install?repo=0&id=0x00000061", post=True)
+        until(lambda s: s["job"]["phase"] == "downloading" and s["job"]["done"] > 0)
+        ok = api("/api/cancel", post=True)["ok"]
+        s = wait_job()
+        check(tag + "nor one that is installed on its own", ok and s["job"]["error"].startswith("Cancelled") and not has(0x61, 200), s["job"])
+        svc.terminate(); svc.wait()
+        svc = start_service(root)
+        state()
+        api(path(0x61), post=True)
+        s = wait_job()
+        check(tag + "it can be installed after that", states(s) == [(0x61, "done")] and has(0x61, 200), s["queue"])
+        job("/api/uninstall?id=0x00000061"); job("/api/uninstall?id=0x00000062")
+
+        # a server that takes the connection and says nothing
+        import socket
+        dumb = socket.socket(); dumb.bind(("127.0.0.1", 0)); dumb.listen(8)
+        i = json.loads(new)
+        for a in i["apps"]:
+            a["url"] = "https://localhost:%d/nothing.zip" % dumb.getsockname()[1]
+            a.pop("package", None)
+        json.dump(i, open(index, "w", encoding="utf-8"))
+        job("/api/refresh")
+        api(path(0x61, 0x62), post=True)
+        until(lambda s: s["job"]["phase"] == "downloading")
+        time.sleep(1)
+        t = time.time()
+        both = cancel(0x62), cancel(0x61)
+        s = wait_job()
+        t = time.time() - t
+        check(tag + "also while the server says nothing: at once", both == (True, True) and t < 2 and [x for _, x in states(s)] == ["cancelled"] * 2 and s["job"]["error"] == "", (both, t, s["queue"]))
+        dumb.close()
+
         # ---- one that is broken, and one more that is not
         open(index, "w", encoding="utf-8").write(old)
         job("/api/refresh")

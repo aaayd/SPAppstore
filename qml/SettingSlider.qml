@@ -21,12 +21,12 @@ Item {
     Column {
         id: words
         x: 24 * u; y: 14 * u; width: parent.width - 200 * u; spacing: 4 * u
-        Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: row.title; color: row.active ? M.text : M.text3; font.pixelSize: 26 * u }
-        Text { width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: row.about; color: M.text2; font.pixelSize: 21 * u }
+        Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: tr(row.title); color: row.active ? M.text : M.text3; font.pixelSize: 26 * u }
+        Text { width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: tr(row.about); color: M.text2; font.pixelSize: 21 * u }
     }
     Text {
         anchors.right: parent.right; anchors.rightMargin: 28 * u; anchors.verticalCenter: words.verticalCenter
-        text: row.names[row.now] ? row.names[row.now] : ""; color: M.primary; font.pixelSize: 26 * u
+        text: row.names[row.now] ? tr(row.names[row.now]) : ""; color: M.primary; font.pixelSize: 26 * u
     }
     Item {
         id: track

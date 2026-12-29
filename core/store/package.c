@@ -133,15 +133,48 @@ static int zip_has(zip_t *z, const char *name)
   return 0;
 }
 
-typedef struct { pl_file f; int failed; } dl_ctx;
+typedef struct { pl_file f; int failed; u32 have, skip; } dl_ctx;     /* have: bytes in the file; skip: of what comes, those it has already */
 
 static int sink_file(void *ctx, const u8 *p, u32 n)
 {
   dl_ctx *d = ctx;
+  u32 k = d->skip < n ? d->skip : n;
+  d->skip -= k; p += k; n -= k;
+  if (job_cancelled()) return 1;
+  if (!n) return 0;
   if (pl_write(d->f, p, n)) { d->failed = 1; return 1; }
+  d->have += n;
   if (g_st.slow) pl_sleep(8000u / (g_st.job.total / (n ? n : 1) + 1));   /* about eight seconds a download */
   g_st.job.done += n;
   return 0;
+}
+
+#define TRIES 4                                       /* in a row that bring nothing */
+#define TRIES_ALL 40
+
+/* The phone's connection comes and goes with the car. A download that broke off goes on where it was, for as long as that
+ * gets anywhere; one that never began fails at once. 0: all of it is there, or the server gave another size than it should */
+static int download(const st_app *app, dl_ctx *d, char *err, u32 errcap)
+{
+  st_sink sink;
+  u32 all, idle = 0, had, t;
+  for (all = 0; ; all++) {
+    int rc;
+    memset(&sink, 0, sizeof sink);
+    sink.data = sink_file; sink.ctx = d; sink.max = app->size;
+    had = d->have;
+    if (had) { sink.from = had; sink.count = app->size - had; sink.skip = &d->skip; sink.skip_max = had; }
+    d->skip = 0;
+    rc = http_get(app->url, &sink, err, errcap);
+    if (job_cancelled()) return -1;
+    if (!rc || d->failed || !d->have || d->have >= app->size) return rc;
+    if (sink.status && sink.status != 200 && sink.status != 206 && sink.status < 500) return rc;      /* the server does not want to */
+    idle = d->have > had ? 0 : idle + 1;
+    if (idle >= TRIES || all >= TRIES_ALL) return rc;
+    pl_log("the download broke off at %u of %u bytes (%s); it goes on from there", d->have, app->size, err);
+    for (t = 0; t < 10u << idle && !job_cancelled(); t++) pl_sleep(100);
+    if (job_cancelled()) return -1;
+  }
 }
 
 u32 store_manifest_version(const char *path)
@@ -179,7 +212,6 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
   zip_t z;
   zip_entry e;
   dl_ctx dl;
-  st_sink sink;
   u8 *raw = 0;
   u32 pos, mid = 0;
   int freemb, rc, local = app->url[0] == '\\';
@@ -205,14 +237,15 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
   memset(&dl, 0, sizeof dl);
   dl.f = pl_open(pkg, 1);
   if (!dl.f) return "The download file could not be created.";
-  memset(&sink, 0, sizeof sink);
-  sink.data = sink_file; sink.ctx = &dl; sink.max = app->size;
-  rc = http_get(app->url, &sink, err, errcap);
+  http_cancel(job_cancelled);                         /* the network is this job's now (net_begin) */
+  rc = download(app, &dl, err, errcap);
+  http_cancel(0);
   pl_close(dl.f);
+  if (job_cancelled()) { pl_rmtree(tmp); return JOB_CANCELLED; }
   if (dl.failed) return "Writing the download failed (is the unit's storage full?).";
   if (rc) return err;
-  if (sink.got != app->size) return "The download does not have the size the repository lists.";
-  job_phase(job, "verifying", 0);
+  if (dl.have != app->size) return "The download does not have the size the repository lists.";
+  if (!job_past(job, "verifying")) { pl_rmtree(tmp); return JOB_CANCELLED; }
   sha256_hex_file(pkg, sha);
   if (!st_eq(sha, app->sha256)) return "The download does not match the checksum the repository lists. Nothing was installed.";
 

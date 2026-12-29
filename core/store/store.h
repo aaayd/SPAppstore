@@ -15,6 +15,7 @@
 #define ST_MAX_OLD 160             /* older versions, of all apps together */
 #define ST_MAX_OLD_EACH 12         /* and of one app */
 #define ST_REPO_SELF 0xFFFFFFFFu   /* "repo" of the Store's own older versions, from its update source */
+#define ST_PAGE_PATH 120           /* where a page, or a picture in it, is in its repository */
 #define ST_INDEX_MAX (512u * 1024u)        /* largest repository index accepted */
 #define ST_PKG_MAX (400u * 1024u * 1024u)  /* largest package accepted */
 
@@ -40,6 +41,7 @@ typedef struct {
   u32 version_code, size;
   char icon[300];             /* the picture the index names, or "" */
   int has_icon;               /* a picture of it is there (icons.c) */
+  char page[ST_PAGE_PATH], changes[ST_PAGE_PATH];      /* the Markdown files the index names, from there; or "" (page.c) */
   u32 ihu;                    /* IHU_* bits of the unit versions it is made for; IHU_ALL when the index names none */
 } st_app;
 #define IHU_30 1u
@@ -56,7 +58,7 @@ typedef struct {
   int prev_looked; u32 prev_code; char prev[24]; /* the version before it, if that is kept (previous.c): 1 yes, 2 no */
 } st_inst;
 typedef struct {
-  char kind[16];              /* "", "refresh", "install", "uninstall", "update" (queue.c), "selfupdate" */
+  char kind[16];              /* "", "refresh", "install", "uninstall", "update" (queue.c), "selfupdate", "leave" */
   char phase[24];             /* downloading, verifying, unpacking, installing, done, failed */
   char app[64];
   char error[200];
@@ -81,6 +83,7 @@ typedef struct {
   int unasked[ASKS];                  /* what is done without the question first (asks.c) */
   int auto_add;                       /* what Discover finds goes into the list by itself (autoadd.c) */
   int details;                        /* the state also says what only few want to know of each app (asks.c) */
+  u32 view;                           /* how the screen lists the apps (asks.c) */
   u32 log_days;                       /* after how many days old logs are deleted (logs.c); 0 = never */
   char board[48];                     /* the board revision the unit reports, for people to read */
   int restart_needed;
@@ -111,14 +114,21 @@ const char *store_repo_branch(u32 idx, const char *branch);     /* look at anoth
 const char *store_set_ihu(const char *version);       /* the user says which one it is; 0, or why not */
 void discover_apps_json(st_buf *b, const char *full);  /* the apps of one that was found */
 const char *ask_set(const char *what, int on);        /* ask before "add" (a repository from Discover) or "install" (an app), or not; 0, or why not */
+const char *language_set(const char *id);              /* of the screen, "": the unit's; 0, or why not */
+void *language_file(const char *id, u32 *n);          /* what it is made of, to be freed; 0: there is none */
 const char *store_details(int on);                    /* more about each app in the state, or not; 0, or why not */
+const char *store_view(const char *name);             /* how the screen lists the apps: list, names or pictures; 0, or why not */
+const char *store_view_name(void);
 const char *store_ihu_any(int on);                    /* switches the check of apps' IHU versions off or on */
 int store_start_refresh(int all);     /* all: also what hardly changes, the branches and the betas, if it was read today */
 const char *store_cache_clear(void);  /* 0, or why not (cache.c) */
 int store_start_install(u32 repo, u32 id, u32 version, int replace);     /* version: the number of an older one; 0 = the one listed.
                                          replace: also in the place of another app with its ID */
 const char *queue_add(const char *list, int own);      /* own: begun by background.c; "repo:id,repo:id": installs or updates them one by one; 0, or why not (queue.c) */
+int job_cancel(void);                 /* the user does not want what is being downloaded; 0: too late for that, or nothing is (jobs.c) */
+const char *queue_cancel(u32 id);     /* not this one, if it is not downloaded yet; 0, or why not */
 void queue_stop(void);                /* not those that still wait */
+const char *leave_start(void);        /* removes the Store itself; 0, or why not (leave.c) */
 int store_start_uninstall(u32 id);    /* also while a refresh runs, which then goes on unseen */
 void store_finish_update(void);       /* at the start of the service: see selfupdate.c */
 const char *store_channel_set(const char *name);       /* updates from a beta, or "": from the full releases; 0, or why not */
@@ -130,6 +140,7 @@ void telemetry_url(const char *url);                  /* tests: where the report
 void telemetry_wanted(void);                          /* the next refresh is the screen's: after it the report may go out (telemetry.c) */
 const char *telemetry_look(void);                     /* puts the report together, to be shown; 0, or why not */
 const char *telemetry_again(void);                    /* the user shares it again, with another version than before; 0, or why not */
+const char *telemetry_asked(void);                    /* the question is on the screen: it does not come again, and is a no until there is an answer */
 const char *telemetry_set(int on);                    /* the user agrees to it, or not; 0, or why not */
 void logs_tick(void);                                 /* deletes the old ones when a new day begins */
 const char *logs_keep(u32 days);                      /* 0, or why not */
@@ -159,6 +170,11 @@ void icons_known(st_app *list, u32 n);                /* sets has_icon */
 void icons_start(void);                               /* fetches the missing ones, in the background */
 void icon_json(st_buf *b, const st_app *a, st_inst *s);
 u8 *icon_bytes(u32 repo, u32 id, u32 *n);
+
+/* ---- the page of an app (page.c) ------------------------------------------- */
+const char *page_open(u32 repo, u32 id);              /* reads what its author wrote, in the background; 0, or why not */
+void page_json(st_buf *b, u32 rev);
+const u8 *page_picture(u32 n, u32 crc, u8 **all, u32 *size, const char **type);
 
 /* ---- from a USB stick (usb.c) ----------------------------------------------- */
 #define USB_AGAIN 0

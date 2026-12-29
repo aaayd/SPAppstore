@@ -1,0 +1,42 @@
+# What the language files (qml/lang) lack is kept in one issue: opened or brought up to date at each push to main, and closed
+# when nothing is missing. See docs/translating.md. In a fork it only runs when it is started by hand.
+name: Translations
+
+on:
+  push:
+    branches: [main]
+    paths: ["qml/**", "core/**", "tools/translations.py", "tools/not-translated.txt", ".github/workflows/translations.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: translations
+
+jobs:
+  issue:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/translations.py --issue "$RUNNER_TEMP/issue.md"
+      - name: Open, change or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Texts without a translation
+        run: |
+          body="$RUNNER_TEMP/issue.md"
+          # only one that this workflow opened itself
+          number=$(gh issue list --state open --author "github-actions[bot]" --limit 100 --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          if [ -s "$body" ]; then
+            if [ -n "$number" ]; then gh issue edit "$number" --body-file "$body"; else gh issue create --title "$TITLE" --body-file "$body"; fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "Nothing is missing any more."
+          else
+            echo "nothing is missing"
+          fi

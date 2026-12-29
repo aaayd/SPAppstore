@@ -22,6 +22,7 @@ typedef struct {
   u32 run, from;                                      /* a copy that is under way */
   int ended;
   u32 crc;
+  u16 crcs[256];                                      /* of each byte, for "crc" */
   u32 at;                                             /* where in the file the next block begins */
   u32 sum;                                            /* CRC-32 of the file since its header */
   volatile u32 *done;                                 /* counts the bytes read, for a progress bar; or 0 */
@@ -75,12 +76,7 @@ static int next(blk *b)
 put:
     b->win[b->r] = (u8)c; b->r = (b->r + 1) & 1023u;
   }
-  if (c >= 0) {
-    int k;
-    b->crc ^= (u32)c << 8;
-    for (k = 0; k < 8; k++) b->crc = (b->crc & 0x8000u) ? (b->crc << 1) ^ 0x1021u : b->crc << 1;
-    b->crc &= 0xFFFFu;
-  }
+  if (c >= 0) b->crc = ((b->crc << 8) ^ b->crcs[(b->crc >> 8) ^ (u32)c]) & 0xFFFFu;
   return c;
 }
 
@@ -235,9 +231,14 @@ static blk *vbf_open(const char *vbf, char **list, int *summed, u32 *sum, char *
 {
   blk *b = pl_alloc(sizeof *b);
   char *l = pl_alloc(LIST_MAX + 1);
-  u32 start = 0, n = 0;
+  u32 start = 0, n = 0, i, k;
   int c;
   if (b) b->in = pl_alloc(IO);
+  for (i = 0; b && i < 256; i++) {
+    u32 v = i << 8;
+    for (k = 0; k < 8; k++) v = (v & 0x8000u) ? (v << 1) ^ 0x1021u : v << 1;
+    b->crcs[i] = (u16)v;
+  }
   if (!b || !l || !b->in) { st_copy(err, errcap, "Out of memory."); goto bad; }
   b->f = pl_open(vbf, 0);
   if (!b->f) { st_copy(err, errcap, "The package file could not be opened."); goto bad; }

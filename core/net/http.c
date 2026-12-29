@@ -28,7 +28,9 @@ static struct { char host[128], err[160]; u16 port; } g_dead[18];      /* server
 static u32 g_ndead;
 
 void http_background(int (*stopped)(void)) { g_stopped = stopped; g_ndead = 0; pl_net_stop(stopped); }
-int http_stopped(void) { return g_stopped && g_stopped(); }
+static int (*g_cancelled)(void);
+void http_cancel(int (*cancelled)(void)) { g_cancelled = cancelled; pl_net_stop(cancelled ? cancelled : g_stopped); }
+int http_stopped(void) { return (g_stopped && g_stopped()) || (g_cancelled && g_cancelled()); }
 
 #define IO_TIMEOUT (g_stopped ? 12000u : 30000u)
 #define CONNECT_TIMEOUT (g_stopped ? 5000u : 20000u)

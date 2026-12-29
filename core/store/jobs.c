@@ -12,6 +12,8 @@
 
 static u32 g_shown;                                   /* number of the job g_st.job is about */
 static int g_net_used, g_net_wanted;
+static volatile int g_cancel;                         /* written under the lock */
+const char JOB_CANCELLED[] = "Cancelled. Nothing was changed.";
 
 int job_stopped(u32 job)
 {
@@ -47,6 +49,7 @@ u32 job_begin(const char *kind, const char *app)
   st_copy(g_st.job.app, sizeof g_st.job.app, app);
   st_copy(g_st.job.phase, sizeof g_st.job.phase, "starting");
   g_st.job.running = 1;
+  g_cancel = 0;
   if (!++g_shown) g_shown = 1;
   job = g_shown;
   pl_log("job %u: %s", job, kind);
@@ -73,6 +76,45 @@ void job_phase(u32 job, const char *phase, u32 total)
   pl_unlock();
   pl_log("job %u: %s", job, phase);
   if (g_st.slow) pl_sleep(900);
+}
+
+/* Only until all of it is downloaded: half an app must never be left on the unit */
+int job_may_cancel(void)
+{
+  return g_st.job.running && !g_cancel && (st_eq(g_st.job.kind, "update") || st_eq(g_st.job.kind, "install") || st_eq(g_st.job.kind, "selfupdate")) &&
+         (st_eq(g_st.job.phase, "starting") || st_eq(g_st.job.phase, "downloading"));
+}
+
+int job_cancel(void)
+{
+  int may;
+  pl_lock();
+  may = job_may_cancel();
+  if (may) { g_cancel = 1; pl_log("job %u: %s is not wanted any more", g_shown, g_st.job.app); }
+  pl_unlock();
+  return may;
+}
+
+int job_cancelled(void) { return g_cancel; }
+
+int job_past(u32 job, const char *phase)
+{
+  int go;
+  pl_lock();
+  go = !g_cancel;
+  if (go && job == g_shown) st_copy(g_st.job.phase, sizeof g_st.job.phase, phase);      /* nobody can call it off in between */
+  pl_unlock();
+  if (go) job_phase(job, phase, 0);
+  return go;
+}
+
+void job_next(const char *app)
+{
+  g_cancel = 0;
+  g_st.job.live = 0;
+  g_st.job.done = g_st.job.total = 0;
+  st_copy(g_st.job.phase, sizeof g_st.job.phase, "starting");
+  st_copy(g_st.job.app, sizeof g_st.job.app, app);
 }
 
 void job_app(u32 job, const char *app)

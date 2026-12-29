@@ -31,6 +31,8 @@ class Arbiter(threading.Thread):
             zpath = self.root + path
             if kind == "2" and self.act != "refuse":       # an uninstall: no path, the whole folder goes
                 folder = os.path.dirname(os.path.join(self.root, "HDD3", "Qt", pid, "app"))
+                if self.on_self and pid == "0x000000C1":
+                    self.on_self()
                 os.rename(folder, folder + "_del")
                 time.sleep(0.4)
                 if self.act == "roll back":
@@ -155,5 +157,55 @@ def run(certs):
               icons == {f: file_hash(os.path.join(app, f)) for f in icons})
         check("app manager: repositories and installed apps survive even a lost data folder", len(s["repos"]) == 1 and len(s["installed"]) == 1 and
               not os.path.exists(os.path.join(root, "HDD3", "homebrew", "Store", "keep")), (s["repos"], s["installed"]))
+
+        # --- the Store removes itself: not while there are apps, and only when the unit does it ---
+        own = os.path.dirname(app)
+        launcher = [os.path.join(root, "SD", "Qt", k, "0x000000C1001.png") for k in ("APPICON", "OTAICON")]
+        before = len(arb.asked)
+        r = api("/api/leave", post=True)
+        check("leaving: not while an app is left that the Store installed", not r["ok"] and "Uninstall the apps" in r["error"] and len(arb.asked) == before, r)
+        arb.act = "install"
+        job("/api/uninstall?id=0x00000041")
+        arb.act = "refuse"
+        s = job("/api/leave")
+        check("leaving: when the unit does not do it, the Store says so and is still whole", "did not remove Homebrew" in s["job"]["error"] and arb.asked[-1] == (2, "0x000000C1", True) and
+              all(os.path.isfile(f) for f in launcher + [cmd[0]]) and not os.path.exists(os.path.join(own, "data", "leaving")), (s["job"], arb.asked[-1]))
+        kept = shutil.copytree(app, os.path.join(WORK, "store-kept"))
+
+        def left():
+            return [f for f in launcher + [own, os.path.join(root, "HDD3", "homebrew", "Store")] if os.path.exists(f)]
+
+        def ended(limit=15):
+            """has the service ended by itself"""
+            end = time.time() + limit
+            while time.time() < end:
+                try:
+                    api("/api/state")
+                except OSError:
+                    return True
+                time.sleep(0.1)
+            return False
+
+        def until_gone():
+            end = time.time() + 15
+            while time.time() < end and left():
+                time.sleep(0.1)
+            return left() == []
+        arb.act = "install"                                 # the unit started the service, so it can stop it
+        api("/api/leave", post=True)
+        check("leaving: the unit removes the Store, and its icons and work folder are gone too", until_gone() and ended(), left())
+
+        shutil.copytree(kept, app)                          # and now one that the unit did not start
+        subprocess.Popen(cmd + ["--by-store"], **QUIET)
+        state()
+        arb.act, arb.on_self = "refuse", None
+        api("/api/leave", post=True)
+        check("leaving: a service that the unit cannot stop ends by itself", ended())
+        subprocess.Popen(cmd + ["--by-store"], **QUIET)
+        s = state()
+        check("leaving: if the unit then does nothing, the next service knows, and the icons are back", s["stayed"] and all(os.path.isfile(f) for f in launcher), (s["stayed"], left()))
+        arb.act, arb.on_self = "install", lambda: (ended(), time.sleep(1))
+        api("/api/leave", post=True)
+        check("leaving: and then the unit can remove it", until_gone(), left())
     finally:
         stop_services()

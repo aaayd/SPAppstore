@@ -5,7 +5,8 @@
 
 app.conf holds a version, say 1.1.0 (Version 1100), and BASE_BUILD below the number of the build that gets exactly
 that. Every later build is one higher: 1.1.1 (1101), 1.1.2 ... on main, 1.1.1-<name> on the branch beta/<name>. The USB
-version letters are as many after FIRST as the build number says, not counting those in RESERVED. This writes the version into app.conf (not committed)
+version letters are as many after FIRST as the build number says, not counting those in RESERVED; from build TWO on each build
+takes two, one for Homebrew and the next for its rescue file. This writes the version into app.conf (not committed)
 and prints it with the letters and the beta it belongs to (none: a release), also to $GITHUB_OUTPUT. GitHub's build
 number only ever goes up, so no version and no letters come twice."""
 import os
@@ -21,10 +22,14 @@ RESERVED = {"BT": "Homebrew_rescue.vbf", "CC": "a test build made by hand", "CD"
             "CR": "Lichess 0.1.4-beta", "CT": "Lichess 0.1.5", "CU": "Lichess 1.0.0", "DA": "Android Auto+ 1.12.0", "DB": "Android Auto+ 1.13.0-beta",
             "DC": "Android Auto+ 2.0.0", "DK": "Android Auto+ 3.0.0", "DL": "Android Auto+ 3.1.0", "DP": "Android Auto+ 3.5.0-beta",
             "DT": "Android Auto+ 3.8.0-beta", "EC": "Android Auto+ 3.11.0-beta"}
-BASE_BUILD = 30                     # the build that gets the version in app.conf as it is
+BASE_BUILD = 56                     # the build that gets the version in app.conf as it is
+TWO = 32                            # the first build whose rescue file has letters of its own, before it was always BT: never change this
 
 
-def letters(n):
+def letters(n, rescue=0):
+    if rescue and n < TWO:
+        return "BT"
+    n += max(0, n - TWO) + rescue
     first = (ord(FIRST[0]) - 65) * 26 + ord(FIRST[1]) - 65
     free = [x for x in (chr(65 + i // 26) + chr(65 + i % 26) for i in range(first + 1, 26 * 26)) if x not in RESERVED]
     if n > len(free):
@@ -50,7 +55,7 @@ def main():
     if step < 0:
         sys.exit("build %d comes before BASE_BUILD (%d) in tools/ci-version.py" % (n, BASE_BUILD))
     out = {"name": "%s.%s.%d" % (name.group(1), name.group(2), int(name.group(3)) + step) + ("-" + beta if beta else ""),
-           "code": str(int(code.group(1)) + step), "letters": letters(n), "beta": beta}
+           "code": str(int(code.group(1)) + step), "letters": letters(n), "rescue": letters(n, 1), "beta": beta}
     # the later one first, so that the other's place stays right
     for m, start, value in sorted(((code, code.start(1), out["code"]), (name, name.start(1), out["name"])), key=lambda x: -x[1]):
         text = text[:start] + value + text[m.end():]

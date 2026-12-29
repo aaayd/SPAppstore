@@ -27,6 +27,7 @@ var onRed = "#ffffff"
 
 var errorCard = "#4a1512"
 var onErrorCard = "#f9dedc"
+var warn = "#ffca45"                // the warning sign
 var warnCard = "#453600"
 var onWarnCard = "#ffdf99"
 var infoCard = "#0f3057"

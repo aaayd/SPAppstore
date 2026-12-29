@@ -55,7 +55,7 @@ view/           main.cpp, shell.cpp (the HMI), network.cpp (the network permit),
 qml/            Store.qml (state and requests) and one file for each part of the screen
 ihu/            the unit's compiler set-up, import lists and manifest
 ihu/openihu/    the few files of the OpenIHU SDK that the build needs
-tools/          repo-tool.py (for repository makers), deploy-vbf.py, preview.py (the Store in a window on a PC)
+tools/          repo-tool.py (for repository makers), translations.py (what is not translated), deploy-vbf.py, preview.py (the Store in a window on a PC)
 tests/          selftest.py and its parts, screen.py; arm_unit.py, arm_view.py, names.py, emulate.py for the unit's programs
 ```
 
@@ -69,6 +69,7 @@ cloned into `third_party/` on the first run.
 python build.py all        # PC service, unit executables, package folder
 python tests/selftest.py   # the end-to-end test (needs the openssl command)
 python tests/screen.py     # the screen, against a stand-in service (needs PySide6)
+node tests/markdown.js     # how the text of an app's page is read (needs Node)
 python tools/preview.py --demo   # try it by hand in a window, with made-up repositories for Discover (needs PySide6)
 ```
 
@@ -145,7 +146,19 @@ repositories, and last the branches and betas. The last connection is kept for t
 (`core/net/http.c`), so all repositories on GitHub take one connection; `net_end` closes it, before the network permit goes back.
 Each index is asked for with the ETag of the one that is here already: if it is still the same, GitHub answers `304` and sends
 nothing. None of this needs an account, or uses GitHub's API with its hourly limit. The refresh when Homebrew opens
-(`/api/refresh?auto=1`) leaves out branches that were read today, and betas it knows; the Refresh button reads them all.
+(`/api/refresh?auto=1`) leaves out branches that were read today, and betas it knows; the Refresh button reads them all. Tapped during
+the one from opening, it does so as soon as that is over.
+
+**The screen and the service** are a model, a view and what is between them. The service has the state and does all the work.
+`qml/ServiceLink.qml` is the screen's copy of that state, read every 1.5 s, twice a second while a job runs, and every 5 s while the unit hides the app.
+`qml/Store.qml` decides what follows from it, and the other files show it. Each state has a `tag`; asked for with that (`/api/state?have=`), the service
+says only `same` if nothing has changed, so that the screen is not worked out again for nothing.
+
+**A download that breaks off** goes on where it was (`download()` in `core/store/package.c`), until four tries in a row have brought nothing. The checksum is that
+of the whole file, as ever.
+
+**A power cut during an installation.** The unit's app manager looks after its own. Where the Store moves the files itself, the version before waits in
+`data\tmp\old-0x<PackageID>`, and what the app lacks at the next start is moved back from there (`core/store/install.c`).
 
 **Notifications.** On as shipped (`core/store/notify.c`), each kind with its own switch in the settings; the file `notify-off` keeps what is
 off. An app that is installed or updated has its own, with its icon, its name and the version: while it downloads, and then that it is there, or that
@@ -156,7 +169,7 @@ Homebrew is opened or updates in the background: what it asks is [above](#reposi
 [the recovery stick](background.md#the-recovery-stick) plugged in there is no notification and no such search, and all of them are switched off.
 So they are when the unit went down while one was handed over, or when that crashed the screen's program twice. The settings then say why.
 
-**The cache.** `data\listed.bin` has the apps, `data\discover.bin` what Discover found, `data\icons` the pictures. All of it can be
+**The cache.** `data\listed.bin` has the apps, `data\discover.bin` what Discover found, `data\icons` the pictures, `data\pages` the pages of apps. All of it can be
 read again: *Clear cache and logs* in the settings deletes it and does so (`core/store/cache.c`). It also
 deletes the logs in the folder all apps share, which go after some days anyway (`core/store/logs.c`; [logging.md](logging.md)). A new version of Homebrew does not use the
 two files of the one before it.
@@ -165,6 +178,13 @@ two files of the one before it.
 are there at once when Homebrew opens. Reading the repositories goes on in the background and keeps nobody waiting:
 anything the user does takes its place (`core/store/jobs.c`). A server that does not answer is given up on after about ten
 seconds and is not asked again in the same refresh.
+
+**The page of an app.** A tap on a card opens it (`qml/AppPage.qml`). If the index names Markdown files for the app, the service reads them and
+their pictures then (`core/store/page.c`: `POST /api/page/open`, `GET /api/page`, `GET /api/page/picture`), and `qml/Markdown.js` makes the text into
+blocks that `qml/Markdown.qml` shows; the Qt of the unit cannot read Markdown. The text decides nothing about what is asked for: a picture has to lie below the
+index, the service checks its size in bytes and in pixels before the screen gets it, and of the author's text only a few tags that Markdown.js writes itself reach the
+screen. Files are kept in `data\pages` (16 MB at most) with their ETag: shown at once, then asked for again. Reading a page goes before a refresh, and
+waits for an installation.
 
 **Without the screen.** Updates when the car starts, off as shipped: [background.md](background.md).
 
@@ -175,8 +195,14 @@ meanwhile; removing apps, changing repositories and updating Homebrew wait until
 from being tried, unless there is no connection or the unit's app manager hangs. It goes on when the screen is closed. *Update all* leaves out
 apps that need a question of their own: made for another IHU, no longer in the repository they came from, or in several to choose from.
 
-The warning about sources comes at the first app from each repository after a start; after a yes a tap is enough. Apps keep their
-place in the list until six seconds after the last one is done, so that a tap does not hit another app.
+**Calling one off.** An app that waits, or is still being downloaded, can be taken back with the cross beside its ring (`POST /api/queue/cancel?id=0x51`;
+`POST /api/cancel` for an install or an update of Homebrew that has the dialog). The download is broken off at once, also while the server
+says nothing, and what came of it is deleted. As soon as all of it is downloaded it is too late: from then on the app is put into place,
+and half an app must never be left on the unit. `cancel` of the job in the state says whether it is still possible.
+
+The warning about sources comes at the first app from each repository after a start; after a yes a tap is enough. Apps that
+are installed, updated or removed keep their place for as long as the list is looked at, so that a tap does not hit another app and
+none seems to vanish; they are sorted when it is out of sight.
 
 **Making one.** A repository is a folder on any HTTPS host: `spappstore.json`
 and one zip or `.vbf` per app.
@@ -210,11 +236,13 @@ updates. [updating.md](updating.md) has the steps on the unit and what is still 
 | | |
 |---|---|
 | Service: repositories, HTTPS with certificate and host checks, redirects, chunked replies, download, SHA-256, unzip, install, update, uninstall, every refusal | **tested on a PC**: `tests/selftest.py` |
+| The page of an app: its texts and pictures, addresses that lead out of the repository, pictures that are too large, without a connection, during a refresh and an installation | tested on a PC, with Qt 5.1 too. **Not seen in a car** |
 | Service HTTPS against real sites, including expired, wrong-host and self-signed certificates | tested on a PC |
 | Deployment VBF writer | rebuilds VBFs that a car has installed **byte for byte**; its own output is read back by two independent readers |
 | Repository tool: `add`, `remove`, `check` of a folder and of a published repository, `test` | tested on a PC, in the same self-test |
 | Self-update: refusal of a version that is not newer, replacing the running service both ways, a file in use, power-cut-safe staging | tested on a PC, in the same self-test |
 | The unit's programs: the same installs, updates, Discover, queue and USB as above, damaged files at the start, repositories that are wrong on purpose | run on an **emulated IHU 3.0 and 3.2** (`tests/arm_unit.py`), not in a car |
+| Languages: the choice, a file of the user's own, broken files; that each file in `qml/lang` is sound | **tested on a PC**: `tests/part_language.py`, `tests/screen.py`, `tools/translations.py`. Not seen in a car yet, nor what language a unit reports |
 | Screen (QML) | driven on a PC with Qt 6 (`tests/screen.py`) and, for less of it, with the unit's Qt 5.1 (`tests/screen51.py`) |
 | `SPAppstoreService.exe`, `SPAppstore.exe` for the unit | **run on one car**: opened from the tile, went online, installed and removed apps without a restart |
 

@@ -6,6 +6,7 @@
  *   storesvc --root <folder> [--port N] [--allow-http]
  * It also puts a downloaded update of the Store into place (store/update.c). */
 #include "util/util.h"
+#include "util/zip.h"
 #include "platform/platform.h"
 #include "net/net.h"
 #include "store/store.h"
@@ -45,6 +46,7 @@ static int start(const char *root, const char *app_dir, u16 port, int installer)
   u32 i, last = 0;
   int handover, logs;
   pl_init(root);
+  st_crc32(0, 0, 0);                                  /* makes its tables, while there is one thread */
   memset(&g_st, 0, sizeof g_st);
   g_st.slow = g_slow;
   g_st.quick = g_quick;

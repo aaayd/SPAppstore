@@ -8,11 +8,14 @@ Rectangle {
     property real u: store.u
 
     visible: store.canFullScreen && !store.compact
-    height: visible ? 92 * u : 0
+    property real full: visible ? 92 * u : 0
+    height: Math.max(0, full - store.fold)        // it goes down out of the way with a scroll
+    clip: true
     color: M.surface
     StoreButton {
         u: store.u
-        anchors.centerIn: parent
+        visible: bar.height > 1
+        anchors.horizontalCenter: parent.horizontalCenter; y: 12 * u
         width: parent.width - 40 * u; height: 68 * u
         kind: "tonal"; label: "Full screen"
         onClicked: store.fullScreenAsked()

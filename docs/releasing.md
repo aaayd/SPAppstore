@@ -25,8 +25,10 @@ is `BASE_BUILD` in that file; each later one is one higher. All branches share t
 | What cars compare | 1100 | 1101 | 1102 |
 | USB version letters | `BP` | `BQ` | `BR` |
 
+From build 32 on each build takes two, one for Homebrew and the next for its rescue file: `DH` and `DI`, then `DJ` and `DM`.
+
 Builds skip the letters in `RESERVED` in `tools/ci-version.py`, which other files with the part number `31667039` have: `BT` is
-`Homebrew_rescue.vbf` ([car-install.md](car-install.md#a-unit-that-keeps-restarting)), `CC` a test build made by hand, `CD` FileExport PRO.
+the `Homebrew_rescue.vbf` of the builds up to 31 ([car-install.md](car-install.md#a-unit-that-keeps-restarting)), `CC` a test build made by hand, `CD` FileExport PRO.
 The unit's installer refuses a file whose part number and letters are those it was given last, whichever app they came with. So
 when another app is packed for a USB stick, give it letters no build has had yet and add them there.
 
@@ -36,7 +38,7 @@ For a bigger step, change both lines in `app.conf`, `1.2.0` with `1200` for exam
 next build will have (one more than the last on the Actions page). Never lower `Version`, and leave `FIRST` alone.
 
 **Use these builds in the car, not ones made by hand.** A VBF made on a PC takes letters that an automatic build may get
-as well, and a car refuses letters it already has. The letters last for 634 builds.
+as well, and a car refuses letters it already has. The letters last up to build 324.
 
 ## Beta branches
 
@@ -50,6 +52,8 @@ as well, and a car refuses letters it already has. The letters last for 634 buil
 * To make one: push a branch named `beta/<name>`, up to 14 of a-z, 0-9 and -. It is on the list after its first build.
 * To release what is in it: merge it into `main`. Do not make its pre-release the latest release: it would keep the beta's
   icon and updates.
+* Merge `main` into a beta branch from before build 32 before its next build: its old `tools/ci-version.py` can give letters that
+  another build has already.
 * To end it: delete the branch. It leaves the list (`beta-gone.yml`); its numbered builds stay. Cars that had chosen it are
   told to choose another.
 

@@ -17,6 +17,9 @@ A repository is a folder on any HTTPS web host:
                              [--zip]            store the app of a VBF as a zip instead of the VBF itself
                              [--older]          a version from before the one listed, for people to go back to
                              [--forget]         do not keep the version this one replaces
+  repo-tool.py page   <repo> <id-or-name> [--page README.md] [--changes CHANGELOG.md] [--remove]
+                                                the app's page in Homebrew: what is written there, and what is new in
+                                                each version, as Markdown. The pictures in it are copied along
   repo-tool.py remove <repo> <id-or-name> [--version 1.1.0]    the app, or only that older version of it
   repo-tool.py list   <repo>
   repo-tool.py check  <repo>                 the folder: index and every package, as the Store judges them
@@ -66,6 +69,8 @@ ICON_NAMES = ("icon.png", "tile_icon.png", "app_pane.png")      # where the Stor
 ICON_MAX = 1 << 20
 VBF_SEARCH = 4 << 20              # the Store reads a VBF up to this size for its picture
 MAX_OLD = 12                      # older versions of one app
+PAGE_KEYS = ("page", "changes")   # the Markdown files of an app's page, and the limits of core/store/page.c
+PAGE_MAX, PAGE_PATH, PICS_MAX, SIDE_MAX, PIXELS_MAX = 65536, 119, 12, 2560, 3000000
 OLD_KEYS = ("version", "versionCode", "url", "size", "sha256", "ihu")
 # what the Store can tell apart, by the display driver in the unit's Windows folder (core/store/ihu_version.c)
 UNITS = (("DDI_SGX.dll", ("3.0",)), ("DDI_RGX.dll", ("3.1", "3.2")))
@@ -346,6 +351,102 @@ def read_about(data):
     if ihu is not None and (not isinstance(ihu, list) or not ihu or any(v not in IHU_VERSIONS for v in ihu)):
         raise Bad('"ihu" in %s must be a list of %s; leave it out for all' % (ABOUT, ", ".join('"%s"' % v for v in IHU_VERSIONS)))
     return about
+
+
+def page_path(start, ref):
+    """where ref, written in the file start, is below the index; None: the Store does not allow it"""
+    ref = re.split(r"[?#]", ref)[0]
+    parts = [] if ref.startswith("/") else start.split("/")[:-1]
+    for p in ref.split("/"):
+        if p == "..":
+            if not parts:
+                return None
+            parts.pop()
+        elif p not in ("", "."):
+            if not re.fullmatch(r"[A-Za-z0-9._+@-]+", p):
+                return None
+            parts.append(p)
+    out = "/".join(parts)
+    return out if out and not ref.endswith("/") and len(out) <= PAGE_PATH else None
+
+
+PICTURE = re.compile(r"""(!\[[^\]\n]{0,400}\]\([ <]*)([^)> \r\n]+)|(<img [^>\n]*? ?src=")([^">\n]+)""", re.I)
+
+
+def page_pictures(text):
+    """the addresses of the pictures in a page, each once"""
+    return list(dict.fromkeys(m.group(2) or m.group(4) for m in PICTURE.finditer(text)))
+
+
+def picture_size(data):
+    """(width, height) of a PNG or JPEG; None: it is neither"""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 24:
+        return struct.unpack(">II", data[16:24])
+    if data[:2] != b"\xff\xd8":
+        return None
+    i = 2
+    while i + 9 < len(data) and data[i] == 0xFF:
+        m = data[i + 1]
+        if m == 0xFF:
+            i += 1
+        elif m == 1 or 0xD0 <= m <= 0xD8:
+            i += 2
+        elif m in (0xD9, 0xDA):
+            return None
+        elif 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+            h, w = struct.unpack(">HH", data[i + 5:i + 9])
+            return w, h
+        else:
+            i += 2 + struct.unpack(">H", data[i + 2:i + 4])[0]
+    return None
+
+
+def picture_problem(data):
+    size = picture_size(data)
+    if not size:
+        return "is not a PNG or JPEG"
+    if len(data) > ICON_MAX:
+        return "is larger than 1 MB (%d kB)" % (len(data) >> 10)
+    if max(size) > SIDE_MAX or size[0] * size[1] > PIXELS_MAX:
+        return "has %d x %d pixels: %d on a side and %d million in all are the most" % (size + (SIDE_MAX, PIXELS_MAX // 1000000))
+    return "is a JPEG, which no car has shown yet: a PNG is safer" if data[:2] == b"\xff\xd8" else ""
+
+
+def page_notes(a, read, top=None):
+    """what does not work on an app's page; read(path below the index) -> its bytes; top: the address of the index's folder, if it is
+    known. The app can be installed all the same"""
+    notes, seen = [], {}
+    for key in PAGE_KEYS:
+        if key not in a:
+            continue
+        path = page_path("", a[key]) if isinstance(a[key], str) else None
+        if not path:
+            notes.append('"%s" must be a file below the index, such as pages/myapp/README.md, with only letters, digits and - _ . + @ in its name' % key)
+            continue
+        try:
+            raw = read(path)
+        except (OSError, Bad) as e:
+            notes.append("%s cannot be read: %s" % (path, e))
+            continue
+        if len(raw) > PAGE_MAX:
+            notes.append("%s is longer than %d kB: the rest is left out" % (path, PAGE_MAX >> 10))
+        for ref in page_pictures(raw[:PAGE_MAX].decode("utf-8", "replace")):
+            pic = page_path("", ref[len(top):]) if top and ref.lower().startswith(top.lower()) else page_path(path, ref)
+            if pic in seen or ref in seen:
+                continue
+            seen[pic or ref] = True
+            if not pic:
+                notes.append("picture %s in %s is not shown: it has to be a file of the repository, with only letters, digits and - _ . + @ in its name" % (ref, path))
+                continue
+            try:
+                why = picture_problem(read(pic))
+            except (OSError, Bad) as e:
+                why = "cannot be read: %s" % e
+            if why:
+                notes.append("picture %s %s" % (pic, why))
+    if len(seen) > PICS_MAX:
+        notes.append("the page has %d pictures: the first %d are shown" % (len(seen), PICS_MAX))
+    return notes
 
 
 def is_vbf(data):
@@ -689,6 +790,7 @@ def cmd_add(o):
             f.write(picture)
     elif keep.get("icon"):
         entry["icon"] = keep["icon"]
+    entry.update({k: keep[k] for k in PAGE_KEYS if keep.get(k)})
     # the versions people can go back to: the newest first, each number and each package once
     history = list(keep.get("versions", []))
     if o.older:
@@ -725,15 +827,77 @@ def cmd_add(o):
         print_share(o.repo)
 
 
-def cmd_remove(o):
-    index = load(o.repo)
+def one_app(o, index):
     want = parse_u32(o.app)
     hit = [a for a in index["apps"] if (want and parse_u32(a.get("id")) == want) or
            str(a.get("name", "")).lower() == o.app.lower()]
     if len(hit) != 1:
         sys.exit("%s: give the ID or the exact name of one app (see `repo-tool.py list %s`)" %
                  ("no such app" if not hit else "more than one app matches", o.repo))
-    a = hit[0]
+    return hit[0]
+
+
+def cmd_page(o):
+    """A file that is in the repository already is used where it is. Another one is copied to pages/<id>/, with its pictures"""
+    index = load(o.repo)
+    a = one_app(o, index)
+    top = os.path.abspath(o.repo) + os.sep
+    folder = "pages/0x%08X" % (parse_u32(a.get("id")) or 0)
+    if o.remove:
+        for key in PAGE_KEYS:
+            a.pop(key, None)
+        save(o.repo, index)
+        print("%s has no page of its own any more. Its files are still in the repository." % a.get("name"))
+        return
+    if not o.page and not o.changes:
+        print("\n".join("%s: %s" % (k, a[k]) for k in PAGE_KEYS if a.get(k)) or "%s has no page: give --page or --changes" % a.get("name"))
+    for key, source in (("page", o.page), ("changes", o.changes)):
+        if not source:
+            continue
+        path = os.path.abspath(source)
+        if not os.path.isfile(path):
+            sys.exit("%s is not there" % source)
+        if path.startswith(top):
+            a[key] = path[len(top):].replace(os.sep, "/")
+            continue
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            text = f.read()
+        names, used = {}, set()
+        for ref in page_pictures(text):
+            local = os.path.normpath(os.path.join(os.path.dirname(path), urllib.parse.unquote(re.split(r"[?#]", ref)[0]).replace("/", os.sep)))
+            if "://" in ref or not os.path.isfile(local):
+                continue                                   # page_notes says so
+            stem, ext = os.path.splitext(re.sub(r"[^A-Za-z0-9._+@-]+", "-", os.path.basename(local)))
+            name, n = stem + ext, 1
+            while name.lower() in used:
+                n += 1
+                name = "%s-%d%s" % (stem, n, ext)
+            used.add(name.lower())
+            os.makedirs(os.path.join(o.repo, folder, "images"), exist_ok=True)
+            shutil.copyfile(local, os.path.join(o.repo, folder, "images", name))
+            names[ref] = "images/" + name
+        text = PICTURE.sub(lambda m: (m.group(1) or m.group(3)) + names.get(m.group(2) or m.group(4), m.group(2) or m.group(4)), text)
+        os.makedirs(os.path.join(o.repo, folder), exist_ok=True)
+        a[key] = "%s/%s" % (folder, "README.md" if key == "page" else "CHANGELOG.md")
+        with open(os.path.join(o.repo, a[key]), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        print("%s: %s, with %d pictures" % (key, a[key], len(names)))
+    save(o.repo, index)
+    for note in page_notes(a, local_reader(o.repo)):
+        print("note: " + note)
+    print('See it: python tools/preview.py --repo %s --open "%s"' % (o.repo, a.get("name")))
+
+
+def local_reader(repo):
+    def read(path):
+        with open(os.path.join(repo, path.replace("/", os.sep)), "rb") as f:
+            return f.read()
+    return read
+
+
+def cmd_remove(o):
+    index = load(o.repo)
+    a = one_app(o, index)
     if o.version:
         gone = [v for v in a.get("versions", []) if v.get("version") == o.version]
         if not gone:
@@ -823,6 +987,8 @@ def cmd_check(o):
                             raise Bad("is not a PNG of 1 MB at most")
                     except (OSError, Bad) as e:
                         notes.append("the picture %s cannot be used: %s" % (a["icon"], e))
+                if any(k in a for k in PAGE_KEYS):
+                    notes += page_notes(a, local_reader(o.repo) if local else lambda p: fetch(base[:base.rfind("/") + 1] + p, 8 * ICON_MAX), base and base[:base.rfind("/") + 1])
             except Bad as e:
                 errs.append("package " + str(e))
         only = "  (IHU %s only)" % ", ".join(a["ihu"]) if not errs and "ihu" in a else ""
@@ -971,12 +1137,14 @@ def main():
     p.add_argument("--icon", metavar="PNG", help="the app's picture"); p.add_argument("--zip", action="store_true", help="store the app of a VBF as a zip")
     p.add_argument("--older", action="store_true", help="a version from before the one listed, for people to go back to")
     p.add_argument("--forget", action="store_true", help="do not keep the version this one replaces")
+    p = sub.add_parser("page"); p.add_argument("repo"); p.add_argument("app"); p.add_argument("--page", metavar="README.md"); p.add_argument("--changes", metavar="CHANGELOG.md")
+    p.add_argument("--remove", action="store_true", help="the app has no page of its own any more")
     p = sub.add_parser("remove"); p.add_argument("repo"); p.add_argument("app"); p.add_argument("--version", help="only this older version of it")
     p = sub.add_parser("list"); p.add_argument("repo")
     p = sub.add_parser("check"); p.add_argument("repo"); p.add_argument("--offline", action="store_true")
     p = sub.add_parser("test"); p.add_argument("repo"); p.add_argument("--keep", action="store_true")
     o = ap.parse_args()
-    {"init": cmd_init, "add": cmd_add, "remove": cmd_remove, "list": cmd_list, "check": cmd_check, "test": cmd_test}[o.cmd](o)
+    {"init": cmd_init, "add": cmd_add, "page": cmd_page, "remove": cmd_remove, "list": cmd_list, "check": cmd_check, "test": cmd_test}[o.cmd](o)
 
 
 if __name__ == "__main__":

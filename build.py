@@ -237,7 +237,7 @@ def rescue(sw_version):
     shutil.rmtree(out, ignore_errors=True)
     pkg = os.path.join(out, "pkg")
     os.makedirs(pkg)
-    # always this version: the programs it goes on top of are older ones, and so the file is the same in every release
+    # always this version: the programs it goes on top of are older ones, and so only its letters differ from release to release
     manifest.write_manifest(dict(manifest.read_conf(CONF), Version="1100", VersionName="1.1.0"), os.path.join(pkg, "ManifestFile.ini"))
     subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "pack", pkg, out, "--sw-version", sw_version, "--rescue"])
 

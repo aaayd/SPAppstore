@@ -9,10 +9,14 @@ they are programs for the head unit.
 
     python build.py host           once, and after changing the service
     python tools/preview.py        [--demo] [--fresh] [--ihu 3.0] [--slow] [--widget] [--screenshot FILE]
+                                   [--repo FOLDER] [--open "App name" [--had 1.0.0]]
 
   --demo             GitHub and its search are played by this PC, with made-up repositories: to try Discover with more
                      of them than there are, and with some that must not show up. Always starts empty; needs openssl
 
+  --repo FOLDER      with a repository that is a folder on this PC, and nothing else: to see your own before it is published.
+                     Always starts empty; needs openssl. --open: with the page of this app, or this ID.
+                     --had: after this older version of it was installed, so that the page offers the update
   --fresh            start with an empty stand-in unit (forget repositories and installed apps)
   --ihu 3.0|3.2      the unit it stands in for (without it a 3.2): apps for others are not supported there
   --widget           the size of the app's place on the unit's home screen (748 x 397)
@@ -28,6 +32,7 @@ the Store's log is in HDD3/Qt/0x000000C1/data/store.log there."""
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -89,6 +94,8 @@ def demo():
             name, number, version = (name, n, 1) if isinstance(name, str) else name
             subprocess.check_call(harness.REPO_TOOL + ["add", d, harness.make_pkg(os.path.join(pkg, full.replace("/", "-")), number, name, 100 * version, plain), "--version", "%d.0.0" % version, "--summary", "" if name == "Parking timer" else "%s for your car. Made up, to try the Store with." % name,
                                                        "--author", full.split("/")[0]], **harness.QUIET)
+        if full == "demo/starter":
+            app_page(os.path.join(work, "project"), d, "Hello Sensus")
         path = os.path.join(d, "spappstore.json")
         index = json.load(open(path, encoding="utf-8"))
         del index["discoverable"]
@@ -106,6 +113,75 @@ def demo():
     return ["--web", str(port)], os.path.join(certs, "good-ca.pem")
 
 
+PAGE = """# Hello Sensus
+
+A first app, and a page with **everything** that a page can have: *slanted*, `code`, ~~gone~~ and [a link](https://example.com).
+
+![One](shots/one.png)
+![Two](shots/two.png)
+![Three](shots/three.png)
+
+## What it does
+
+- Says hello
+  - in *another* line, too
+- [x] Is ready
+1. First this
+2. Then that
+
+> [!WARNING]
+> Look at the road, not at this page.
+
+![Alone](shots/two.png)
+
+| Unit | Works |
+|---|---|
+| 3.0 | yes |
+| 3.2 | **yes** |
+
+```
+hello = 1
+```
+
+![A picture of another server](https://example.com/x.png)
+
+---
+The end.
+"""
+
+
+def app_page(project, repo, name):
+    """gives an app of the demo a page, with pictures"""
+    import harness
+    import part_pages
+    os.makedirs(os.path.join(project, "shots"))
+    for file, w, h, colour in (("one", 480, 550, 90), ("two", 640, 360, 150), ("three", 480, 550, 200)):
+        with open(os.path.join(project, "shots", file + ".png"), "wb") as f:
+            f.write(part_pages.png(w, h, colour))
+    for file, text in (("README.md", PAGE), ("CHANGELOG.md", "# Changelog\n\n## 1.0.0\n- **Says** hello\n\n## 0.5.0\n- The first one\n\n## 0.4.0\n- A try\n")):
+        with open(os.path.join(project, file), "w", encoding="utf-8") as f:
+            f.write(text)
+    subprocess.check_call(harness.REPO_TOOL + ["page", repo, name, "--page", os.path.join(project, "README.md"), "--changes", os.path.join(project, "CHANGELOG.md")], **harness.QUIET)
+
+
+def own(folder):
+    """a repository in a folder of this PC as the only one there is, at an address of GitHub's"""
+    global ROOT, STORE
+    ROOT = os.path.join(APP, "build", "preview", "own")
+    STORE = os.path.join(ROOT, "HDD3", "Qt", "0x000000C1", "app")
+    if not os.path.isfile(os.path.join(folder, "spappstore.json")):
+        sys.exit("%s has no spappstore.json" % folder)
+    sys.path.insert(0, os.path.join(APP, "tests"))
+    import harness
+    work = os.path.join(APP, "build", "preview", "own-web")
+    shutil.rmtree(work, ignore_errors=True)
+    certs = os.path.join(work, "certs")
+    harness.make_certs(certs)
+    shutil.copytree(folder, os.path.join(work, "web", "your", "repository", "main"), ignore=shutil.ignore_patterns(".git", "sources", "upload"))
+    harness.serve_repo(os.path.join(work, "web"), 47151, certs)
+    return ["--web", "47151"], os.path.join(certs, "good-ca.pem")
+
+
 def demo_installed():
     """three apps are on the demo unit already, older than those that are listed: something to update"""
     import harness
@@ -120,7 +196,7 @@ def demo_installed():
     json.dump(records, open(os.path.join(data, "installed.json"), "w"))
 
 
-def prepare(fresh, authority=None):
+def prepare(fresh, authority=None, repos="demo/starter\ndemo/second\n"):
     if not os.path.isfile(SVC):
         sys.exit("build the PC service first: python build.py host")
     if fresh:
@@ -134,7 +210,7 @@ def prepare(fresh, authority=None):
         shutil.copy(os.path.join(APP, name), STORE)
     if authority:                                   # the demo: a list of its own, and no updates
         with open(os.path.join(STORE, "default-repos.txt"), "w") as f:
-            f.write("demo/starter\ndemo/second\n")
+            f.write(repos)
         os.remove(os.path.join(STORE, "update-repo.txt"))
     manifest = os.path.join(STORE, "ManifestFile.ini")
     if not os.path.isfile(manifest):                # updates in the background have the unit start the service through it
@@ -166,18 +242,25 @@ def be_unit(ihu):
 
 def main():
     args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        sys.exit(__doc__)
     shot = args[args.index("--screenshot") + 1] if "--screenshot" in args else None
     if shot:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
     try:
-        from PySide6.QtCore import QTimer, QUrl
-        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtCore import Q_ARG, QMetaObject, QTimer, QUrl
+        from PySide6.QtGui import QFont, QGuiApplication
         from PySide6.QtQuick import QQuickView
     except ImportError:
         sys.exit("the preview needs PySide6: pip install PySide6")
 
     os.environ.setdefault("QML_XHR_ALLOW_FILE_READ", "1")   # Qt 6 asks for this before the Logs screen may read files
+    for port in (47150, 47151):                     # the made-up web servers of --demo and --repo
+        with socket.socket() as there:
+            there.settimeout(0.5)
+            if there.connect_ex(("127.0.0.1", port)) == 0:
+                sys.exit("The preview is open already: close its window first.")
     stop_service()                                  # one service at a time, and ours must own the port
     time.sleep(0.3)
     if answers():
@@ -186,14 +269,19 @@ def main():
     if "--demo" in args:
         print("making the demo repositories...")
         options, authority = demo()
-    prepare("--fresh" in args or bool(authority), authority)
-    if authority:
+    if "--repo" in args:
+        options, authority = own(args[args.index("--repo") + 1])
+        prepare(True, authority, "your/repository\n")
+    else:
+        prepare("--fresh" in args or bool(authority), authority)
+    if "--demo" in args:
         demo_installed()
     be_unit(args[args.index("--ihu") + 1] if "--ihu" in args else "3.2")
     open(os.path.join(ROOT, "boot"), "w").close()   # each time the preview is opened, the car has just been started
     subprocess.Popen([os.path.join(STORE, EXE), "--root", ROOT, "--quick"] + options + (["--slow"] if "--slow" in args else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     app = QGuiApplication(sys.argv[:1])
+    app.setFont(QFont("Segoe UI"))                  # about as wide as the unit's own
     view = QQuickView()
     view.setTitle("SPAppstore - preview on a PC (the unit's centre display is 768 x 1024)")
     view.setResizeMode(QQuickView.SizeRootObjectToView)
@@ -207,6 +295,35 @@ def main():
     if "--widget" in args:
         view.resize(748, 397)
     view.show()
+    if "--open" in args:
+        store = [c for c in view.rootObject().childItems() if c.property("lookTries") is not None][0]
+        want = args[args.index("--open") + 1].lower()
+        had = args[args.index("--had") + 1] if "--had" in args else ""
+        look = QTimer(view)
+
+        def page():
+            nonlocal had
+            apps = store.property("apps")
+            for a in apps.toVariant() if hasattr(apps, "toVariant") else apps or []:
+                if want in (a["name"].lower(), a["id"].lower()):
+                    if had:                         # the older one first; then the list says that there is an update
+                        if had != "asked" and a["state"] == "available" and not store.property("busy"):
+                            code = [v["versionCode"] for v in a["versions"] if v["version"] == had]
+                            if not code:
+                                print("%s has no older version %s" % (a["name"], had))
+                                had = ""
+                                return
+                            url = "%s?repo=%d&id=%s&version=%d" % (API.replace("state", "install"), a["repo"], a["id"], code[0])
+                            urllib.request.urlopen(urllib.request.Request(url, data=b"", method="POST"), timeout=5).close()
+                            had = "asked"
+                            return
+                        if a["state"] == "available":
+                            return
+                    look.stop()
+                    QMetaObject.invokeMethod(store, "openPage", Q_ARG("QVariant", a["id"]), Q_ARG("QVariant", a["name"]))
+                    return
+        look.timeout.connect(page)
+        look.start(300)
     print("SPAppstore preview is open. Stand-in unit: %s" % ROOT)
     if shot:
         QTimer.singleShot(6000, lambda: (view.grabWindow().save(shot), app.quit()))

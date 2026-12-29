@@ -557,7 +557,7 @@ const char *background_before(u32 id, const char *name)
 void background_after(u32 id, const char *why)
 {
   g_bg.working = 0;
-  if (why && (st_starts(why, "Cannot reach") || st_find(why, "connection"))) tried(id, code_of(id), -1);     /* that says nothing about the app */
+  if (why && (st_eq(why, JOB_CANCELLED) || st_starts(why, "Cannot reach") || st_find(why, "connection"))) tried(id, code_of(id), -1);     /* that says nothing about the app */
   unmark();
 }
 

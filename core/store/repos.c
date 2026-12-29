@@ -210,6 +210,8 @@ int index_app(js_node *n, const char *base, st_app *a)
   st_copy(a->author, sizeof a->author, js_str(n, "author", ""));
   if (js_str(n, "icon", "")[0]) http_resolve(base, js_str(n, "icon", ""), a->icon, sizeof a->icon);
   if (!http_url_ok(a->icon)) a->icon[0] = 0;
+  page_path("", js_str(n, "page", ""), a->page, sizeof a->page);
+  page_path("", js_str(n, "changes", ""), a->changes, sizeof a->changes);
   return 1;
 }
 
@@ -420,6 +422,7 @@ static void refresh_thread(void *arg)
     check_update(olds);                               /* first of all: a newer Homebrew is offered while the rest is read */
     for (i = 0; i < nrepos; i++) {
       if (repos[i].off) continue;
+      page_first(stopped);
       job_phase(g_refresh, "downloading", 0);
       job_app(job, repos[i].url);
       st_copy(asked, sizeof asked, repos[i].url);

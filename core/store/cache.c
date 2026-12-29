@@ -1,5 +1,5 @@
 /* cache.c - what is kept on the disk only to be quick, and can be read again at any time: the list of apps
- * (listed.bin), what Discover found (discover.bin) and the pictures (the folder icons).
+ * (listed.bin), what Discover found (discover.bin), the pictures (the folder icons) and the pages (the folder pages).
  *
  * Clearing it deletes the logs in the folder that all apps share as well (logs.c); those do not come back.
  * The repositories, the installed apps, the choices of the user and the versions kept to go back to are not part of it. */
@@ -38,6 +38,8 @@ const char *store_cache_clear(void)
     data_path(path, sizeof path, "discover.bin");
     bad |= pl_exists(path) && pl_delete(path);
     data_path(path, sizeof path, "icons");
+    bad |= pl_isdir(path) && pl_rmtree(path);
+    data_path(path, sizeof path, "pages");
     bad |= pl_isdir(path) && pl_rmtree(path);
     if (bad) why = "Not everything could be deleted.";
     pl_log("the cache was cleared%s", bad ? ", but not all of it" : "");

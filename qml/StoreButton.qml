@@ -7,12 +7,14 @@ Rectangle {
     property real u: 1
     property string label: ""
     property string icon: ""                       // a picture in place of the label (tools/make-icons.py)
+    property bool bare: false                      // what is on it is drawn by the one who uses it; the label only names it
     property string iconOff: ""                    // the one while it is not active; without it the same, paler
     property string kind: "filled"                 // filled: the main thing to do; tonal; info: as the banner of an update; text, icon: no background; good; danger; red: removes something
     property color ink: !active ? M.text3 : kind === "tonal" ? M.onTonal : kind === "info" ? M.onInfoCard : kind === "text" ? M.primary : kind === "icon" ? M.text2
                         : kind === "good" ? M.onGood : kind === "danger" ? M.onDanger : kind === "red" ? M.onRed : M.onPrimary
     property real textSize: 26
     property bool active: true
+    property real reach: 0                         // a touch this far beside it is meant for it too
     signal clicked()
 
     radius: height / 2
@@ -27,14 +29,14 @@ Rectangle {
             sourceSize.width: width; sourceSize.height: width       // made smaller once, when it is read: at each drawing it gets pale edges
             source: !button.active && button.iconOff !== "" ? button.iconOff : button.icon; opacity: button.active || button.iconOff !== "" ? 1 : 0.4 }
     Text {
-        visible: button.icon === ""
+        visible: button.icon === "" && !button.bare
         anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 24 * button.u); elide: Text.ElideRight
-        text: button.label; color: button.ink; font.pixelSize: button.textSize * button.u
+        text: tr(button.label); color: button.ink; font.pixelSize: button.textSize * button.u
     }
     MouseArea {
         id: touch
         property var at: ({ "x": 0, "y": 0 })     // on the screen: the button may move along with a swipe
-        anchors.fill: parent; enabled: button.active
+        anchors.fill: parent; anchors.margins: -button.reach; enabled: button.active
         onPressed: at = mapToItem(null, mouse.x, mouse.y)
         onClicked: {
             var p = mapToItem(null, mouse.x, mouse.y)

@@ -1,11 +1,88 @@
 """Nothing that is on the disk or that a stranger publishes may end the service: a unit that opens it at every start
 would restart again and again. Files as they are after the power went, and repositories that are wrong on purpose."""
 import random
+import zipfile
+import zlib
 
 from harness import *
 
 
+class Pieces:
+    """a compressor that ends a block, at a whole byte, after every few thousand bytes"""
+    def __init__(self):
+        self.z = zlib.compressobj(6, zlib.DEFLATED, -15)
+
+    def compress(self, data):
+        return b"".join(self.z.compress(data[i:i + 4999]) + self.z.flush(zlib.Z_FULL_FLUSH if i % 2 else zlib.Z_SYNC_FLUSH) for i in range(0, len(data), 4999))
+
+    def flush(self):
+        return self.z.flush()
+
+
+# every kind of block that there is, and every way through the unpacking
+HOW = {"stored": lambda: zlib.compressobj(0, zlib.DEFLATED, -15), "fast": lambda: zlib.compressobj(1, zlib.DEFLATED, -15), "best": lambda: zlib.compressobj(9, zlib.DEFLATED, -15),
+       "fixed": lambda: zlib.compressobj(6, zlib.DEFLATED, -15, 8, zlib.Z_FIXED), "huffman": lambda: zlib.compressobj(6, zlib.DEFLATED, -15, 8, zlib.Z_HUFFMAN_ONLY),
+       "runs": lambda: zlib.compressobj(6, zlib.DEFLATED, -15, 8, zlib.Z_RLE), "pieces": Pieces}
+
+
+def unpacking(certs, dice):
+    """packages are unpacked byte for byte, however they were packed, and a damaged one is refused"""
+    repo = os.path.join(WORK, "packed")
+    os.makedirs(repo)
+    noise = dice.randbytes(32768)
+    what = {"none": b"", "one": b"x", "window": noise, "far": (noise[:32500] + b"-") * 3, "zeros": b"\0" * 100001, "text": b"".join(b"line %d of %d\n" % (i, i * i) for i in range(9000)),
+            "rare": bytes(min(255, int(dice.expovariate(0.09))) for _ in range(120000))}              # codes of all lengths
+    app = make_pkg(os.path.join(WORK, "packed-app"), 0x71, "Packed", 1)
+    path = os.path.join(repo, "p.zip")
+    ordinary = zipfile._get_compressor
+    try:
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+            for folder, _, files in os.walk(app):
+                for f in files:
+                    z.write(os.path.join(folder, f), os.path.relpath(os.path.join(folder, f), app))
+            for how, make in HOW.items():
+                zipfile._get_compressor = lambda *a, make=make, **k: make()
+                for name, data in what.items():
+                    z.writestr("%s/%s" % (how, name), data, zipfile.ZIP_DEFLATED)
+                    os.makedirs(os.path.join(app, how), exist_ok=True)
+                    open(os.path.join(app, how, name), "wb").write(data)
+    finally:
+        zipfile._get_compressor = ordinary
+    whole = open(path, "rb").read()
+    with zipfile.ZipFile(path) as z:
+        at = {how: (z.getinfo(how + "/rare").header_offset + 30 + len(how + "/rare"), z.getinfo(how + "/rare").compress_size) for how in HOW}
+
+    def publish(data):
+        open(path, "wb").write(data)
+        json.dump({"format": 1, "name": "Packed", "apps": [{"id": "0x00000071", "name": "Packed", "version": "1", "versionCode": 1, "url": "p.zip", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}]},
+                  open(os.path.join(repo, "spappstore.json"), "w"))
+        job("/api/refresh")
+        return job("/api/install?repo=0&id=0x71")
+    serve_repo(repo, CLEAN_PORT, certs)
+    root, _ = make_unit("packed-unit", certs)
+    home = os.path.join(root, "HDD3", "Qt", "0x00000071")
+    svc = start_service(root)
+    try:
+        state()
+        add_repo("https://localhost:%d/spappstore.json" % CLEAN_PORT)
+        wrong = []
+        for how, (start, size) in at.items():
+            for part in (0, 1) if UNIT else (0, 1, 2, 3):
+                b = bytearray(whole)
+                b[start + (size * part // 4 if part else 2) + dice.randrange(size // 8)] ^= 1 << dice.randrange(8)
+                s = publish(bytes(b))
+                if "damaged" not in s["job"]["error"] or os.path.exists(home) or svc.poll() is not None:
+                    wrong.append((how, part, s["job"]))
+        check("damaged: a package with one wrong bit is refused, however it is packed", not wrong, wrong)
+        s = publish(whole)
+        got, want = (tree_hash(os.path.join(home, "app")), tree_hash(app)) if s["job"]["error"] == "" else ({}, {0: 0})
+        check("unpacking: every kind of block, byte for byte (%d files)" % len(want), got == want, s["job"]["error"] or [k for k in want if got.get(k) != want[k]])
+    finally:
+        svc.terminate(); svc.wait()
+
+
 def run(certs):
+    unpacking(certs, random.Random(7))
     web, dice = os.path.join(WORK, "web"), random.Random(41)
 
     def publish(repo, text):

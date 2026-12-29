@@ -34,9 +34,9 @@ Rectangle {
         x: 12 * u; width: parent.width - 24 * u; spacing: 12 * u
 
         Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 24 * u
-               text: kb.about }
+               text: tr(kb.about) }
         Text { visible: kb.error !== ""; width: parent.width; wrapMode: Text.WordWrap; color: M.danger; font.pixelSize: 24 * u
-               text: kb.error }
+               text: tr(kb.error) }
         Rectangle {
             width: parent.width; height: 84 * u; radius: 16 * u; color: M.card; border.color: M.primary; border.width: 2
             Text { x: 14 * u; width: parent.width - 28 * u; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideLeft

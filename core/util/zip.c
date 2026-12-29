@@ -7,19 +7,25 @@
 static u32 rd16(const u8 *p) { return (u32)p[0] | ((u32)p[1] << 8); }
 static u32 rd32(const u8 *p) { return rd16(p) | (rd16(p + 2) << 16); }
 
+/* Four bytes at a time. The first call makes the tables: start() in main.c does it before there is a second thread */
 u32 st_crc32(u32 crc, const u8 *p, u32 n)
 {
-  static u32 table[256];
+  static u32 table[4][256];
   u32 i, k;
-  if (!table[1]) {
+  if (!table[0][1]) {
     for (i = 0; i < 256; i++) {
       u32 c = i;
       for (k = 0; k < 8; k++) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-      table[i] = c;
+      table[0][i] = c;
     }
+    for (i = 0; i < 256; i++) for (k = 1; k < 4; k++) table[k][i] = table[0][table[k - 1][i] & 0xFF] ^ (table[k - 1][i] >> 8);
   }
   crc = ~crc;
-  for (i = 0; i < n; i++) crc = table[(crc ^ p[i]) & 0xFF] ^ (crc >> 8);
+  for (; n >= 4; n -= 4, p += 4) {
+    crc ^= rd32(p);
+    crc = table[3][crc & 0xFF] ^ table[2][(crc >> 8) & 0xFF] ^ table[1][(crc >> 16) & 0xFF] ^ table[0][crc >> 24];
+  }
+  while (n--) crc = table[0][(crc ^ *p++) & 0xFF] ^ (crc >> 8);
   return ~crc;
 }
 
@@ -109,7 +115,8 @@ typedef struct {
   int err;
 } inf_t;
 
-typedef struct { u16 count[16]; u16 symbol[288]; } huff_t;
+#define FAST 9                           /* codes up to this long, which is nearly all there are, are found in one step */
+typedef struct { u16 count[16]; u16 symbol[288]; u16 fast[1u << FAST]; } huff_t;      /* fast: by the next bits: symbol << 4 | length, or 0 */
 
 static void inf_flush(inf_t *s, u32 n)
 {
@@ -127,23 +134,44 @@ static void inf_put(inf_t *s, u8 b)
   if ((s->out & (WINDOW - 1)) == 0) inf_flush(s, WINDOW);
 }
 
-static int inf_byte(inf_t *s)
+/* n bytes as they are */
+static void inf_copy(inf_t *s, const u8 *p, u32 n)
 {
-  if (s->ipos >= s->ilen) {
-    u32 want = s->remain < IN_BUF ? s->remain : IN_BUF;
-    if (!want || pl_read(s->f, s->in, want) != (int)want) { s->err = 1; return 0; }
-    s->remain -= want; s->ipos = 0; s->ilen = want;
+  if (n > s->limit - s->out) { s->err = 1; return; }
+  while (n && !s->err) {
+    u32 at = s->out & (WINDOW - 1), k = WINDOW - at < n ? WINDOW - at : n;
+    memcpy(s->win + at, p, k);
+    s->out += k; p += k; n -= k;
+    if ((s->out & (WINDOW - 1)) == 0) inf_flush(s, WINDOW);
   }
-  return s->in[s->ipos++];
+}
+
+/* the next piece of the file; 0: there is no more, or it cannot be read */
+static int inf_more(inf_t *s)
+{
+  u32 want = s->remain < IN_BUF ? s->remain : IN_BUF;
+  if (!want) return 0;
+  if (pl_read(s->f, s->in, want) != (int)want) { s->err = 1; return 0; }
+  s->remain -= want; s->ipos = 0; s->ilen = want;
+  return 1;
+}
+
+/* sees to it that there are "need" bits (up to 24), or all that are left */
+static void inf_fill(inf_t *s, int need)
+{
+  while (s->bitcnt < need) {
+    if (s->ipos >= s->ilen && !inf_more(s)) return;
+    s->bitbuf |= (u32)s->in[s->ipos++] << s->bitcnt;
+    s->bitcnt += 8;
+  }
 }
 
 static u32 inf_bits(inf_t *s, int need)
 {
   u32 v;
-  while (s->bitcnt < need) {
-    s->bitbuf |= (u32)inf_byte(s) << s->bitcnt;
-    s->bitcnt += 8;
-    if (s->err) return 0;
+  if (s->bitcnt < need) {
+    inf_fill(s, need);
+    if (s->bitcnt < need) { s->err = 1; return 0; }
   }
   v = s->bitbuf & ((1u << need) - 1u);
   s->bitbuf >>= need;
@@ -155,6 +183,8 @@ static int huff_build(huff_t *h, const u8 *length, int n)
 {
   int sym, len, left;
   u16 offs[16];
+  u32 code[16], k;
+  memset(h->fast, 0, sizeof h->fast);
   for (len = 0; len <= 15; len++) h->count[len] = 0;
   for (sym = 0; sym < n; sym++) h->count[length[sym]]++;
   if (h->count[0] == n) return 0;
@@ -165,20 +195,44 @@ static int huff_build(huff_t *h, const u8 *length, int n)
     if (left < 0) return left;                       /* over-subscribed */
   }
   offs[1] = 0;
-  for (len = 1; len < 15; len++) offs[len + 1] = (u16)(offs[len] + h->count[len]);
-  for (sym = 0; sym < n; sym++) if (length[sym]) h->symbol[offs[length[sym]]++] = (u16)sym;
+  code[1] = 0;
+  for (len = 1; len < 15; len++) {
+    offs[len + 1] = (u16)(offs[len] + h->count[len]);
+    code[len + 1] = (code[len] + h->count[len]) << 1;
+  }
+  for (sym = 0; sym < n; sym++) {
+    if ((len = length[sym]) == 0) continue;
+    h->symbol[offs[len]++] = (u16)sym;
+    if (len <= FAST) {                               /* the first bit of a code is the lowest one in bitbuf */
+      u32 c = code[len], back = 0;
+      for (k = 0; k < (u32)len; k++) back |= (c >> k & 1u) << ((u32)len - 1u - k);
+      for (k = back; k < (1u << FAST); k += 1u << len) h->fast[k] = (u16)(sym << 4 | len);
+    }
+    code[len]++;
+  }
   return left;                                       /* 0 complete, >0 incomplete */
 }
 
 static int huff_decode(inf_t *s, const huff_t *h)
 {
   int code = 0, first = 0, index = 0, len;
-  for (len = 1; len <= 15; len++) {
-    int count;
-    code |= (int)inf_bits(s, 1);
-    if (s->err) return -1;
-    count = h->count[len];
-    if (code - count < first) return h->symbol[index + (code - first)];
+  u32 e;
+  if (s->bitcnt < 15) inf_fill(s, 15);               /* the longest code; at the end of the file there may be less */
+  if (s->err) return -1;
+  e = h->fast[s->bitbuf & ((1u << FAST) - 1u)];
+  if (e && (int)(e & 15u) <= s->bitcnt) {
+    s->bitbuf >>= e & 15u;
+    s->bitcnt -= (int)(e & 15u);
+    return (int)(e >> 4);
+  }
+  for (len = 1; len <= 15 && len <= s->bitcnt; len++) {
+    int count = h->count[len];
+    code |= (int)(s->bitbuf >> (len - 1) & 1u);
+    if (code - count < first) {
+      s->bitbuf >>= len;
+      s->bitcnt -= len;
+      return h->symbol[index + (code - first)];
+    }
     index += count;
     first += count;
     first <<= 1;
@@ -208,6 +262,16 @@ static void inf_codes(inf_t *s, const huff_t *lencode, const huff_t *distcode)
     if (sym < 0 || sym >= 30 || s->err) { s->err = 1; return; }
     dist = dbase[sym] + inf_bits(s, dext[sym]);
     if (s->err || dist > s->out || dist > WINDOW) { s->err = 1; return; }
+    {
+      u32 to = s->out & (WINDOW - 1), from = (s->out - dist) & (WINDOW - 1);
+      if (to + len < WINDOW && from + len <= WINDOW && len <= s->limit - s->out) {       /* mostly: neither place goes over the end of the window */
+        u8 *w = s->win + to;
+        const u8 *r = s->win + from;
+        s->out += len;
+        while (len--) *w++ = *r++;                   /* byte by byte: what is copied may begin in what is written */
+        continue;
+      }
+    }
     while (len--) {
       inf_put(s, s->win[(s->out - dist) & (WINDOW - 1)]);
       if (s->err) return;
@@ -228,11 +292,18 @@ static void inf_run(inf_t *s)
     if (s->err) break;
     if (type == 0) {
       u32 len, nlen;
-      s->bitbuf = 0; s->bitcnt = 0;                  /* stored blocks start on a byte */
-      len = (u32)inf_byte(s); len |= (u32)inf_byte(s) << 8;
-      nlen = (u32)inf_byte(s); nlen |= (u32)inf_byte(s) << 8;
+      inf_bits(s, s->bitcnt & 7);                    /* stored blocks start on a byte */
+      len = inf_bits(s, 16);
+      nlen = inf_bits(s, 16);
       if (s->err || len != (~nlen & 0xFFFFu)) { s->err = 1; break; }
-      while (len-- && !s->err) inf_put(s, (u8)inf_byte(s));
+      for (; len && s->bitcnt && !s->err; len--) inf_put(s, (u8)inf_bits(s, 8));       /* whole bytes that were read ahead */
+      while (len && !s->err) {
+        u32 k;
+        if (s->ipos >= s->ilen && !inf_more(s)) { s->err = 1; break; }
+        k = s->ilen - s->ipos < len ? s->ilen - s->ipos : len;
+        inf_copy(s, s->in + s->ipos, k);
+        s->ipos += k; len -= k;
+      }
     } else if (type == 1) {
       int i;
       for (i = 0; i < 144; i++) lengths[i] = 8;
@@ -310,9 +381,9 @@ int zip_extract(zip_t *z, const zip_entry *e, const char *dst, u8 **out_mem, u32
   if (e->method == 0) {
     if (e->csize != e->usize) s->err = 1;
     for (rem = e->csize; rem && !s->err; ) {
-      u32 i, n = rem < IN_BUF ? rem : IN_BUF;
+      u32 n = rem < IN_BUF ? rem : IN_BUF;
       if (pl_read(z->f, s->in, n) != (int)n) { s->err = 1; break; }
-      for (i = 0; i < n && !s->err; i++) inf_put(s, s->in[i]);
+      inf_copy(s, s->in, n);
       rem -= n;
     }
   } else inf_run(s);

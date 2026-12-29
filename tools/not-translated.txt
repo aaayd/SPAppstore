@@ -1,0 +1,40 @@
+# Texts in the source that need no translation (tools/translations.py): never drawn, names for tests, or English on purpose.
+# names of buttons that show a picture, or the start of one
+Repositories of
+Not supported
+Not available
+Supported apps only
+Details of
+Apps of
+Search again
+Leave the rest
+Branch:
+Edit
+Switch off
+Look again
+On its way
+Cancelling
+Fewer options
+Options
+Manage installed apps
+Picture
+Close the picture
+List
+Pictures and names
+Pictures only
+Change view
+Warnings
+# not drawn, or English on purpose
+English
+handing over
+Install Homebrew
+checking for updates
+allowing internet access
+looking for branches
+Test run of updates in the background, Homebrew
+Cannot reach
+ARMv8 floating point
+Host: %s
+ARM level %u revision %u
+System Volume Information
+checking the programs

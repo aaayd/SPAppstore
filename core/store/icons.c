@@ -151,6 +151,7 @@ static int named(const st_app *a, u8 **out, u32 *n, char *err, u32 errcap)
   if (rc) {
     int large = s.status == 200 && (s.total ? s.total > s.max : s.got + 8192u > s.max);
     pl_free(m.p);
+    if (s.status == 408 || s.status == 429 || s.status >= 500) return -1;      /* the server cannot right now: another time */
     return s.status >= 400 || large ? 0 : -1;         /* not there, or too large: look in the package. Else it broke off: another time */
   }
   *out = m.p; *n = m.n;

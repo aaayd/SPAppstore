@@ -35,6 +35,7 @@ void store_state_json(st_buf *b)
   sb_json(b, g_st.job.kind);
   sb_str(b, ",\"phase\":"); sb_json(b, g_st.job.phase);
   sb_str(b, ",\"app\":"); sb_json(b, g_st.job.app);
+  sb_fmt(b, ",\"cancel\":%s", job_may_cancel() ? "true" : "false");
   sb_str(b, ",\"error\":"); sb_json(b, g_st.job.error);
   ihu_text(g_st.ihu, label, sizeof label);
   sb_fmt(b, "},\"ihu\":\"%s\"", label);
@@ -43,7 +44,8 @@ void store_state_json(st_buf *b)
   sb_fmt(b, ",\"autostart\":\"0x%08X\"", autostart_id());
   sb_fmt(b, ",\"addAsk\":%s,\"installAsk\":%s,\"uninstallAsk\":%s", g_st.unasked[ASK_ADD] ? "false" : "true", g_st.unasked[ASK_INSTALL] ? "false" : "true",
          g_st.unasked[ASK_UNINSTALL] ? "false" : "true");
-  sb_fmt(b, ",\"logDays\":%u,\"details\":%s,\"autoAdd\":%s", g_st.log_days, g_st.details ? "true" : "false", g_st.auto_add ? "true" : "false");
+  sb_fmt(b, ",\"logDays\":%u,\"details\":%s,\"autoAdd\":%s,\"view\":\"%s\"", g_st.log_days, g_st.details ? "true" : "false", g_st.auto_add ? "true" : "false", store_view_name());
+  sb_fmt(b, ",\"canLeave\":true,\"stayed\":%s", leave_stayed() ? "true" : "false");
   sb_fmt(b, ",\"allowed\":%s", allow_active() ? "true" : "false");
   sb_fmt(b, ",\"update\":{\"source\":%s,\"available\":%s,\"pending\":%s,\"size\":%u,\"version\":",
          g_st.update_url[0] ? "true" : "false", g_st.update.id ? "true" : "false", g_st.update_pending ? "true" : "false",
@@ -63,6 +65,7 @@ void store_state_json(st_buf *b)
   queue_json(b);
   background_json(b);
   telemetry_json(b);
+  language_json(b);
   notify_json(b);
   sb_str(b, ",\"repos\":[");
   for (i = 0; i < g_st.nrepos; i++) {
@@ -98,6 +101,7 @@ void store_state_json(st_buf *b)
     sb_str(b, ",\"author\":"); sb_json(b, a->author);
     ihu_text(a->ihu, label, sizeof label);
     sb_fmt(b, ",\"supported\":%s,\"madeFor\":%s,\"ihu\":\"%s\"", ihu_ok(a) ? "true" : "false", ihu_made_for(a) ? "true" : "false", a->ihu == IHU_ALL ? "" : label);
+    sb_fmt(b, ",\"page\":%s", a->page[0] || a->changes[0] ? "true" : "false");       /* it has one from its author */
     sb_str(b, ",\"installedVersion\":"); sb_json(b, s ? s->version : "");
     sb_str(b, ",\"conflict\":"); sb_json(b, other ? other->name : "");
     versions_json(b, "versions", a->repo, a->id);
