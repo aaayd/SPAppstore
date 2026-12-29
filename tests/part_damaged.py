@@ -82,7 +82,6 @@ def unpacking(certs, dice):
 
 
 def run(certs):
-    unpacking(certs, random.Random(7))
     web, dice = os.path.join(WORK, "web"), random.Random(41)
 
     def publish(repo, text):
