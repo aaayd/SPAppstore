@@ -1,5 +1,6 @@
 /* network.cpp - the network permit: answers the service's requests to register a host with the unit's
- * network framework, QtVictoriaIF.dll (permit_view.h has the sequence). */
+ * network framework, QtVictoriaIF.dll (permit_view.h has the sequence). And it keeps Qt's own network access
+ * switched on, which the screen needs to talk to the service. */
 #include "view.h"
 #include "permit_view.h"
 
@@ -40,6 +41,42 @@ static const char *load_stream()
   return 0;
 }
 
+/* ---- Qt's network access ------------------------------------------------------------------------
+ * Qt 5.1 can take the network for not accessible. Its QNetworkAccessManager then refuses every address but a file's, that of
+ * our service on 127.0.0.1 too: "Network access is disabled." The service runs, and the screen says that it does not answer
+ * (issue #9, on a 3.0). So it is switched on again whenever it is found off. The three functions are looked up while
+ * running: on a unit without them all is as before. */
+typedef void *(*manager_fn)(const QQmlEngine *);
+typedef int (*accessible_fn)(const void *);
+typedef void (*set_accessible_fn)(void *, int);
+enum { NotAccessible = 0, Accessible = 1 };                /* QNetworkAccessManager::NetworkAccessibility; unknown is -1 */
+static void *g_manager;                                    /* what the screen's requests go through; the engine keeps it */
+static accessible_fn g_accessible;
+static set_accessible_fn g_set_accessible;
+
+static void access_start(QQmlEngine *engine)
+{
+  HANDLE qml = LoadLibraryW(L"Qt5Qml.dll"), net = LoadLibraryW(L"Qt5Network.dll");
+  manager_fn manager = 0;
+  if (qml) *(void **)&manager = GetProcAddressW(qml, L"?networkAccessManager@QQmlEngine@@QBAPAVQNetworkAccessManager@@XZ");
+  if (net) {
+    *(void **)&g_accessible = GetProcAddressW(net, L"?networkAccessible@QNetworkAccessManager@@QBA?AW4NetworkAccessibility@1@XZ");
+    *(void **)&g_set_accessible = GetProcAddressW(net, L"?setNetworkAccessible@QNetworkAccessManager@@QAAXW4NetworkAccessibility@1@@Z");
+  }
+  ihu_log(L"[access] Qt's network access: %d %d %d", manager != 0, g_accessible != 0, g_set_accessible != 0);
+  if (manager && g_accessible && g_set_accessible) g_manager = manager(engine);
+}
+
+static void access_tick()
+{
+  static int refused;                                      /* said once, not ten times a second */
+  if (!g_manager || g_accessible(g_manager) != NotAccessible) { refused = 0; return; }
+  g_set_accessible(g_manager, Accessible);
+  int now = g_accessible(g_manager);
+  if (now != NotAccessible || !refused) ihu_log(L"[access] Qt had switched its network access off; switched on: %d", now);
+  refused = now == NotAccessible;
+}
+
 /* This timer runs on the thread that draws. When it comes late the screen stood still for that long: the log says so, at most
  * every ten seconds, as nothing else tells from outside why an owner found it slow */
 static void held_up(unsigned now)
@@ -61,11 +98,12 @@ public:
   const QMetaObject *metaObject() const override { return qobject_meta_import; }   /* no signals or slots of its own */
   void start() { ihu_log(L"[permit] waiting for the service, timer %d", startTimer(PERMIT_BEAT_MS, Qt::CoarseTimer)); }
 protected:
-  void timerEvent(QTimerEvent *) override { held_up(GetTickCount()); g_permit.tick(GetTickCount(), !g_shown); notices_tick(); }
+  void timerEvent(QTimerEvent *) override { held_up(GetTickCount()); access_tick(); g_permit.tick(GetTickCount(), !g_shown); notices_tick(); }
 };
 
-bool permit_start()
+bool permit_start(QQmlEngine *engine)
 {
+  access_start(engine);
   HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, sizeof(permit_block), PERMIT_MAP);
   permit_block *b = h ? (permit_block *)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(permit_block)) : 0;
   if (!b) { ihu_log(L"[permit] no shared memory, error %u", GetLastError()); return false; }

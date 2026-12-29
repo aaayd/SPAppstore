@@ -100,7 +100,7 @@ extern "C" int ihu_main(void)
   view->engine()->addImportPath(qs(qdir));
 
   StoreShell *shell = shell_start(view);
-  bool permits = permit_start();                           /* before the QML asks the service for anything */
+  bool permits = permit_start(view->engine());             /* before the QML asks the service for anything */
   view->setSource(QUrl::fromLocalFile(qs(path)));
   if (!view->rootObject()) {                               /* this unit's Qt lacks something it uses: never just a black tile */
     ihu_log(L"[store] main.qml cannot be loaded (see above): the plain screen instead");
