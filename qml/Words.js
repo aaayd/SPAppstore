@@ -65,9 +65,9 @@ function say(d, text) {
 function pick(names, ids) {
     for (var i = 0; i < names.length; i++) {
         var name = String(names[i]).replace(/_/g, "-").toLowerCase()
-        if (/^zh-(hant|tw|hk|mo)/.test(name)) name = "zh-tw"          // another way of writing
-        else if (/^zh\b/.test(name)) name = "zh-cn"
         for (var k = 0; k < ids.length; k++) if (ids[k].toLowerCase() === name) return ids[k]
+        if (/^zh\b/.test(name)) name = /^zh-(hant|tw|hk|mo)/.test(name) ? "zh-hant" : "zh-hans"          // two ways of writing
+        for (k = 0; k < ids.length; k++) if (ids[k].toLowerCase() === name) return ids[k]
         for (k = 0; k < ids.length; k++) if (name.split("-")[0] !== "zh" && ids[k].toLowerCase().split("-")[0] === name.split("-")[0]) return ids[k]
     }
     return ""

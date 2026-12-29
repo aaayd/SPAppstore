@@ -1,6 +1,6 @@
 # Translating Homebrew
 
-Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`: `de.json`, `ja.json`, `pl.json`, `ru.json`, `zh-CN.json`. A text that a
+Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`: `de.json`, `ja.json`, `pl.json`, `ru.json`, `zh-Hans.json`, `zh-Hant.json`. A text that a
 file does not have is shown in English, so a file that is not complete works too.
 
 ## Which language is shown
