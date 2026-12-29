@@ -14,7 +14,7 @@ void shell_qml_loaded(StoreShell *shell);            /* after it */
 extern bool g_shown;                                 /* the window can be seen; the unit keeps the program running without */
 
 /* network.cpp */
-bool permit_start();                                 /* false: the service cannot ask this view for the network */
+bool permit_start(QQmlEngine *engine);               /* false: the service cannot ask this view for the network */
 void permit_stop();
 
 /* notices.cpp */

@@ -69,6 +69,11 @@ transaction the result was the same.
 If the framework refuses, the service still tries to connect, so the log shows what each part did.
 The hard permits are used on the car's route as well, and the run ID is logged and not enforced.
 
+## When Qt switches its own network access off
+
+On a 3.0 (issue #9) Qt refused the app pictures from `127.0.0.1` with "Network access is disabled", and the screen said that the
+service did not answer although it ran. Qt 5.1 refuses every address but a file's then. What switches it off there is not known. `view/network.cpp` looks ten times a second and switches it on again. **Not tried in a car yet.**
+
 ## Reading the log after a test
 
 `SPAppstore-view.log`:
@@ -76,6 +81,8 @@ The hard permits are used on the car's route as well, and the run ID is logged a
 * `[permit] StreamCore: 1 1 1 1 1`: all five functions were found
 * `RequestStreamConnection https://...: 1` and `RequestStreamControl(0) ...: 1`: accepted
 * `stream status ...: 0`: granted; another number is the framework's refusal
+* `[access] Qt's network access: 1 1 1`: the three functions for it were found
+* `[access] Qt had switched its network access off; switched on: 1`: it was off and is on again; `0`: Qt still says that it is off
 
 `SPAppstore-store.log`:
 
