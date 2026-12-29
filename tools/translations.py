@@ -14,7 +14,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARK = re.compile(r"[#%$]\d")
-FORMS = {"pl": 3}                                     # how many forms of a word there are for a number: form() in Words.js
+FORMS = {"pl": 3, "ru": 3}                            # how many forms of a word there are for a number: form() in Words.js
 SKIP = ("Rescue.qml", "Diagnostics.qml", "notify.c")  # these stay English
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 

@@ -1,6 +1,6 @@
 # Translating Homebrew
 
-Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`: `ja.json`, `pl.json`, `zh-CN.json`. A text that a
+Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`: `ja.json`, `pl.json`, `ru.json`, `zh-CN.json`. A text that a
 file does not have is shown in English, so a file that is not complete works too.
 
 ## Which language is shown
@@ -30,7 +30,7 @@ choose one by hand. The choice is one small file on the unit, `data\language`.
 * `#1` is a number. `%1` is something that stays as it is, like the name of an app. `$1` is a text that is translated itself.
   Each has to be in the translation too; the order is free.
 * `plural`: the rule for words that change with the number. The translation is then a list: `pl` has three forms (1, 2-4, 5 and
-  more). Without a rule there are two, for 1 and for all others. Another rule is a line in `form()` in `qml/Words.js`, and one
+  more), and so has `ru`, where 21 goes with 1. Without a rule there are two, for 1 and for all others. Another rule is a line in `form()` in `qml/Words.js`, and one
   in `FORMS` in `tools/translations.py`.
 * `join`: what goes between two sentences, `""` for Chinese. Without it: a space.
 

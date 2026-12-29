@@ -18,7 +18,7 @@ import zlib
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-from PySide6.QtCore import Q_ARG, QMetaObject, QEventLoop, QPoint, QPointF, Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QPoint, QPointF, Qt, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QWheelEvent  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
@@ -2692,13 +2692,19 @@ def main():
         tap_item("settingsIcon")
         check("without language files the settings do not name them", "Language" not in texts(plane))
         tap("Close")
-        svc.update(languages=[{"id": "pl", "name": "Polski"}, {"id": "zh-CN", "name": "\u7b80\u4f53\u4e2d\u6587"}, {"id": "ja", "name": "日本語"}], language="")
+        svc.update(languages=[{"id": "ja", "name": "日本語"}, {"id": "pl", "name": "Polski"}, {"id": "ru", "name": "Русский"}, {"id": "zh-CN", "name": "\u7b80\u4f53\u4e2d\u6587"}], language="")
         store.setProperty("spoken", ["sv_SE"])
         wait(2)
         check("automatic: English if there is no file for what the unit speaks", is_in("Apps", "Repositories", "Manage"), texts(plane))
         store.setProperty("spoken", ["ja_JP"])
         wait(2)
         check("automatic: Japanese for ja_JP", is_in("アプリ", "リポジトリ", "管理"), texts(plane))
+        store.setProperty("spoken", ["ru_RU"])
+        wait(2)
+        check("automatic: Russian for ru_RU", is_in("Каталог", "Репозитории", "Управление"), texts(plane))
+        said = [QMetaObject.invokeMethod(store, "tr", Qt.DirectConnection, Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", "%d apps" % n)) for n in (1, 2, 5, 11, 12, 21, 22, 111)]
+        check("Russian: the form of a word that goes with the number", said == ["1 приложение", "2 приложения", "5 приложений", "11 приложений", "12 приложений", "21 приложение", "22 приложения", "111 приложений"], said)
+        picture("russian")
         store.setProperty("spoken", ["pl_PL"])
         wait(2)
         check("automatic: the language that the unit says", is_in("Aplikacje", "Repozytoria", "Zarządzaj"), texts(plane))
