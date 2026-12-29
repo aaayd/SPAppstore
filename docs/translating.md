@@ -48,6 +48,16 @@ translation**, and closes it when all is there.
 It finds texts by what stands in quotes in the source, which is a good guess. One that is never drawn goes into
 `tools/not-translated.txt`.
 
+## Whether it has room
+
+```sh
+python tests/screen.py pictures room
+```
+
+goes through the pages with little room in each language, and lists the texts that are cut off or run into the next one, with a
+picture of each such page in the folder `pictures`. It needs PySide6 and takes 70 to 90 seconds. The fonts are those of the PC, so a
+text that just fits may still be too long on the unit.
+
 ## Trying it, or a language of your own
 
 A file in `HDD3\Qt\0x000000C1\data\lang` on the unit is found at the next start. It takes the place of the one with the same
