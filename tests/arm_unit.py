@@ -110,7 +110,7 @@ class Process:
         self.at, self.free, self.given, self.fresh, self.peak, self.now_used = HEAP + 16, {}, {}, [], 0, 0
         self.stacks, self.slots, self.mapped, self.threads, self.stack_peak = [], 0, set(), [], {}
         self.handles, self.over, self.sock_error, self.sock_errors, self.statics = {}, False, 0, {}, {}
-        self.qt = {"links": {}, "timers": {}, "props": {}, "told": [], "sources": [], "order": [], "tile": None, "notices": []}
+        self.qt = {"links": {}, "timers": {}, "props": {}, "told": [], "sources": [], "order": [], "tile": None, "notices": [], "access": -1}
         at = self.base + imports
         while self.u32(at + 12):
             ilt, iat, k = self.base + (self.u32(at) or self.u32(at + 16)), self.base + self.u32(at + 16), 0
@@ -735,6 +735,20 @@ def qt_property(p, t):
     return 1
 
 
+def qt_manager(p, t):
+    return 0x7000F800 if p.arg(0) == 0x7000F000 else 0                      # that of the engine
+
+
+def qt_access(p, t):
+    """QNetworkAccessManager::networkAccessible: -1 is what Qt says while it does not know, a test sets 0 for switched off"""
+    return p.qt["access"] & 0xFFFFFFFF if p.arg(0) == 0x7000F800 else fail(t, 87)
+
+
+def qt_set_access(p, t):
+    p.qt["access"] = p.arg(1) if p.arg(0) == 0x7000F800 else p.qt["access"]
+    return 0
+
+
 def qt_variant(p, t):
     p.w32(p.arg(0), p.arg(1))
     return p.arg(0)
@@ -854,9 +868,9 @@ STARTS = [
     ("?RequestActivateQtApplication@", lambda p, t: arbiter(p, t, "3 %s -" % p.wstr(p.u32(p.arg(0))))), ("?GetInstance@", yes), ("??_FIPI_", this), ("?GetQexecId@", lambda p, t: 4),
     ("?SetOnEventCallback@", set_callback), ("?SetOffEventCallback@", yes), ("?RequestStreamConnection@", stream_connection), ("?RequestStreamControl@", stream_control),
     ("??0QCoreApplication", app_object), ("??0QGuiApplication", app_object), ("?exec@", qt_exec), ("?fromWCharArray@", qt_string), ("?fromLocalFile@", qt_copy), ("?setSource@", qt_source), ("?rootObject@", qt_root),
-    ("?setProperty@", qt_property), ("?connect@", qt_connect), ("?startTimer@", qt_timer), ("?killTimer@", qt_no_timer), ("?show@QWindow", qt_window), ("?hide@QWindow", qt_window), ("?utf16@", lambda p, t: p.u32(p.arg(0))),
+    ("?setNetworkAccessible@", qt_set_access), ("?setProperty@", qt_property), ("?connect@", qt_connect), ("?startTimer@", qt_timer), ("?killTimer@", qt_no_timer), ("?show@QWindow", qt_window), ("?hide@QWindow", qt_window), ("?utf16@", lambda p, t: p.u32(p.arg(0))),
     ("??0QIVI", lambda p, t: p.qt["order"].append("hmi") or p.arg(0)), ("?getWidgetAttribute@", ivi_place), ("?requestGetStartUp", ivi_start), ("?registerAppDescriptions@", ivi_tile), ("?report", ivi_told), ("?requestNotificationMessage@", ivi_notice), ("?request", ivi_told),
-    ("?qt_metacall@QObject", lambda p, t: p.arg(2)), ("?engine@", lambda p, t: 0x7000F000), ("?requestedFormat@", this), ("??0", this), ("??1", this), ("?resize@QWindow", nothing), ("?requestActivate@QWindow", nothing), ("?q", nothing), ("?set", nothing), ("?add", nothing), ("?event", nothing)]
+    ("?qt_metacall@QObject", lambda p, t: p.arg(2)), ("?engine@", lambda p, t: 0x7000F000), ("?networkAccessManager@", qt_manager), ("?networkAccessible@", qt_access), ("?requestedFormat@", this), ("??0", this), ("??1", this), ("?resize@QWindow", nothing), ("?requestActivate@QWindow", nothing), ("?q", nothing), ("?set", nothing), ("?add", nothing), ("?event", nothing)]
 
 
 class Unit:

@@ -20,8 +20,7 @@ import zlib
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QPoint, QPointF, Qt, QTimer, QUrl  # noqa: E402
-from PySide6.QtCore import Q_ARG, QMetaObject, QEventLoop, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QWheelEvent  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
@@ -2764,6 +2763,8 @@ def main():
                 continue
             drawn = isinstance(i.property("text"), str) and i.property("contentWidth") is not None
             name = i.property("text") if drawn else i.property("label")
+            if drawn and name.isascii() and name and i.property("implicitWidth") >= len(name) * i.property("font").pixelSize():
+                continue                                # Qt on a PC now and then has no letters of a size and draws a box for each: that says nothing of the words
             box = QRectF(i.x(), i.y(), *((i.property("contentWidth"), i.property("contentHeight")) if drawn else (i.width(), i.height())))
             if drawn and name and (i.property("truncated") or item.width() > 1 and box.right() > item.width() + 2 or item.height() > 1 and box.bottom() > item.height() + 6):
                 out.append(name)

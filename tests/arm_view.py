@@ -54,6 +54,11 @@ def screen(ihu, folder):
     u.emit(v, "frameSwapped()")
     check("IHU %s: the first frame is noticed" % ihu, says(u, "first frame drawn"), u.log[-3:])
 
+    check("IHU %s: Qt's network access is left alone while it is not off" % ihu, says(u, "Qt's network access: 1 1 1") and v.qt["access"] == -1 and not says(u, "switched its network access off"), [x for x in u.log if "[access]" in x])
+    v.qt["access"] = 0
+    u.run(5, until=lambda: v.qt["access"] == 1 and says(u, "network access off"))
+    check("IHU %s: switched off by Qt, it is on again a moment later, and the log says so" % ihu, v.qt["access"] == 1 and says(u, "switched its network access off; switched on: 1"), (v.qt["access"], u.log[-3:]))
+
     def change(state, y=320, h=576):
         v.qt["told"] = []
         u.emit(v, "notifyWillSetWidgetState()")
@@ -123,10 +128,11 @@ def screen(ihu, folder):
     u.run(20, until=lambda: main.inside == "exec")
     check("IHU %s: a main.qml that Qt refuses: the plain screen instead" % ihu, main.inside == "exec" and v.qt["sources"][-1].endswith("Rescue.qml"), v.qt["sources"])
     u.run(1)
-    for missing in ("iviextension.dll", "qtvictoriaif.dll"):
+    for missing in ("iviextension.dll", "qtvictoriaif.dll", "qt5network.dll", "?networkAccessManager@QQmlEngine@@QBAPAVQNetworkAccessManager@@XZ"):
         u = unit(ihu, folder)
-        had = missing in u.dlls
+        had = missing in u.dlls | u.known
         u.dlls.discard(missing)
+        u.known.discard(missing)
         v = u.open_store()
         main = v.threads[0]
         u.run(20, until=lambda: main.inside == "exec")

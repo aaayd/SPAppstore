@@ -3,6 +3,7 @@
 # Something new is added here only after it was looked up in both: a function in the DLL's export table, a QML property in
 # the meta-objects of Qt5Quick.dll and Qt5Qml.dll. Stock Qt 5.1 is no proof: the unit's Qt was built without drag and drop.
 # Component and Loader were added on 29 December 2026, from the meta-objects in applications 32141790AB and 32343706AA.
+# QNetworkAccessManager's network access was added on 29 December 2026, from the export tables in the same two.
 # An IHU 3.1 has not been looked at.
 @dll appsettinglib.dll
 ??0APS_SystemSetting@@QAA@XZ
@@ -140,8 +141,13 @@ GetAdaptersInfo
 ?setSamples@QSurfaceFormat@@QAAXH@Z
 ?show@QWindow@@QAAXXZ
 
+@dll qt5network.dll
+?networkAccessible@QNetworkAccessManager@@QBA?AW4NetworkAccessibility@1@XZ
+?setNetworkAccessible@QNetworkAccessManager@@QAAXW4NetworkAccessibility@1@@Z
+
 @dll qt5qml.dll
 ?addImportPath@QQmlEngine@@QAAXABVQString@@@Z
+?networkAccessManager@QQmlEngine@@QBAPAVQNetworkAccessManager@@XZ
 
 @dll qt5quick.dll
 ??0QQuickView@@QAA@PAVQWindow@@@Z

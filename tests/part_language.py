@@ -47,7 +47,7 @@ def run(certs):
         shutil.copy(os.path.join(ours, "zh-Hans.json"), os.path.join(ours, "zh-CN.json"))
         open(kept, "w").write("zh-CN")
         now, there = begin()
-        check("language: the choice of 1.7 goes on under the new name, and the old file is not listed", now == "zh-Hans" and sorted(there) == ["pl", "zh-Hans", "zh-Hant"], (now, there))
+        check("language: the choice of 1.7 goes on under the new name, and the old file is not listed", now == "zh-Hans" and sorted(there) == ["de", "ja", "pl", "ru", "zh-Hans", "zh-Hant"], (now, there))
         choose("pl")
         end()
 
