@@ -706,7 +706,7 @@ Rectangle {
         var b = back
         if (!b) return ""
         if (b.state === "first" || b.state === "second") return b.note !== "" ? "The test did not get through. " + b.note : "On. Updates begin after the car has been off and starts again."
-        if (b.state === "on") return b.step !== "" ? "On. " + b.step + "." : b.note !== "" ? "On. " + b.note : b.last !== "" ? "On. " + b.last + "." : "On. Looks for updates at every start of the car."
+        if (b.state === "on") return b.step !== "" ? "On. " + b.step : b.note !== "" ? "On. " + b.note : b.last !== "" ? "On. " + b.last + "." : "On. Looks for updates at every start of the car."
         return "Updates apps and Homebrew when the car starts, without opening Homebrew. A test run comes first."
     }
     function backAsk() {

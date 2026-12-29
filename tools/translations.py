@@ -64,7 +64,7 @@ def without_notes(text):
 
 def drawn():
     """(file, line, text, piece): the texts of the source; piece: it is put together with others there"""
-    for path in sorted(glob.glob(os.path.join(HERE, "qml", "*.qml")) + [os.path.join(HERE, "qml", "Phases.js")] + glob.glob(os.path.join(HERE, "core", "store", "*.c")) + glob.glob(os.path.join(HERE, "core", "net", "*.c"))):
+    for path in sorted(glob.glob(os.path.join(HERE, "qml", "*.qml")) + [os.path.join(HERE, "qml", "Phases.js")] + glob.glob(os.path.join(HERE, "core", "store", "*.c")) + glob.glob(os.path.join(HERE, "core", "net", "*.c")) + glob.glob(os.path.join(HERE, "core", "util", "*.c"))):
         name = os.path.basename(path)
         if name in SKIP:
             continue
@@ -74,7 +74,7 @@ def drawn():
             for m in STRING.finditer(line):
                 for text in sentences(unquoted(m.group(1))):
                     if name.endswith(".c"):
-                        if re.match(r"[A-Z].* .*[a-z.)?]$", text):
+                        if re.match(r"(%s |[A-Z]).* .*[a-z.)?]$", text):
                             yield name, number, re.sub(r"(?<=[.!?]) ?%s$", "", text), False
                     elif re.match(r"[A-Z][a-z]+", text) or re.search(r"[a-z]{2,} [a-z]{2,}", text):
                         yield name, number, text, True
@@ -89,7 +89,7 @@ class Words:
     def has(self, text, piece):
         if text in self.keys or piece and text in self.all:
             return True
-        filled = text.replace("%u", "7").replace("%s", "x")
+        filled = text.replace("%u", "7").replace("%d", "7").replace("%s", "x")
         return filled in self.keys or any(p.fullmatch(filled) for p in self.patterns)
 
 
