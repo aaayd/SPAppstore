@@ -53,7 +53,7 @@ def run(certs):
         check("old logs: a shorter time counts at once", ok and api("/api/state")["logDays"] == 7 and until(stay + weather[:3]) == sorted(stay + weather[:3]), there())
         bad = [api("/api/logs/keep" + q, post=True)["ok"] for q in ("", "?days=", "?days=x", "?days=366", "?days=-1")]
         check("old logs: what is no number of days is refused", not any(bad) and api("/api/state")["logDays"] == 7, bad)
-        held = open(os.path.join(logs, "Weather", "view.2.log"))         # another program has it open
+        held = hold(os.path.join(logs, "Weather", "view.2.log"))         # another program has it open
         ok = api("/api/logs/keep?days=1", post=True)["ok"]
         r = until(stay + ["Weather/view.log", "Weather/view.2.log"])
         held.close()
@@ -76,7 +76,7 @@ def run(certs):
         check("old logs: nothing outside the folders of the apps there was touched", all(os.path.isfile(os.path.join(root, "HDD3", *p.split("/"))) for p in others) and
               os.path.isfile(os.path.join(data, "store.log")) and os.path.isfile(os.path.join(logs, "Homebrew", "service.log")))
         put("homebrew/logs/Weather/view.1.log", 0)
-        held = open(os.path.join(logs, "Weather", "view.log"))
+        held = hold(os.path.join(logs, "Weather", "view.log"))
         ok = api("/api/cache/clear", post=True)["ok"]
         r = there()
         held.close()

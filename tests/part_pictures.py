@@ -84,7 +84,7 @@ def run(certs):
 
     os.makedirs(os.path.join(root, "SD"))
     app = os.path.join(root, STORE_APP)
-    shutil.copytree(store_package(os.path.join(WORK, "store"), SVC, store_version(), b"x", certs), app)
+    shutil.copytree(store_package(os.path.join(WORK, "store"), os.path.join(APP, "build", "pkg", "SPAppstoreService.exe") if UNIT else SVC, store_version(), b"x", certs), app)
     if UNIT:                                                # the car's own programs, not the PC's
         for f in ("SPAppstoreService.exe", "SPAppstore.exe", "ManifestFile.ini"):
             os.remove(os.path.join(app, f))

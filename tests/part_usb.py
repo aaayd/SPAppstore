@@ -210,7 +210,7 @@ def run(certs):
             check(tag + "an app the Store did not install is left alone", entry(look(), "factory.vbf")["state"] == "foreign" and
                   "left alone" in install("factory.vbf")["job"]["error"] and os.listdir(foreign) == [])
 
-            handle = open(os.path.join(folder, "app", "Hello.exe"), "rb")       # the app is open
+            handle = hold(os.path.join(folder, "app", "Hello.exe"))       # the app is open
             s = install("two.vbf")
             handle.close()
             check(tag + "an app that is in use stays as it was", s["job"]["error"] != "" and same(one) and s["installed"][0]["previous"] is None and os.listdir(kept) == [], (s["job"], s["installed"]))

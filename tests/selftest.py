@@ -34,7 +34,7 @@ def run_part():
 
 def main():
     """`selftest.py` runs every part, side by side; `selftest.py <part>` one of them"""
-    if not os.path.isfile(SVC) or not os.path.isfile(SVC_NEXT):
+    if not UNIT and not (os.path.isfile(SVC) and os.path.isfile(SVC_NEXT)):
         sys.exit("build the PC services first: python build.py host")
     if PART:
         return run_part()

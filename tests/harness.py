@@ -1,5 +1,6 @@
 """What the parts of the self-test share: the stand-in unit, its web server and certificates, test
 packages, and the service's API. Each part has its own work folder and ports, taken from sys.argv."""
+import ctypes
 import hashlib
 import http.server
 import json
@@ -248,6 +249,20 @@ def start_service(root, *options):
     return subprocess.Popen([SVC, "--root", root, "--port", str(API_PORT)] + list(options), stdout=log, stderr=log)
 
 
+def hold(path):
+    """a file that another program has open. On Windows that is enough to keep it; elsewhere a lock tells the emulated unit (pc_files.py)"""
+    f = open(path, "rb")
+    if os.name != "nt":
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_SH)
+    return f
+
+
+def ticks():
+    """GetTickCount"""
+    return ctypes.windll.kernel32.GetTickCount() if os.name == "nt" else int(time.monotonic() * 1000) & 0xFFFFFFFF
+
+
 def make_unit(name, certs):
     """an empty stand-in unit whose Store trusts the test authority: (root, the Store's app folder)"""
     root = os.path.join(WORK, name)
@@ -323,6 +338,8 @@ def file_hash(path):
 
 def stop_services():
     """ends the Store services started from this part's own folder: they start each other, so no handle is held"""
+    if os.name != "nt":                                 # there is only the emulated unit there, which has them all in one process
+        return
     subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process SPAppstoreService -ErrorAction SilentlyContinue | "
                     "Where-Object { $_.Path -and $_.Path.StartsWith($env:PART_FOLDER) } | Stop-Process -Force"],
                    env=dict(os.environ, PART_FOLDER=os.path.abspath(WORK) + os.sep), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

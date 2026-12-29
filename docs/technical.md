@@ -91,6 +91,10 @@ python tests/emulate.py    # the division routines and the start of the service
 write past the end of a piece of memory or into one given back, at a used-up stack and at a function without a stand-in.
 Windows CE, Qt and the HMI are stand-ins in it, so a pass there does not prove that a car runs the program.
 
+It runs on Windows and on a Mac, where `tests/pc_files.py` stands in for the file functions of Windows. On a Mac `python build.py package`
+is enough for `arm_view.py` and for the self-test with `UNIT`. The rest needs the PC service, which is a
+program for Windows: the self-test without `UNIT`, and `repo-tool.py test`.
+
 Results:
 
 * `build/host/storesvc.exe`: the service for a PC

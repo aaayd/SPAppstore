@@ -1,5 +1,4 @@
 """Updates without anybody opening the Store: the test run, the updates, and everything that switches them off."""
-import ctypes
 import mmap
 import struct
 import threading
@@ -22,7 +21,7 @@ class View(threading.Thread):
     def run(self):
         while True:
             self.put(432, self.hidden)
-            self.put(0, ctypes.windll.kernel32.GetTickCount() or 1)
+            self.put(0, ticks() or 1)
             want = self.block[4:8]
             if want != self.block[264:268]:
                 self.asked += 1
@@ -85,7 +84,7 @@ def run(certs, part="background"):
         """the car is started: with the unit, or later by the Store"""
         stop()
         if with_unit:
-            open(boot, "w").write(str((ctypes.windll.kernel32.GetTickCount() - 70000) & 0xFFFFFFFF))
+            open(boot, "w").write(str((ticks() - 70000) & 0xFFFFFFFF))
         elif os.path.exists(boot):
             os.remove(boot)
         svc[0] = subprocess.Popen([os.path.join(app, "SPAppstoreService.exe"), "--root", root, "--port", str(API_PORT), "--quick"] + list(more), **QUIET) if not UNIT else start_service(root, *(["--boot"] if with_unit else []))
