@@ -5,7 +5,9 @@
 
 When it looks for updates by itself, what works while a refresh hangs, and the bar along the
 bottom. All of it takes about four minutes; the parts can run at the same time. Needs PySide6, and without
-a part the port 47110, so close the preview."""
+a part the port 47110, so close the preview.
+
+The part "room" only runs when it is asked for: it lists the words of each language in qml/lang that are cut off or run into others."""
 import http.server
 import json
 import os
@@ -19,6 +21,7 @@ import zlib
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QPoint, QPointF, Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtCore import Q_ARG, QMetaObject, QEventLoop, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QWheelEvent  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
@@ -31,7 +34,7 @@ QML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 svc = {"looks": 0, "states": [], "offline": False, "until": 0, "version": "1", "posts": [], "installed": True, "kind": "refresh", "can": "3.2", "any": False, "branch": "main", "repos": True,
        "discover": {"looking": False, "checked": 0, "total": 0, "skipped": 0, "error": "", "found": []}}
 results = []
-PARTS = ("usb", "retry", "discover", "info", "versions", "lists", "apps", "queue", "share", "page", "fold", "short", "tiles", "language")
+PARTS = ("usb", "retry", "discover", "info", "versions", "lists", "apps", "queue", "share", "page", "fold", "short", "tiles", "language", "room")
 part = sys.argv[2] if len(sys.argv) > 2 else ""
 PORT = 47110 + (PARTS.index(part) + 1 if part else 0)     # 47110 is where the screen looks by itself
 
@@ -2752,7 +2755,121 @@ def main():
         svc.update(languages=[], language="en")
         wait(2)
 
-    checks = dict(zip(PARTS, (usb_checks, retry_checks, discover_checks, info_checks, version_checks, list_checks, app_checks, queue_checks, share_checks, page_checks, fold_checks, lambda: fold_checks(True), tile_checks, language_checks)))
+    # ---- the words of the other languages, on the pages with little room for them
+    def no_room(item):
+        """the texts in this that are cut off, stick out of it, or touch the text or the button beside them"""
+        out, beside = [], []
+        for i in item.childItems():
+            if not i.isVisible() or not i.opacity():
+                continue
+            drawn = isinstance(i.property("text"), str) and i.property("contentWidth") is not None
+            name = i.property("text") if drawn else i.property("label")
+            box = QRectF(i.x(), i.y(), *((i.property("contentWidth"), i.property("contentHeight")) if drawn else (i.width(), i.height())))
+            if drawn and name and (i.property("truncated") or item.width() > 1 and box.right() > item.width() + 2 or item.height() > 1 and box.bottom() > item.height() + 6):
+                out.append(name)
+            if name:
+                out += ["%s | %s" % (n, name) for b, d, n in beside if (d or drawn) and b.right() + 6 > box.x() and box.right() + 6 > b.x() and b.intersected(box.adjusted(-6, 0, 6, 0)).height() > 6]
+                beside.append((box, drawn, name))
+            out += no_room(i)
+        return out
+
+    def room_checks():
+        ids = sorted(f[:-5] for f in os.listdir(os.path.join(os.path.dirname(QML), "lang")) if f.endswith(".json")) + ["en"]
+        found = {i: {} for i in ids}                    # the texts, with the pages they were seen on
+
+        def app(n, state, **more):
+            return dict({"repo": 0, "id": "0x%08X" % n, "size": 5000000, "versionCode": 3, "state": state, "name": "App %d" % n, "version": "3.0", "summary": "What it does", "author": "Ann", "installedVersion": "2.0", "conflict": "",
+                         "supported": True, "madeFor": True, "ihu": "3.2", "icon": "", "versions": [{"version": "1.0", "versionCode": 1, "size": 1, "supported": False}]}, **more)
+
+        def have(n):
+            return {"id": "0x%08X" % n, "name": "App %d" % n, "version": "2.0", "versionCode": 2, "icon": "", "repo": "u", "repoLabel": "a/b", "previous": {"versionCode": 2, "version": "1.9"}}
+
+        def usb_file(n, state):
+            return {"n": n, "id": "0x%08X" % (0x60 + n), "size": 2000000, "versionCode": 2, "self": False, "supported": True, "state": state, "file": "%d.vbf" % n, "name": "App %d" % n, "version": "2.0", "problem": "", "conflict": "Radio",
+                    "installedVersion": "1.0", "icon": ""}
+
+        def look(page):
+            """what is open now, in each language: in full, and in its place on the home screen"""
+            for place in ("", "small-"):
+                for k, v in (("safeX", 8), ("safeY", 320), ("safeWidth", 748), ("safeHeight", 576), ("touchY", 499)):
+                    plane.setProperty(k, v if place else 0)
+                for i in ids:                           # English comes last, and stays for the way to the next page
+                    svc["language"] = i
+                    QMetaObject.invokeMethod(store, "speak", Q_ARG("QVariant", i))
+                    wait(0.3)
+                    bad = no_room(plane)
+                    for t in dict.fromkeys(bad):
+                        found[i].setdefault(t, []).append(place + page)
+                    if bad:
+                        os.makedirs(sys.argv[1], exist_ok=True)
+                        picture("room-%s-%s%s" % (i, place, page))
+            for k in ("safeX", "safeY", "safeWidth", "safeHeight", "touchY"):
+                plane.setProperty(k, 0)
+            wait(0.3)
+
+        store.setProperty("spoken", ["pl_PL"])
+        svc.update(languages=[{"id": i, "name": i} for i in ids[:-1]], details=True, auto="0x1", restart=True, plugged=True, installed=[have(1), have(2), have(3)],
+                   apps=[app(1, "update"), app(2, "update"), app(3, "update", madeFor=False), app(4, "available")],
+                   files=[usb_file(n, state) for n, state in enumerate(("conflict", "update", "older", "installed", "foreign"))],
+                   telemetry={"preview": False, "asked": True, "on": False, "state": "", "before": True, "again": True, "report": ""})
+        svc["finds"] = {"looking": False, "checked": 2, "total": 2, "skipped": 0, "error": "", "found": [{"full": n + "/apps", "name": n, "apps": 2, "names": "A, B", "added": n == "bob"} for n in ("ann", "bob")]}
+        wait(2.5)
+        look("apps")
+        tap("Details of App 1")
+        wait(0.6)
+        look("app")
+        tap("Close")
+        tap_item("warningIcon")
+        look("warnings")
+        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(300, 900))
+        wait(0.4)
+        tap("Installed")
+        look("installed")
+        tap("Versions")
+        look("versions")
+        tap("Cancel")
+        tap("Repositories")
+        look("repositories")
+        tap("Discover")
+        wait(1.5)
+        tap("All")
+        look("discover")
+        tap("Close")
+        tap("Install from USB")
+        wait(1)
+        look("usb")
+        tap("Go back")
+        look("question")
+        tap("Cancel")
+        tap("Close")
+        tap_item("infoIcon")
+        look("info")
+        tap("Share car metrics again")
+        look("share")
+        tap("Cancel")
+        tap_item("infoIcon")
+        tap("Logs")
+        look("logs")
+        tap("Close")
+        tap_item("settingsIcon")
+        look("settings")
+        for b, page in (("Change", "language"), ("30 days", "days"), ("Update in the background", "background")):
+            reach(b)
+            QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, all_of(b)[0])
+            wait(0.3)
+            look(page)
+            tap("Cancel")
+        tap("Close")
+        svc.update({"kind": "update", "phase": "downloading", "job-app": "App 1", "job-done": 3000000, "job-total": 4000000, "until": time.time() + 60})
+        wait(2)
+        look("job")
+        for i in ids[:-1]:                              # for who translates: shorter words are found by them, not by a test that fails
+            print("      %s: %s" % (i, "all has room" if not found[i] else "no room for"))
+            for t, pages in found[i].items():
+                print("        %s  (%s)" % (t, ", ".join(pages)))
+        check("English has room on each page", not found["en"], found["en"])
+
+    checks = dict(zip(PARTS, (usb_checks, retry_checks, discover_checks, info_checks, version_checks, list_checks, app_checks, queue_checks, share_checks, page_checks, fold_checks, lambda: fold_checks(True), tile_checks, language_checks, room_checks)))
     for i, name in enumerate([part] if part else ("info", "usb", "discover", "apps", "versions", "lists", "queue", "share", "page", "fold", "short", "tiles", "language", "retry")):
         if i:
             store.setProperty("trusted", {})         # and is asked at the first app of a repository again
