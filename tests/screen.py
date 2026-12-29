@@ -2707,6 +2707,10 @@ def main():
         picture("languages")
         tap("Cancel")
         picture("polish-settings")
+        svc["background"] = {"state": "on", "running": True, "step": "Looking for updates", "note": "", "off": "", "last": "", "stick": ""}
+        wait(2)
+        check("what is done in the background is said in that language too", is_in("W\u0142\u0105czone. Szukanie aktualizacji"), texts(plane))
+        del svc["background"]
         tap("Close")
         change()
         tap("\u7b80\u4f53\u4e2d\u6587")
