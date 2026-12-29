@@ -30,8 +30,9 @@ void copy_icon(const char *appdir, const char *file, const char *kind, u32 id)
 }
 
 /* The old version of an app is moved to <data>\tmp\old-0x<id> while the new one takes its place. If the power goes in
- * between, it is the only copy there is of the app or of its data: at the start of the service, what the new one lacks is
- * moved back. "-other" after the ID: that was another app, whose data the new one must not get. */
+ * between, it is the only copy there is of the app: at the start of the service, what the new one lacks is moved back.
+ * The app's data stays where it is; versions up to 1.6 moved it too, and an update of the Store can come in between.
+ * "-other" after the ID: that was another app, whose data the new one must not get. All of it is moved. */
 #define OLD_DIR "old-0x%08X%s"
 
 static void old_one(void *ctx, const char *name, int isdir)
@@ -44,9 +45,14 @@ static void old_one(void *ctx, const char *name, int isdir)
   app_root(target, sizeof target, id);
   st_fmt(path, sizeof path, "%s\\app", target);
   if (!pl_isdir(path)) {
-    st_fmt(from, sizeof from, "%s\\tmp\\%s", g_st.data_dir, name);
-    pl_rmtree(target);                                /* made for the new version, which did not get there */
-    if (pl_rename(from, target)) { *(int *)ctx = -1; pl_log("0x%08X could not be moved back after a power cut", id); }
+    st_fmt(from, sizeof from, "%s\\data", target);
+    if (pl_isdir(from)) st_fmt(from, sizeof from, "%s\\tmp\\%s\\app", g_st.data_dir, name);      /* the data never left */
+    else {
+      st_fmt(from, sizeof from, "%s\\tmp\\%s", g_st.data_dir, name);
+      pl_rmtree(target);                              /* made for the new version, which did not get there */
+      st_copy(path, sizeof path, target);
+    }
+    if (pl_rename(from, path)) { *(int *)ctx = -1; pl_log("0x%08X could not be moved back after a power cut", id); }
     else pl_log("0x%08X was being updated when the power went: the version before is back", id);
     return;
   }
@@ -89,7 +95,7 @@ static void forget(u32 id)
 
 static const char *do_install(u32 job, const st_app *app, const char *repo_url, char *err, u32 errcap)
 {
-  char stage_app[320], old[300], target[300], path[600], rel[260], tmp[300];
+  char stage_app[320], aside[300], old[320], target[300], path[600], rel[300], tmp[300];
   const char *why;
   pkg_info info;
   st_inst *rec;
@@ -130,7 +136,8 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
     if (previous_pack(app->id)) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
   }
   st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", tmp);
-  st_fmt(old, sizeof old, "%s\\" OLD_DIR, tmp, app->id, other ? "-other" : "");
+  st_fmt(aside, sizeof aside, "%s\\" OLD_DIR, tmp, app->id, other ? "-other" : "");
+  st_copy(old, sizeof old, aside);
 
   /* the other app goes only now that the new one is here and checked. When the unit does not remove it live, the
    * new one goes over it like an update, without its data. */
@@ -157,23 +164,23 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
     goto placed;
   }
 
-  /* 4b. or it is moved into place and appears after a restart; on an update the app's data folder is kept */
+  /* 4b. or it is moved into place and appears after a restart; on an update the app's data folder is not touched */
   job_phase(job, "installing", 0);
-  if (updating && pl_exists(target) && pl_rename(target, old)) {
+  st_copy(rel, sizeof rel, other ? target : path);    /* what makes room, and where it goes */
+  if (!other) st_fmt(old + st_len(old), sizeof old - st_len(old), "\\app");
+  if (updating && pl_exists(rel) && ((!other && pl_mkdirs(aside)) || pl_rename(rel, old))) {
     previous_unpack(app->id);
     return "The installed version could not be moved aside. If the app is open, restart the unit and try again.";
   }
-  st_fmt(path, sizeof path, "%s\\app", target);
   if (pl_mkdirs(target) || pl_rename(stage_app, path)) {
-    pl_rmtree(target);
+    if (!updating || other) pl_rmtree(target);
     previous_unpack(app->id);
-    if (updating && pl_exists(old)) pl_rename(old, target);
+    if (updating && pl_exists(old)) pl_rename(old, rel);
     return other && !updating ? "The app could not be moved into place. The one that had its ID is removed." : "The app could not be moved into place. Nothing was changed.";
   }
-  st_fmt(tmp, sizeof tmp, "%s\\data", old);
   st_fmt(rel, sizeof rel, "%s\\data", target);
-  if (!(!other && pl_isdir(tmp) && pl_rename(tmp, rel) == 0)) pl_mkdirs(rel);
-  pl_rmtree(old);
+  pl_mkdirs(rel);
+  pl_rmtree(aside);
 placed:
   if (other) forget(app->id);                         /* what is still known of it */
   if (keep) previous_commit(app->id, was.name, was.version, was.version_code, was.repo);

@@ -100,6 +100,17 @@ def run(certs):
             check("powercut: it goes when the new version has no data yet: %s" % ("that of another app is not given to it" if other else "the app's data is back"),
                   installed(s) == [("Radio", 2)] and mine is not other and not left(), (s["installed"], left()))
 
+        # --- and as it is done now: only the app itself is moved, its data stays
+        stop()
+        os.makedirs(aside)
+        os.rename(os.path.join(home, "app"), os.path.join(aside, "app"))
+        os.makedirs(os.path.join(home, "data"), exist_ok=True)
+        open(os.path.join(home, "data", "mine.txt"), "w").write("the user's")
+        svc = start_service(root)
+        s = state()
+        check("powercut: it goes while only the app is moved aside: the version before is back, and its data never left",
+              installed(s) == [("Radio", 2)] and tree_hash(home) == whole and not left(), (s["installed"], left()))
+
         # --- the connection goes during a download
         third = make_pkg(os.path.join(WORK, "app-3"), ID, "Radio", 3, {"large.bin": os.urandom(1500000)})       # the server sends parts of files this large, of others all
         small = make_pkg(os.path.join(WORK, "small"), ID + 1, "Small", 1)
