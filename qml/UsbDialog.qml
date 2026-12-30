@@ -37,6 +37,7 @@ Rectangle {
         return f.state === "folder" ? "Folder" : f.state === "bad" ? f.problem
              : !f.supported ? "Your IHU is not supported for this application"
              : f.state === "foreign" ? "Already on the unit, not installed by Homebrew, which leaves it alone."
+             : f.state === "lost" ? "Already on the unit, but Homebrew has no record of it."
              : f.state === "conflict" ? "Conflicts with " + f.conflict + ", which is installed: both have the same ID."
              : f.state === "update" || f.state === "older" ? "Version " + f.installedVersion + " is installed."
              : f.state === "installed" ? "This version is installed." : "Not installed yet."
@@ -116,7 +117,7 @@ Rectangle {
                     u: dialog.u
                     anchors.right: parent.right; anchors.rightMargin: 16 * u; anchors.verticalCenter: parent.verticalCenter
                     width: 176 * u; height: 72 * u; textSize: 24
-                    kind: modelData.state === "update" ? "good" : modelData.state === "available" || modelData.state === "conflict" ? "filled" : "tonal"
+                    kind: modelData.state === "update" ? "good" : modelData.state === "available" || modelData.state === "conflict" || modelData.state === "lost" ? "filled" : "tonal"
                     label: row.folder ? "Open" : !row.usable ? "Not usable" : modelData.state === "update" ? "Update" : modelData.state === "older" ? "Go back"
                            : modelData.state === "installed" ? (modelData.self ? "Installed" : "Reinstall") : "Install"
                     active: row.folder ? !dialog.usb.looking : row.usable && store.canRemove && !(modelData.self && modelData.state === "installed")

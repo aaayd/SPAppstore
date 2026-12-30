@@ -87,6 +87,8 @@ void ihu_text(u32 m, char *out, u32 cap);
 /* package.c */
 typedef struct { char id[32], version[32], view[128], icon[128], icon_ota[128], name[64], build[24]; } st_manifest;   /* as written; "" = not there */
 void manifest_read(const u8 *raw, u32 n, st_manifest *m);
+int store_lost(const st_app *a, st_manifest *m);               /* saved.c: this app is on the unit, and only the record of it is gone; m: what is there */
+const char *unrecorded(st_app *a);                             /* saved.c: its state when there is no record of it: available, lost or foreign */
 void utf8_trim(char *s);                                       /* drops a character that was cut in two at the end */
 /* app->url is an address, or a path that begins with '\\': a VBF on a USB stick, or a zip that previous.c kept */
 typedef struct { char icon[128], icon_ota[128], view[128]; u32 files, total, version_code; } pkg_info;

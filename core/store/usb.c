@@ -185,17 +185,15 @@ void usb_json(st_buf *b)
   for (k = 0; k < g_usb.nd; k++) { if (k) sb_str(b, ","); sb_json(b, base_name(g_usb.d[k].path)); }
   sb_str(b, "],\"files\":[");
   for (k = 0; k < g_usb.n; k++) {
-    const usb_file *f = &g_usb.f[k];
-    const st_app *a = &f->app;
+    usb_file *f = &g_usb.f[k];
+    st_app *a = &f->app;
     st_inst *s = store_installed(a->id), *other = store_conflict(a, "");
     u32 have = a->id == ST_STORE_ID ? ST_VERSION_CODE : s ? s->version_code : 0;
     const char *state = "available";
-    char root[300];
-    app_root(root, sizeof root, a->id);
     if (f->problem[0]) state = "bad";
     else if (other) state = "conflict";
     else if (s || a->id == ST_STORE_ID) state = a->version_code > have ? "update" : a->version_code < have ? "older" : "installed";
-    else if (pl_exists(root)) state = "foreign";
+    else state = unrecorded(a);
     sb_fmt(b, "%s{\"n\":%u,\"id\":\"0x%08X\",\"size\":%u,\"versionCode\":%u,\"self\":%s,\"supported\":%s,\"state\":\"%s\",\"file\":", k ? "," : "", k, a->id, a->size,
            a->version_code, a->id == ST_STORE_ID ? "true" : "false", ihu_ok(a) ? "true" : "false", state);
     sb_json(b, f->file);
@@ -203,7 +201,7 @@ void usb_json(st_buf *b)
     sb_str(b, ",\"version\":"); sb_json(b, a->version);
     sb_str(b, ",\"problem\":"); sb_json(b, f->problem);
     sb_str(b, ",\"conflict\":"); sb_json(b, other ? other->name : "");
-    sb_str(b, ",\"installedVersion\":"); sb_json(b, a->id == ST_STORE_ID ? ST_VERSION : s ? s->version : "");
+    sb_str(b, ",\"installedVersion\":"); sb_json(b, a->id == ST_STORE_ID ? ST_VERSION : s ? s->version : st_eq(state, "lost") ? a->lost : "");
     if (a->has_icon) sb_fmt(b, ",\"icon\":\"/api/icon?usb=%u&look=%u\"}", k, g_usb.look);
     else sb_str(b, ",\"icon\":\"\"}");
   }

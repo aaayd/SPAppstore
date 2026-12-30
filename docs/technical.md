@@ -14,7 +14,10 @@ How SPAppstore works, what has been tested and how to work on it. To install it,
   in `\SD\Qt\APPICON` and `\SD\Qt\OTAICON`.
 * It installs only to a PackageID that is free, or that the Store itself installed
   earlier (it keeps a record in its own data folder). Factory apps, and apps put
-  on the unit by other tools, are never replaced or removed. Another app that
+  on the unit by other tools, are never replaced or removed. When Homebrew was
+  removed by the car's own means and installed again, that record is gone and the
+  apps are still there: one with the ID, the name and the program of the app to be
+  installed is taken over, with its data, once the user says so. Another app that
   has the ID of an installed one is not offered as its update: the user is
   warned, and only on their word it takes that app's place, without its data.
 * It patches no firmware. It hands an app to the unit's own app manager,

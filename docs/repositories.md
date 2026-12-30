@@ -223,7 +223,8 @@ The Store takes three things from the manifest:
 
 * `PackageID`: the app's identity. Pick a 32-bit number nobody else uses and
   never change it. The Store installs to `\HDD3\Qt\0x<PackageID>\` and refuses
-  an ID that is already on the unit unless the Store put it there. If that is
+  an ID that is already on the unit unless the Store put it there, or it is the
+  same app (name and `ViewProcessName` too, and an ID from `0x50` on) and the user agrees. If that is
   another app (another name, from another repository), the user is warned, and
   going on deletes that app and its data.
 * `ApplicationVersion`: a plain number, the index's `versionCode`. A unit that

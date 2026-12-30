@@ -9,6 +9,7 @@
 #define ST_SVC_EXE "SPAppstoreService.exe"   /* this program's name in the app folder */
 #define ST_PORT 47110              /* loopback only: the QML view talks to the service here */
 #define ST_STORE_ID 0x000000C1u    /* the Store's own PackageID (see app.conf) */
+#define ST_FIRST_OWN_ID 0x50u        /* those below are left to the factory apps: 0x02 to 0x42 are known, see docs/the-unit.md */
 #define ST_MAX_REPOS 64
 #define ST_MAX_APPS 256
 #define ST_MAX_INSTALLED 128
@@ -43,6 +44,7 @@ typedef struct {
   int has_icon;               /* a picture of it is there (icons.c) */
   char page[ST_PAGE_PATH], changes[ST_PAGE_PATH];      /* the Markdown files the index names, from there; or "" (page.c) */
   u32 ihu;                    /* IHU_* bits of the unit versions it is made for; IHU_ALL when the index names none */
+  int lost_looked; char lost[32];     /* what lies unrecorded in its folder: 1 this app, in version "lost"; 2 something else; 0 not looked yet */
 } st_app;
 #define IHU_30 1u
 #define IHU_31 2u

@@ -496,25 +496,31 @@ Rectangle {
                  "count": "", "part": 1, "failed": failed > 0 }
     }
 
+    // It is on the unit, but the record of it went with an earlier Homebrew. Who put it there cannot be told: the user has to know
+    function lostText(app) {
+        return app.name + " " + app.installedVersion + " is on the unit already, but Homebrew has no record of it. That is so when Homebrew itself was removed and installed again.\n\n"
+               + "If you go on, version " + app.version + " takes its place and the saved data stays. After that Homebrew can update and uninstall it. If the app came with the car, leave it as it is."
+    }
     // one entry of the list, after the question that belongs to it
     function install(app) {
-        var conflict = app.state === "conflict", foreign = app.madeFor === false, source = repoText(repos[app.repo])
+        var conflict = app.state === "conflict", lost = app.state === "lost", foreign = app.madeFor === false, source = repoText(repos[app.repo])
         var inst = conflict ? null : installedItem(app.id)
         var moves = !!inst && strange(inst, app.repo)        // it came from another repository
-        var path = "/api/install?repo=" + app.repo + "&id=" + app.id + (conflict ? "&replace=1" : "")
+        var path = "/api/install?repo=" + app.repo + "&id=" + app.id + (conflict || lost ? "&replace=1" : "")
         var working = (app.state === "update" ? "Updating " : "Installing ") + app.name
-        if (canQueue && !conflict) { path = "/api/queue?apps=" + app.repo + ":" + app.id; working = "" }      // shown on the app itself, and more can be tapped meanwhile
-        if ((!installAsk || (repos[app.repo] && trusted[repos[app.repo].url])) && !conflict && !foreign && !moves) { goingTo = ""; if (working !== "") actShown(path, working); else act(path); return }
-        ask(conflict ? "This conflicts with an installed app" : moves ? "Get " + app.name + " from another repository?"
+        if (canQueue && !conflict && !lost) { path = "/api/queue?apps=" + app.repo + ":" + app.id; working = "" }      // shown on the app itself, and more can be tapped meanwhile
+        if ((!installAsk || (repos[app.repo] && trusted[repos[app.repo].url])) && !conflict && !lost && !foreign && !moves) { goingTo = ""; if (working !== "") actShown(path, working); else act(path); return }
+        ask(conflict ? "This conflicts with an installed app" : lost ? "Take over " + app.name + "?" : moves ? "Get " + app.name + " from another repository?"
                      : (app.state === "update" ? "Update " : "Install ") + app.name + " " + app.version + "?",
             (conflict ? app.name + " has the same ID as " + app.conflict + ", which is installed. The unit can have only one of them.\n\n"
                         + "If you go on, " + app.conflict + " and its saved data are deleted, and " + app.name + " " + app.version + " takes its place.\n\n" : "")
+            + (lost ? lostText(app) + "\n\n" : "")
             + (moves ? "You have version " + inst.version + " from " + repoText({ "label": inst.repoLabel, "url": inst.repo }) + ". Version " + app.version + " from " + source
                        + " takes its place. The saved data stays, and updates come from there after that." : "From: " + source)
             + (foreign ? "\n\nThis app is not made for your IHU" + (st.ihu ? " " + st.ihu.replace(", ", " or ") : "") + ". It may not work, or cause trouble." : "")
             + "\n\nApps run with full access to the head unit. Install only from sources you trust."
-            + (conflict || foreign || moves ? "" : "\n\nAfter a yes, a tap is enough for other apps from there, until Homebrew starts again."),
-            path, working, conflict ? "Replace" : "", conflict || foreign || moves ? "" : "/api/ask?what=install&on=0")        // these three always ask
+            + (conflict || lost || foreign || moves ? "" : "\n\nAfter a yes, a tap is enough for other apps from there, until Homebrew starts again."),
+            path, working, conflict ? "Replace" : "", conflict || lost || foreign || moves ? "" : "/api/ask?what=install&on=0")        // these four always ask
     }
 
     // the versions of an installed app: the one listed now, and the older ones. The repository it came from counts;
@@ -547,15 +553,16 @@ Rectangle {
     }
     // a file on the USB stick
     function installUsb(f) {
-        var what = (f.name + " " + f.version).trim(), over = f.state === "conflict", path = "/api/usb/install?look=" + usb.look + "&n=" + f.n
+        var what = (f.name + " " + f.version).trim(), over = f.state === "conflict", lost = f.state === "lost", path = "/api/usb/install?look=" + usb.look + "&n=" + f.n
         var text = f.file + "\n\n" + (f.self ? "Homebrew closes on the way: open it again then. Your repositories and apps stay. "
-                                    : f.state === "available" ? "" : over ? "" : "The app's saved data stays. ")
+                                    : f.state === "available" || lost ? "" : over ? "" : "The app's saved data stays. ")
         askedFor = f.self ? f.version : ""
         if (over) text += f.conflict + " has the same ID, so only one of the two can be installed. " + f.conflict + " and its saved data are deleted."
+        else if (lost) text += lostText(f) + "\n\nOnly install files from people you trust. Leave the stick in until it is done."
         else if (f.state === "available") text += "Only install files from people you trust. Leave the stick in until it is done."
         else text += "Version " + f.installedVersion + " is kept, and can be gone back to. Leave the stick in until it is done."
-        ask(over ? "This conflicts with an installed app" : f.state === "update" ? "Update " + f.name + " to " + f.version + "?" : (f.state === "older" ? "Go back to " : "Install ") + what + "?", text,
-            path + (over ? "&replace=1" : ""), f.self ? "Changing Homebrew to " + f.version : "Installing " + f.name, over ? "Replace" : "")
+        ask(over ? "This conflicts with an installed app" : lost ? "Take over " + f.name + "?" : f.state === "update" ? "Update " + f.name + " to " + f.version + "?" : (f.state === "older" ? "Go back to " : "Install ") + what + "?", text,
+            path + (over || lost ? "&replace=1" : ""), f.self ? "Changing Homebrew to " + f.version : "Installing " + f.name, over ? "Replace" : "")
     }
     property string askedFor: ""
     property string goingTo: ""                   // the older Homebrew that is being put in, after the yes
@@ -662,7 +669,7 @@ Rectangle {
         var r = app ? repos[app.repo] : null, out = [], id = (app || item).id
         if (app) out.push([item ? "Newest version" : "Version", tr(app.version + " (number " + app.versionCode + ")")])
         if (item) out.push(["Installed version", tr(item.version + " (number " + item.versionCode + ")")])
-        else out.push(["Installed", tr(app.state === "self" ? "Yes, this is the Store" : app.state === "foreign" ? "Yes, but not by the Store" : "No")])
+        else out.push(["Installed", tr(app.state === "self" ? "Yes, this is the Store" : app.state === "foreign" ? "Yes, but not by the Store" : app.state === "lost" ? "Yes, but there is no record of it" : "No")])
         if (app) out.push(["Download size", sizeText(app.size)], ["Made for", app.ihu ? "IHU " + app.ihu : tr("Every IHU version")], ["Author", app.author])
         out.push(["App ID", id])
         if (item) out.push(["Starts with the car", st && parseInt(st.autostart) === parseInt(id) ? tr("Yes") : ""], ["Kept to go back to", item.previous ? item.previous.version : ""])
