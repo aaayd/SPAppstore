@@ -22,7 +22,13 @@ def run_part():
     shutil.rmtree(WORK, ignore_errors=True)
     certs = os.path.join(WORK, "certs")
     make_certs(certs)
-    importlib.import_module("part_" + PART).run(certs)
+    try:
+        importlib.import_module("part_" + PART).run(certs)
+    except BaseException:                                   # the unit may be what ended: what it said last tells why
+        out = os.path.join(WORK, "service.out")
+        if os.path.isfile(out):
+            print("---- the end of service.out\n" + open(out, encoding="ascii", errors="backslashreplace").read()[-6000:] + "\n----")
+        raise
     if UNIT:                                                # it can also end where no check looks
         ran = os.path.join(WORK, "service.out")
         check("it was the car's program that ran, on the IHU " + UNIT, os.path.isfile(ran) and b"SPAppstoreService.exe: [" in open(ran, "rb").read() and b"listening on" in open(ran, "rb").read())
