@@ -739,7 +739,7 @@ const char *background_set(int on)
   }
   if (g_bg.state) return 0;
   if ((stick = background_stick()) != 0) return "Homebrew's recovery stick is plugged in. Take it out first.";
-  if (!allow_active()) return "Allow internet access first, on the Repositories tab.";
+  if (!allow_active()) return "Allow internet access first, in the settings.";
   for (running = 0; g_bg.running && running < 30; running++) pl_sleep(100);
   if (g_bg.running) return "The last run is just ending. Try again in a moment.";
   if (job_waits() && !st_eq(g_st.job.kind, "refresh")) return "Wait for the current job to finish.";

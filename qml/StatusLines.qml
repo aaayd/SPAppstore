@@ -91,8 +91,7 @@ Column {
             width: 290 * u; height: 60 * u
             label: "Allow internet access"
             textSize: 24
-            onClicked: store.ask("Allow internet access?", "The unit's firewall may be blocking this app. This adds a permission for outgoing secure web connections and name lookups. It covers the whole unit, not only this app. Nothing incoming is opened, and you can take it back on the Repositories tab.",
-                                 "/api/allow?on=1")
+            onClicked: store.allowAsk()
         }
     }
     Text {

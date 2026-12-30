@@ -260,6 +260,14 @@ Rectangle {
                     SettingGroup {
                         opacity: way.part(6)
                         u: settings.u; title: "This car"
+                        SettingRow {                      // core/net/allow.c
+                            u: settings.u
+                            visible: settings.s.allowed !== undefined
+                            title: "Allow internet access"
+                            about: "A permission in the unit's firewall, for when it blocks Homebrew. Updates in the background need it."
+                            on: settings.s.allowed === true; active: store.online
+                            onClicked: { if (on) store.act("/api/allow?on=0"); else store.allowAsk() }
+                        }
                         SettingRow {                      // only where the hardware leaves the version open
                             u: settings.u
                             visible: store.ihuOpen

@@ -286,7 +286,8 @@ Rectangle {
             if (r && r.ok && path === "/api/refresh") refresh.started("full")
             if (!r) notice = "The Store service did not answer."
             else if (!r.ok) notice = r.error
-            else if (add || path === "/api/allow?on=1" || path === "/api/cache/clear") { act("/api/refresh"); return }      // read it, or try again, at once
+            else if (path === "/api/allow?on=1") { lookAsked = true; if (looking) { refresh.next = "full"; poll() } else act("/api/refresh"); return }      // try again: at once, or after the one that runs
+            else if (add || path === "/api/cache/clear") { act("/api/refresh"); return }      // read it
             if (r && r.ok && path.indexOf("/api/queue?") === 0) { seenJob = true; outcome = null }      // a quick one may be over before the next look
             poll(answered)
         })
@@ -685,6 +686,10 @@ Rectangle {
         if (looking && !lookAsked && !channelLook && (root.compact || (lookTries > 1 && apps.length > 0))) return ""
         var s = jobSays()
         return tr(s.title) + ": " + tr(s.detail) + (s.count !== "" ? "  " + tr(s.count) : "")
+    }
+
+    function allowAsk() {
+        ask("Allow internet access?", "The unit's firewall may be blocking this app. This adds a permission for outgoing secure web connections and name lookups. It covers the whole unit, not only this app. Nothing incoming is opened, and you can take it back in the settings.", "/api/allow?on=1")
     }
 
     // What is not as it should be, but asks for nothing: behind the warning sign. done: tells the service that it was read
