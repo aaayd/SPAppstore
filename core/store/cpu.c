@@ -70,7 +70,7 @@ static const char *read_function(const u8 *code, u32 size, u8 *data, u32 at, u32
     b = rd16(code + at + 2);
     n = (at + 4) & ~3u;
     if ((a & 0xFE5Fu) == 0xF81Fu) is_data(data, size, a & 0x80u ? n + (b & 0xFFFu) : n - (b & 0xFFFu), 4);
-    else if ((a & 0xFE5Fu) == 0xE85Fu) is_data(data, size, a & 0x80u ? n + (b & 0xFFu) * 4 : n - (b & 0xFFu) * 4, 8);
+    else if ((a & 0xFE5Fu) == 0xE85Fu && a != 0xE8DFu) is_data(data, size, a & 0x80u ? n + (b & 0xFFu) * 4 : n - (b & 0xFFu) * 4, 8);
     else if ((a & 0xFF3Fu) == 0xED1Fu) is_data(data, size, a & 0x80u ? n + (b & 0xFFu) * 4 : n - (b & 0xFFu) * 4, b & 0x100u ? 8 : 4);
     else if (a == 0xE8DFu && (b & 0xFFE0u) == 0xF000u) {        /* tbb, tbh: the table that follows, up to where its first jump goes */
       u32 wide = b >> 4 & 1, base = at + 4, first = end, to;
