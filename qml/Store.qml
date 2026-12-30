@@ -4,6 +4,7 @@
 import QtQuick 2.0
 import "Material.js" as M
 import "Phases.js" as Phases
+import "Search.js" as Search
 import "Words.js" as Words
 
 Rectangle {
@@ -399,9 +400,17 @@ Rectangle {
                 if (same[k].repo === from) own = same[k]
                 if (!best || (same[k].supported !== false && (best.supported === false || same[k].versionCode > best.versionCode))) best = same[k]
             }
-            out.push({ "app": own ? own : best, "same": same, "all": all, "from": own ? from : -1 })
+            out.push({ "app": own ? own : best, "same": same, "all": all, "from": own ? from : -1, "text": Search.plain(textOf(same)), "ids": Search.ids(a.id) })
         }
         return out
+    }
+    function textOf(same) {                       // what the search of the Apps tab looks in: of every repository that has it; repoText has its owner in it
+        var text = ""
+        for (var i = 0; i < same.length; i++) {
+            var a = same[i], r = repos[a.repo]
+            text += " " + a.name + " " + a.author + " " + a.version + " " + a.summary + " " + repoText(r) + (r ? " " + r.name : "")
+        }
+        return text
     }
     function installedItem(id) { for (var i = 0; i < installed.length; i++) if (installed[i].id === id) return installed[i]; return null }
     function sourceOf(item) {                     // another branch of it counts too, where the one it came from is not in the list

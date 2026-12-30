@@ -24,8 +24,9 @@ Item {
     property alias searching: field.there
     property string query: ""
     property bool supportedOnly: true             // the filter beside the search: on each time the screen starts
-    property var shown: pick(query, store.offers, supportedOnly)
-    property int hiddenApps: pick(query, store.offers, false).length - shown.length     // how many the filter leaves out
+    property var found: pick(query, store.offers, supportedOnly)
+    property var shown: found.list
+    property int hiddenApps: found.hidden         // how many the filter leaves out
 
     // The filter leaves out what cannot be installed on this unit. What is installed already always stays.
     function usable(app) { return app.supported !== false || app.state === "self" || app.state === "installed" || app.state === "update" || app.state === "lost" }
@@ -39,17 +40,14 @@ Item {
         return app.state === "update" ? 0 : 1
     }
     function pick(text, offers, supported) {
-        var groups = [[], [], [], []]
+        var groups = [[], [], [], []], hidden = 0, words = Search.words(text)
         for (var i = 0; i < offers.length; i++) {
-            var o = offers[i], where = ""
-            if (supported && !usable(o.app)) continue
-            for (var k = 0; k < o.same.length; k++) {           // of every repository that has it; repoText has its owner in it
-                var a = o.same[k], r = store.repos[a.repo]
-                where += " " + a.name + " " + a.author + " " + a.version + " " + a.summary + " " + store.repoText(r) + (r ? " " + r.name : "")
-            }
-            if (Search.fits(text.trim(), where, o.app.id)) groups[group(o.app)].push(o)
+            var o = offers[i]
+            if (!Search.among(words, o.text, o.ids)) continue
+            if (supported && !usable(o.app)) hidden++
+            else groups[group(o.app)].push(o)
         }
-        return groups[0].concat(groups[1], groups[2], groups[3])
+        return { "list": groups[0].concat(groups[1], groups[2], groups[3]), "hidden": hidden }
     }
     function search(text) { store.release(); query = text.trim(); tabList.toTop(); grid.toTop(); installedList.toTop() }
     function leftText() {
@@ -70,7 +68,7 @@ Item {
     function countText(text) {
         if (installedOnly && text.trim() !== "") { var here = installedList.pick(text).length; return here === 0 ? "Nothing matches so far." : here === 1 ? "1 app matches." : here + " apps match." }
         if (text.trim() === "") return "Type part of an app's name, its author, its package ID, or the name or owner of its repository."
-        var n = pick(text, store.offers, supportedOnly).length, more = pick(text, store.offers, false).length - n
+        var what = pick(text, store.offers, supportedOnly), n = what.list.length, more = what.hidden
         return (n === 0 ? "Nothing matches so far." : n === 1 ? "1 app matches." : n + " apps match.")
                + (more > 0 ? " " + store.count(more, "app") + " not supported on this IHU " + (more === 1 ? "is" : "are") + " hidden." : "")
     }
