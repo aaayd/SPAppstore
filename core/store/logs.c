@@ -3,6 +3,8 @@
  * When that is done the stick may be taken out, and the screen says so. The screen's program copies its logs to the stick too, by itself
  * (view/stick_logs.cpp): it is waited for, and <data>\\stick-saved tells it to leave the stick alone until one is plugged in anew.
  *
+ * With the Store's own go those of the other apps, out of the folder that all share, each app's in a folder of its name.
+ *
  * Every time gets a folder of its own there, SPAppstore-logs\0001 and so on, so nothing saved earlier is lost.
  *
  * The apps keep ten runs of each of their programs in the folder they share (ihu/applog.h). What is older than the days
@@ -14,6 +16,38 @@
 #include "store/store.h"
 #include "store/internal.h"
 
+#define SHARED "\\HDD3\\homebrew\\logs"
+#define OTHERS_MOST 24u                               /* files of other apps, of up to 512 kB each: the service does nothing else while it copies */
+
+/* The names say how old they are: view.log is this run, view.1.log the one before, up to 9 (docs/logging.md). The newest of all apps
+ * go first, so what is left out is old. */
+typedef struct { const char *app, *stick; char age; u32 saved, failed; } others_ctx;
+
+static void save_other(void *ctx, const char *name, int isdir)
+{
+  others_ctx *c = ctx;
+  char from[400], to[400];
+  u32 n = st_len(name);
+  char age = n > 6 && name[n - 6] == '.' && name[n - 5] >= '1' && name[n - 5] <= '9' ? name[n - 5] : '0';
+  if (isdir || n < 5 || n > 100 || !st_ieq(name + n - 4, ".log") || age != c->age || c->saved + c->failed >= OTHERS_MOST) return;
+  st_fmt(to, sizeof to, "%s\\%s", c->stick, c->app);
+  if (!pl_exists(to) && pl_mkdirs(to)) { c->failed++; return; }
+  st_fmt(from, sizeof from, SHARED "\\%s\\%s", c->app, name);
+  st_fmt(to, sizeof to, "%s\\%s\\%s", c->stick, c->app, name);
+  if (!pl_copy_open(from, to)) c->saved++;
+  else if (pl_exists(from)) { c->failed++; pl_log("logs: %s could not be saved", from); }      /* else its app has just moved it */
+}
+
+static void save_app(void *ctx, const char *name, int isdir)
+{
+  others_ctx *c = ctx;
+  char dir[200];
+  if (!isdir || st_len(name) > 100 || st_ieq(name, "Homebrew")) return;      /* the Store's own are saved already */
+  c->app = name;
+  st_fmt(dir, sizeof dir, SHARED "\\%s", name);
+  pl_list(dir, save_other, c);
+}
+
 #define STICK_WAIT 10000u                             /* ms, for the screen's copy to end */
 
 static int save_logs(char *said, u32 cap)
@@ -21,6 +55,7 @@ static int save_logs(char *said, u32 cap)
   static const char *const TEMP[] = { "SPAppstore.log", "SPAppstore_boot.log" };
   static const char *const DATA[] = { "store.log", "view.log" };
   sticks_t sticks;
+  others_ctx others;
   char dir[80], from[300], to[340];
   u32 i, k, saved = 0, failed = 0;
   sticks_find(&sticks);
@@ -51,11 +86,15 @@ static int save_logs(char *said, u32 cap)
     if (pl_copy_open(from, to)) { failed++; pl_log("logs: %s could not be saved", from); }
     else saved++;
   }
+  memset(&others, 0, sizeof others);
+  others.stick = dir;
+  for (others.age = '0'; others.age <= '9' && !others.failed; others.age++) pl_list(SHARED, save_app, &others);      /* one that fails: the stick is full, or gone */
+  saved += others.saved; failed += others.failed;
   if (failed || !saved) {
     st_fmt(said, cap, "Only %u of %u logs could be saved. The USB stick may be full, or was taken out.", saved, saved + failed);
     return -1;
   }
-  st_fmt(said, cap, "%u logs saved to the USB stick, in the folder %s. You can take it out now.", saved, st_find(dir, "SPAppstore-logs"));
+  st_fmt(said, cap, "%u logs saved to the USB stick, in the folder %s. You can take it out now. Read them before you share them.", saved, st_find(dir, "SPAppstore-logs"));
   pl_log("logs: %u saved", saved);
   data_path(from, sizeof from, "stick-saved");
   pl_write_all(from, "1", 1);
@@ -78,7 +117,6 @@ int store_save_logs(char *said, u32 cap)
 
 /* ---- the old ones in the shared folder */
 
-#define SHARED "\\HDD3\\homebrew\\logs"
 #define DAYS_USUAL 30u
 #define DAYS_MOST 365u
 #define DAY_2024 739251u                              /* before that the unit did not know the time: such a date says nothing */

@@ -88,7 +88,7 @@ Rectangle {
         objectName: "logsSaid"
         anchors.left: saveButton.right; anchors.leftMargin: 14 * u; anchors.right: parent.right; anchors.rightMargin: 16 * u
         anchors.verticalCenter: saveButton.verticalCenter
-        wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; font.pixelSize: 19 * u
+        wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight; font.pixelSize: 17 * u
         color: diag.saving ? paint.text2 : diag.saved ? paint.good : paint.danger
         text: diag.said
     }

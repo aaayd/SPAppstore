@@ -46,6 +46,8 @@ Its test runs on a PC: `python tests/applog.py`.
 
 ## If your app reads them
 
+*Save to USB* on Homebrew's *Logs* page copies the newest of them to a stick, as an example (`core/store/logs.c`).
+
 * List the folders in `\HDD3\homebrew\logs`, and `*.log` in each. Do not count on a fixed list of apps, and ignore other files.
 * Open them with `FILE_SHARE_READ | FILE_SHARE_WRITE`, or the log of a running program cannot be opened. Close them soon: a program
   that starts meanwhile cannot move its file, and adds its run to the end of it.
