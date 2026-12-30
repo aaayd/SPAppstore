@@ -5,13 +5,33 @@
 #include "store/store.h"
 #include "store/internal.h"
 
+/* The older versions by their ID, made for each state: every app asks for its own. First of a chain, and the next in it, plus one; in the
+ * order of the list. With the lock held */
+#define CHAINS 64u
+static u8 g_first[CHAINS], g_next[ST_MAX_OLD];
+
+static void versions_index(void)
+{
+  u32 i;
+  memset(g_first, 0, sizeof g_first);
+  for (i = g_st.nold; i-- > 0; ) { u8 *first = &g_first[g_st.old[i].id % CHAINS]; g_next[i] = *first; *first = (u8)(i + 1u); }
+}
+
+/* is there a folder of an app that the Store did not install. The disk is asked every few seconds only, not for each app with each state */
+static int folder_there(st_app *a, const char *root)
+{
+  u32 now = pl_ticks();
+  if (!a->folder || now - a->folder_at > 5000u) { a->folder = pl_exists(root) ? 1 : 2; a->folder_at = now; }
+  return a->folder == 1;
+}
+
 /* the older versions that can be installed; repo ST_REPO_SELF: of the Store itself */
 static void versions_json(st_buf *b, const char *key, u32 repo, u32 id)
 {
   u32 i, n = 0;
   sb_fmt(b, ",\"%s\":[", key);
-  for (i = 0; i < g_st.nold; i++) {
-    st_app *o = &g_st.old[i];
+  for (i = g_first[id % CHAINS]; i; i = g_next[i - 1]) {
+    st_app *o = &g_st.old[i - 1];
     if (o->repo != repo || o->id != id) continue;
     sb_fmt(b, "%s{\"versionCode\":%u,\"size\":%u,\"supported\":%s,\"version\":", n++ ? "," : "", o->version_code, o->size,
            (repo == ST_REPO_SELF ? ihu_made_for(o) : ihu_ok(o)) ? "true" : "false");
@@ -30,6 +50,7 @@ void store_state_json(st_buf *b)
   u32 i;
   http_proxy_get(&proxy);
   pl_lock();
+  versions_index();
   sb_fmt(b, "{\"version\":\"%s\",\"storeId\":\"0x%08X\",\"roots\":%u,\"restartNeeded\":%s,\"freeMb\":%d,",
          ST_VERSION, ST_STORE_ID, (u32)g_st.roots, g_st.restart_needed ? "true" : "false", pl_free_mb(g_st.qt_root));
   sb_fmt(b, "\"job\":{\"running\":%s,\"live\":%s,\"done\":%u,\"total\":%u,\"kind\":", g_st.job.running ? "true" : "false", g_st.job.live ? "true" : "false",
@@ -99,7 +120,8 @@ void store_state_json(st_buf *b)
     if (a->id == ST_STORE_ID) state = "self";
     else if (other) state = "conflict";                /* another app has its ID */
     else if (s) state = (a->version_code > s->version_code) ? "update" : "installed";
-    else state = unrecorded(a);                        /* on the unit all the same? */
+    else if (folder_there(a, root)) state = unrecorded(a);                        /* on the unit all the same */
+    else a->lost_looked = 0;
     sb_fmt(b, "%s{\"repo\":%u,\"id\":\"0x%08X\",\"size\":%u,\"versionCode\":%u,\"state\":\"%s\",\"name\":",
            i ? "," : "", a->repo, a->id, a->size, a->version_code, state);
     sb_json(b, a->name);

@@ -46,12 +46,6 @@ static const char *base_name(const char *path)
   return p;
 }
 
-static int before(const char *a, const char *b)       /* in the alphabet, whatever the case */
-{
-  while (*a && st_lower(*a) == st_lower(*b)) { a++; b++; }
-  return (u8)st_lower(*a) < (u8)st_lower(*b);
-}
-
 static void look_one(void *vctx, const char *name, int isdir)
 {
   look_ctx *c = vctx;
@@ -60,13 +54,13 @@ static void look_one(void *vctx, const char *name, int isdir)
   if (isdir) {
     if (name[0] == '.' || name[0] == '$' || st_ieq(name, "System Volume Information")) return;     /* the PC's own */
     if (c->nd >= DIRS_MAX || n + st_len(c->dir) + 2 > DIR_CAP) { c->more++; return; }
-    for (i = c->nd++; i && before(name, base_name(c->d[i - 1].path)); i--) c->d[i] = c->d[i - 1];
+    for (i = c->nd++; i && st_before(name, base_name(c->d[i - 1].path)); i--) c->d[i] = c->d[i - 1];
     st_fmt(c->d[i].path, DIR_CAP, "%s\\%s", c->dir, name);
     return;
   }
   if (n < 5 || !st_ieq(name + n - 4, ".vbf") || st_starts(name, "._")) return;     /* "._": what a Mac leaves behind */
   if (c->n >= FILES_MAX) { c->more++; return; }
-  for (i = c->n++; i && before(name, c->f[i - 1].file); i--) c->f[i] = c->f[i - 1];
+  for (i = c->n++; i && st_before(name, c->f[i - 1].file); i--) c->f[i] = c->f[i - 1];
   f = &c->f[i];
   memset(f, 0, sizeof *f);
   st_copy(f->file, sizeof f->file, name);

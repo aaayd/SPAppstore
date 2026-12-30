@@ -64,6 +64,9 @@ void repo_label(const char *url, char *out, u32 cap);          /* and back, as s
 int alt_url(const char *url, char *out, u32 cap);              /* where else to look; 0 when there is nowhere */
 int safe_ref(const char *s);                                   /* can it be a branch in an address */
 u32 github_name(const char *url, char *name, u32 cap);         /* "user/repo" of an index on GitHub, and where the branch begins in url; 0: not on GitHub */
+typedef struct { u32 n, sum[ST_MAX_REPOS]; } repo_names;       /* which repositories of GitHub are in the list, on whichever branch: for looking up many */
+void repo_names_of(repo_names *all);                           /* with the lock held */
+int repo_named(const repo_names *all, const char *full);       /* is "user/repo" one of them */
 
 /* branches.c */
 int branches_read(st_repo *repo);

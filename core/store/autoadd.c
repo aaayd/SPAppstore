@@ -60,10 +60,9 @@ static void save(void)
 
 static int listed(const char *full)                   /* on whichever branch */
 {
-  char name[200];
-  u32 i;
-  for (i = 0; i < g_st.nrepos; i++) if (github_name(g_st.repos[i].url, name, sizeof name) && st_ieq(name, full)) return 1;
-  return 0;
+  repo_names here;
+  repo_names_of(&here);
+  return repo_named(&here, full);
 }
 
 int auto_is(const char *url)

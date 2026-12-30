@@ -80,12 +80,6 @@ static void one_line(char *out, u32 cap, const char *in)
   for (; *out; out++) if ((u8)*out < 0x20 || *out == 0x7F) *out = ' ';
 }
 
-static int before(const char *a, const char *b)
-{
-  while (*a && st_lower(*a) == st_lower(*b)) { a++; b++; }
-  return (u8)st_lower(*a) < (u8)st_lower(*b);
-}
-
 /* one more to look at, in the order of the alphabet, unless it is there already. It has to be user/repo and nothing else */
 static void candidate(found *all, u32 *n, const char *full)
 {
@@ -96,7 +90,7 @@ static void candidate(found *all, u32 *n, const char *full)
   if (!github_name(url, name, sizeof name) || !st_eq(name, full)) return;
   for (k = 0; k < *n && !st_ieq(all[k].full, full); k++) {}
   if (k < *n) return;
-  for (k = (*n)++; k && before(full, all[k - 1].full); k--) all[k] = all[k - 1];
+  for (k = (*n)++; k && st_before(full, all[k - 1].full); k--) all[k] = all[k - 1];
   memset(&all[k], 0, sizeof all[k]);
   st_copy(all[k].full, sizeof all[k].full, full);
 }
@@ -391,16 +385,15 @@ void discover_apps_json(st_buf *b, const char *full)
 /* with the lock held */
 void discover_json(st_buf *b)
 {
-  char name[200];
-  u32 i, k;
+  repo_names here;
+  u32 i;
+  repo_names_of(&here);
   sb_fmt(b, ",\"discover\":{\"looking\":%s,\"checked\":%u,\"total\":%u,\"skipped\":%u,\"error\":", g_dis.looking ? "true" : "false", g_dis.checked, g_dis.total, g_dis.skipped);
   sb_json(b, g_dis.error);
   sb_str(b, ",\"found\":[");
   for (i = 0; i < g_dis.n; i++) {
     const found *f = &g_dis.f[i];
-    int added = 0;
-    for (k = 0; k < g_st.nrepos; k++) added |= github_name(g_st.repos[k].url, name, sizeof name) && st_ieq(name, f->full);
-    sb_fmt(b, "%s{\"added\":%s,\"apps\":%u,\"full\":", i ? "," : "", added ? "true" : "false", f->apps);
+    sb_fmt(b, "%s{\"added\":%s,\"apps\":%u,\"full\":", i ? "," : "", repo_named(&here, f->full) ? "true" : "false", f->apps);
     sb_json(b, f->full);
     sb_str(b, ",\"name\":"); sb_json(b, f->name);
     sb_str(b, ",\"names\":"); sb_json(b, f->names);

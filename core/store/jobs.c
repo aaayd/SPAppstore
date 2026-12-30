@@ -139,11 +139,13 @@ void job_done(u32 job, u32 bytes)
 
 void job_end(u32 job, const char *error)
 {
+  u32 i;
   pl_lock();
   if (job == g_shown) {
     st_copy(g_st.job.error, sizeof g_st.job.error, error ? error : "");
     g_st.job.phase = error ? PH_FAILED : PH_DONE;
     g_st.job.running = 0;
+    for (i = 0; i < g_st.napps; i++) g_st.apps[i].folder = 0;      /* it may have come or gone: look again */
   }
   pl_unlock();
   pl_log("job %u %s %s", job, error ? "failed:" : "finished", error ? error : "");

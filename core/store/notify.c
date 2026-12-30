@@ -40,6 +40,8 @@ static notice_block *g_block;
 #define SEEN_MAX 3000u
 static u32 g_seen[SEEN_MAX], g_nseen, g_day;          /* these too */
 static int g_changed;
+#define SLOTS 8192u                                   /* a power of two, and well over SEEN_MAX: most are found at the first look */
+static u16 g_slot[SLOTS];                             /* where each is in g_seen, plus one; 0: free */
 
 /* ---- the safety ---------------------------------------------------------------------------------
  * As in background.c: a mark goes to the disk before the unit is given one, and away a moment after. A service that finds it
@@ -226,17 +228,32 @@ static u32 key(const char *kind, const char *text, u32 a, u32 b)
 }
 
 /* with the lock held: these two */
-static int seen(u32 k) { u32 i; for (i = 0; i < g_nseen && g_seen[i] != k; i++) {} return i < g_nseen; }
+static u32 slot(u32 k)                                /* its own, or the free one where it belongs */
+{
+  u32 at = k & (SLOTS - 1u);
+  while (g_slot[at] && g_seen[g_slot[at] - 1] != k) at = (at + 1u) & (SLOTS - 1u);
+  return at;
+}
+
+static void slots_anew(void)
+{
+  u32 i;
+  memset(g_slot, 0, sizeof g_slot);
+  for (i = 0; i < g_nseen; i++) g_slot[slot(g_seen[i])] = (u16)(i + 1u);
+}
 
 static int note_seen(u32 k)                           /* 1: it was not known */
 {
-  u32 i;
-  if (seen(k)) return 0;
+  u32 i, at = slot(k);
+  if (g_slot[at]) return 0;
   if (g_nseen == SEEN_MAX) {                          /* the oldest third is forgotten */
     g_nseen -= SEEN_MAX / 3u;
     for (i = 0; i < g_nseen; i++) g_seen[i] = g_seen[i + SEEN_MAX / 3u];
+    slots_anew();
+    at = slot(k);
   }
   g_seen[g_nseen++] = k;
+  g_slot[at] = (u16)g_nseen;
   g_changed = 1;
   return 1;
 }
@@ -330,16 +347,17 @@ void notify_look(void)
 void notify_found(void)
 {
   names *l = pl_alloc(sizeof *l);
-  char full[140], name[200], title[64];
-  u32 i, k, day, s;
-  int before, added;
+  char full[140], title[64];
+  repo_names here;
+  u32 i, day, s;
+  int before;
   if (!l) return;
   pl_now(&day, &s);
   pl_lock();
+  repo_names_of(&here);
   before = !note_seen(key("discover", "", 0, 0));     /* has it ever found anything */
   for (i = 0; discover_name(i, full, sizeof full); i++) {
-    for (k = added = 0; k < g_st.nrepos; k++) added |= github_name(g_st.repos[k].url, name, sizeof name) && st_ieq(name, full);
-    if (note_seen(key("found", full, 0, 0)) && before && !added) name_add(l, full);
+    if (note_seen(key("found", full, 0, 0)) && before && !repo_named(&here, full)) name_add(l, full);
   }
   if (day != g_day) { g_day = day; g_changed = 1; }
   save_seen();
@@ -461,7 +479,7 @@ void notify_load(void)
   pl_free(t);
   data_path(path, sizeof path, "notify-seen");
   p = pl_read_all(path, &n, 4u + 4u * SEEN_MAX);
-  if (p && n >= 4) { g_day = p[0]; g_nseen = n / 4u - 1u; memcpy(g_seen, p + 1, g_nseen * 4u); }
+  if (p && n >= 4) { g_day = p[0]; g_nseen = n / 4u - 1u; memcpy(g_seen, p + 1, g_nseen * 4u); slots_anew(); }
   pl_free(p);
   data_path(path, sizeof path, "notify-step");
   if (pl_exists(path)) { notify_off("The unit went down, or was switched off, while one was shown."); mark(0); }

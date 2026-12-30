@@ -42,6 +42,7 @@ typedef struct {
   u32 version_code, size;
   char icon[300];             /* the picture the index names, or "" */
   int has_icon;               /* a picture of it is there (icons.c) */
+  int folder; u32 folder_at;  /* is there a folder with its ID: 1 yes, 2 no, 0 not looked yet; and when that was (state.c) */
   char page[ST_PAGE_PATH], changes[ST_PAGE_PATH];      /* the Markdown files the index names, from there; or "" (page.c) */
   u32 ihu;                    /* IHU_* bits of the unit versions it is made for; IHU_ALL when the index names none */
   int lost_looked; char lost[32];     /* what lies unrecorded in its folder: 1 this app, in version "lost"; 2 something else; 0 not looked yet */
