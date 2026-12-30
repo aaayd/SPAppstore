@@ -222,10 +222,25 @@ def state(limit=40):
             time.sleep(0.1)
 
 
+def asked(path, limit=5):
+    """like api, but a busy unit may refuse a connection for a moment; if it goes on, what the service said last is shown"""
+    end = time.time() + limit
+    while True:
+        try:
+            return api(path)
+        except OSError as e:
+            if not isinstance(getattr(e, "reason", e), ConnectionRefusedError):
+                raise
+            if time.time() > end:
+                print("the service does not answer any more:\n" + open(os.path.join(WORK, "service.out"), errors="replace").read()[-3000:])
+                raise
+            time.sleep(0.2)
+
+
 def wait_job(limit=60):
     end = time.time() + limit
     while time.time() < end:
-        s = api("/api/state")
+        s = asked("/api/state")
         if not s["job"]["running"]:
             return s
         time.sleep(0.1)
