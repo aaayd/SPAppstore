@@ -91,19 +91,21 @@ void utf8_trim(char *s)
 
 void manifest_read(const u8 *raw, u32 n, st_manifest *m)
 {
-  char *t = manifest_text(raw, n);
+  char *t = manifest_text(raw, n), key[24];
+  u32 i;
   memset(m, 0, sizeof *m);
   if (!t) return;
   ini_get(t, "PackageID", m->id, sizeof m->id);
   ini_get(t, "ApplicationVersion", m->version, sizeof m->version);
   ini_get(t, "ViewProcessName", m->view, sizeof m->view);
+  for (i = 0; i < 4; i++) { st_fmt(key, sizeof key, "ServiceProcessName%u", i + 1); ini_get(t, key, m->service[i], sizeof m->service[i]); }
   /* "IconPath" is also the start of IconPathOTA / IconPathMinimized: ini_get wants '=' right after the key */
   ini_get(t, "IconPath", m->icon, sizeof m->icon);
   ini_get(t, "IconPathOTA", m->icon_ota, sizeof m->icon_ota);
   ini_get(t, "ApplicationName", m->name, sizeof m->name);        /* the first one: those for the languages come later */
   utf8_trim(m->name);
   ini_get(t, "BuildVersion", m->build, sizeof m->build);         /* the version for people, where there is one: "v1.0.2" */
-  if ((m->build[0] == 'v' || m->build[0] == 'V') && m->build[1] >= '0' && m->build[1] <= '9') { u32 i; for (i = 0; m->build[i]; i++) m->build[i] = m->build[i + 1]; }
+  if ((m->build[0] == 'v' || m->build[0] == 'V') && m->build[1] >= '0' && m->build[1] <= '9') for (i = 0; m->build[i]; i++) m->build[i] = m->build[i + 1];
   utf8_trim(m->build);
   pl_free(t);
 }
@@ -318,5 +320,5 @@ look:
     job_phase(job, "checking the programs", 0);
     return cpu_check(stage_app, info->view, err, errcap);
   }
-  return 0;
+  return service_check(stage_app, err, errcap);       /* by hand, what ends when it is opened may be tried; what ends at every start may not */
 }

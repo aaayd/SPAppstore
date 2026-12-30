@@ -105,6 +105,14 @@ It can only work if the offer comes before the next restart. If it does not: **S
 stays up long enough for it. That erases personal data, and it is not known whether it removes `\HDD3\Qt`. After that it is a
 workshop with VIDA (an IHU software reload).
 
+**When another app's service is the reason,** `python tools/app-rescue.py <the app's zip or folder> <XX> <output folder>` makes the same kind of
+file for that app: its manifest without the service. It goes in the same way. Only for an app that is on the unit, and not tried in a car.
+Its author can make it for others.
+
+**What prevents it.** An app installed with Homebrew is refused when a program that the unit starts by itself has an instruction that this
+IHU's processor lacks for certain (`service_check` in `core/store/cpu.c`), also with *Override IHU checks*. A service can end for other reasons that nobody can see beforehand, and an app
+that came to the unit another way is not looked at. `tests/part_restarts.py` switches an emulated unit on again and again with such an app.
+
 **Which rescue file, and what goes in after it.** The unit may refuse one whose letters are not higher than the last ones it took (not
 tried in a car with these files). Each release page names the letters of its Homebrew.
 

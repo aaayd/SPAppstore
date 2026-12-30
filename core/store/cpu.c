@@ -5,7 +5,10 @@
  * unit can take the unit down with it. So what is installed without anybody watching is read first, instruction by
  * instruction: tests/names.py does the same to Homebrew's own programs before a release. Only functions that the
  * program lists (.pdata) are read, without the constants between them. What cannot be read is not installed: that can
- * still be done by hand. */
+ * still be done by hand.
+ *
+ * By hand, only the programs that the unit starts by itself are read (service_check). An app that ends when somebody opens it is
+ * a nuisance. A service that ends at every start of the unit can make it restart again and again, and then nobody can take it out. */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "store/store.h"
@@ -16,6 +19,8 @@
 static u32 rd16(const u8 *p) { return p[0] | (u32)p[1] << 8; }
 static u32 rd32(const u8 *p) { return rd16(p) | rd16(p + 2) << 16; }
 
+#define SURE 2                                        /* old: a Cortex-A9, but not NEON, which the one of a 3.0 may have */
+
 /* one Thumb instruction of 32 bits; 0: this processor has it. old: a Cortex-A9 */
 static const char *thumb_lacks(u32 a, u32 b, int old)
 {
@@ -23,7 +28,7 @@ static const char *thumb_lacks(u32 a, u32 b, int old)
   if (!old) return 0;
   if ((a & 0xFFD0u) == 0xFB90u && (b & 0xF0F0u) == 0xF0F0u) return "sdiv/udiv";
   if ((a & 0xEF00u) == 0xEE00u && (b & 0x0E10u) == 0x0A00u && ((a & 0x00B0u) == 0x00A0u || (a & 0x00B0u) == 0x0090u)) return "vfma";
-  if ((a & 0xEF00u) == 0xEF00u || (a & 0xFF10u) == 0xF900u) return "NEON";
+  if (old != SURE && ((a & 0xEF00u) == 0xEF00u || (a & 0xFF10u) == 0xF900u)) return "NEON";
   return 0;
 }
 
@@ -34,7 +39,7 @@ static const char *arm_lacks(u32 w, int old)
   if (!old) return 0;
   if ((w >> 28) != 15 && (w & 0x0FD0F0F0u) == 0x0710F010u) return "sdiv/udiv";
   if ((w >> 28) != 15 && (w & 0x0F000E10u) == 0x0E000A00u && ((w & 0x00B00000u) == 0x00A00000u || (w & 0x00B00000u) == 0x00900000u)) return "vfma";
-  if ((w & 0xFE000000u) == 0xF2000000u || (w & 0xFF100000u) == 0xF4000000u) return "NEON";
+  if (old != SURE && ((w & 0xFE000000u) == 0xF2000000u || (w & 0xFF100000u) == 0xF4000000u)) return "NEON";
   return 0;
 }
 
@@ -198,4 +203,33 @@ const char *cpu_check(const char *dir, const char *view, char *err, u32 cap)
   if (pl_list(dir, cpu_one, &c) || c.bad) { if (!err[0]) st_copy(err, cap, "The app's programs could not be checked. It was not installed."); return err; }
   pl_log("cpu: %u program(s) checked for a %s, all instructions are there", c.programs, c.old ? "Cortex-A9" : "Cortex-A15");
   return 0;
+}
+
+/* the programs in an app folder that the unit starts by itself; 0: none of them has an instruction that this processor
+ * lacks for certain. One that cannot be read is let through: nothing is known against it, and somebody asked for it */
+const char *service_check(const char *dir, char *err, u32 cap)
+{
+  st_manifest *m = pl_alloc(sizeof *m);
+  char path[600];
+  const char *why, *bad = 0;
+  u32 n = 0, where = 0, i;
+  u8 *raw;
+  st_fmt(path, sizeof path, "%s\\ManifestFile.ini", dir);
+  raw = m && !g_st.any_cpu ? pl_read_all(path, &n, 65536) : 0;
+  if (raw) manifest_read(raw, n, m);
+  for (i = 0; raw && i < 4 && !bad; i++) {
+    u8 *program;
+    if (!m->service[i][0]) continue;
+    st_fmt(path, sizeof path, "%s\\%s", dir, m->service[i]);
+    program = pl_read_all(path, &n, PROGRAM_MAX);
+    why = program ? read_program(program, n, g_st.ihu != IHU_32 ? SURE : 0, &where) : "it could not be read";
+    pl_free(program);
+    if (!why) continue;
+    pl_log("cpu: %s, which starts with the unit: %s, at %x", m->service[i], why, where);
+    if (st_starts(why, "it ") || st_starts(why, "its ") || st_starts(why, "there is")) continue;
+    st_fmt(err, cap, "%s starts with the unit, and this IHU's processor cannot run it (%s). The unit could then restart again and again. Nothing was changed.", m->service[i], why);
+    bad = err;
+  }
+  pl_free(raw); pl_free(m);
+  return bad;
 }
