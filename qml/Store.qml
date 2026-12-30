@@ -493,7 +493,8 @@ Rectangle {
         var path = "/api/queue?apps=" + list.join(",")
         if (!installAsk) { act(path); return }
         ask("Update " + count(updates.length, "app") + "?", namesOf(updates, 8) + "\n\nThey are updated one after the other, from the repositories they came from. You can go on using Homebrew meanwhile.\n\n"
-            + "Apps run with full access to the head unit. Install only from sources you trust.", path, "", "", "/api/ask?what=install&on=0")
+            + "Apps run with full access to the head unit. Install only from sources you trust.\n\nAfter a yes, a tap is enough for other apps from there, until Homebrew starts again.", path, "", "", "/api/ask?what=install&on=0")
+        trusting = path
     }
     function outcomeOf(all) {
         var queue = all.filter(function (q) { return q.state !== "cancelled" })      // the user knows of those
