@@ -13,6 +13,11 @@
 static u32 g_shown;                                   /* number of the job g_st.job is about */
 static int g_net_used, g_net_wanted;
 static volatile int g_cancel;                         /* written under the lock */
+/* as the screen knows them (Store.qml, Phases.js), in the order of the enums in store.h */
+static const char *const KINDS[JOB_KINDS] = { "", "refresh", "install", "uninstall", "update", "selfupdate", "leave", "test" };
+static const char *const PHASES[PHASE_COUNT] = { "", "starting", "downloading", "reading", "verifying", "keeping", "unpacking", "checking the programs", "installing", "handing over", "removing", "checking for updates", "looking for branches", "allowing internet access", "done", "failed" };
+const char *job_kind_name(int kind) { return KINDS[kind]; }
+const char *job_phase_name(int phase) { return PHASES[phase]; }
 const char JOB_CANCELLED[] = "Cancelled. Nothing was changed.";
 
 int job_stopped(u32 job)
@@ -26,38 +31,39 @@ int job_busy(void)
 {
   int busy;
   pl_lock();
-  if (g_st.job.running && st_eq(g_st.job.kind, "refresh")) {
+  if (g_st.job.running && g_st.job.kind == JOB_REFRESH) {
     pl_log("job %u: stopped for something else", g_shown);
     if (!++g_shown) g_shown = 1;
     g_st.job.running = 0;
-    st_copy(g_st.job.phase, sizeof g_st.job.phase, "done");
+    g_st.job.phase = PH_DONE;
   }
   busy = g_st.job.running;
   pl_unlock();
   return busy;
 }
 
+int job_other(void) { int b; pl_lock(); b = g_st.job.running && g_st.job.kind != JOB_REFRESH; pl_unlock(); return b; }
 int job_waits(void) { int b; pl_lock(); b = g_st.job.running; pl_unlock(); return b; }
 
-u32 job_begin(const char *kind, const char *app)
+u32 job_begin(int kind, const char *app)
 {
   u32 job;
   pl_lock();
-  if (st_eq(kind, "refresh") ? g_st.job.running : job_busy()) { pl_unlock(); return 0; }
+  if (kind == JOB_REFRESH ? g_st.job.running : job_busy()) { pl_unlock(); return 0; }
   memset(&g_st.job, 0, sizeof g_st.job);
-  st_copy(g_st.job.kind, sizeof g_st.job.kind, kind);
+  g_st.job.kind = kind;
   st_copy(g_st.job.app, sizeof g_st.job.app, app);
-  st_copy(g_st.job.phase, sizeof g_st.job.phase, "starting");
+  g_st.job.phase = PH_STARTING;
   g_st.job.running = 1;
   g_cancel = 0;
   if (!++g_shown) g_shown = 1;
   job = g_shown;
-  pl_log("job %u: %s", job, kind);
+  pl_log("job %u: %s", job, job_kind_name(kind));
   pl_unlock();
   return job;
 }
 
-int job_start(const char *kind, void (*thread)(void *))
+int job_start(int kind, void (*thread)(void *))
 {
   u32 job = job_begin(kind, "");
   if (!job) return -1;
@@ -65,24 +71,24 @@ int job_start(const char *kind, void (*thread)(void *))
   return 0;
 }
 
-void job_phase(u32 job, const char *phase, u32 total)
+void job_phase(u32 job, int phase, u32 total)
 {
   pl_lock();
   if (job == g_shown) {
-    st_copy(g_st.job.phase, sizeof g_st.job.phase, phase);
+    g_st.job.phase = phase;
     g_st.job.done = 0;
     g_st.job.total = total;
   }
   pl_unlock();
-  pl_log("job %u: %s", job, phase);
+  pl_log("job %u: %s", job, job_phase_name(phase));
   if (g_st.slow) pl_sleep(900);
 }
 
 /* Only until all of it is downloaded: half an app must never be left on the unit */
 int job_may_cancel(void)
 {
-  return g_st.job.running && !g_cancel && (st_eq(g_st.job.kind, "update") || st_eq(g_st.job.kind, "install") || st_eq(g_st.job.kind, "selfupdate")) &&
-         (st_eq(g_st.job.phase, "starting") || st_eq(g_st.job.phase, "downloading"));
+  return g_st.job.running && !g_cancel && (g_st.job.kind == JOB_UPDATE || g_st.job.kind == JOB_INSTALL || g_st.job.kind == JOB_SELFUPDATE) &&
+         (g_st.job.phase == PH_STARTING || g_st.job.phase == PH_DOWNLOADING);
 }
 
 int job_cancel(void)
@@ -97,12 +103,12 @@ int job_cancel(void)
 
 int job_cancelled(void) { return g_cancel; }
 
-int job_past(u32 job, const char *phase)
+int job_past(u32 job, int phase)
 {
   int go;
   pl_lock();
   go = !g_cancel;
-  if (go && job == g_shown) st_copy(g_st.job.phase, sizeof g_st.job.phase, phase);      /* nobody can call it off in between */
+  if (go && job == g_shown) g_st.job.phase = phase;      /* nobody can call it off in between */
   pl_unlock();
   if (go) job_phase(job, phase, 0);
   return go;
@@ -113,7 +119,7 @@ void job_next(const char *app)
   g_cancel = 0;
   g_st.job.live = 0;
   g_st.job.done = g_st.job.total = 0;
-  st_copy(g_st.job.phase, sizeof g_st.job.phase, "starting");
+  g_st.job.phase = PH_STARTING;
   st_copy(g_st.job.app, sizeof g_st.job.app, app);
 }
 
@@ -136,7 +142,7 @@ void job_end(u32 job, const char *error)
   pl_lock();
   if (job == g_shown) {
     st_copy(g_st.job.error, sizeof g_st.job.error, error ? error : "");
-    st_copy(g_st.job.phase, sizeof g_st.job.phase, error ? "failed" : "done");
+    g_st.job.phase = error ? PH_FAILED : PH_DONE;
     g_st.job.running = 0;
   }
   pl_unlock();

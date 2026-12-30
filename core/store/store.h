@@ -60,9 +60,12 @@ typedef struct {
   int used;                   /* it is open right now (inuse.c) */
   int prev_looked; u32 prev_code; char prev[24]; /* the version before it, if that is kept (previous.c): 1 yes, 2 no */
 } st_inst;
+/* their names are in jobs.c */
+enum { JOB_NONE, JOB_REFRESH, JOB_INSTALL, JOB_UNINSTALL, JOB_UPDATE /* queue.c */, JOB_SELFUPDATE, JOB_LEAVE, JOB_TEST /* background.c */, JOB_KINDS };
+enum { PH_NONE, PH_STARTING, PH_DOWNLOADING, PH_READING, PH_VERIFYING, PH_KEEPING, PH_UNPACKING, PH_PROGRAMS, PH_INSTALLING, PH_HANDOVER, PH_REMOVING, PH_OWN_UPDATE, PH_BRANCHES, PH_ALLOWING, PH_DONE, PH_FAILED, PHASE_COUNT };
 typedef struct {
-  char kind[16];              /* "", "refresh", "install", "uninstall", "update" (queue.c), "selfupdate", "leave" */
-  char phase[24];             /* downloading, verifying, unpacking, installing, done, failed */
+  int kind;                   /* JOB_... */
+  int phase;                  /* PH_... */
   char app[64];
   char error[200];
   u32 done, total;            /* bytes for the current phase */

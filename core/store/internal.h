@@ -13,18 +13,21 @@ st_app *store_offer(const st_inst *s, int *own);               /* what the repos
                                                                   from (own: 1), whatever others list; without that one the newest counts. As in Store.qml: together */
 void own_icons(void);                                          /* the Store's own launcher icons, when missing or changed */
 
-/* jobs.c */
-u32 job_begin(const char *kind, const char *app);              /* its number; 0: another job is running. A refresh gives way */
-int job_start(const char *kind, void (*thread)(void *));       /* the same, and a thread that gets the number */
+/* jobs.c: kind is one of JOB_..., phase one of PH_... (store.h) */
+const char *job_kind_name(int kind);
+const char *job_phase_name(int phase);
+u32 job_begin(int kind, const char *app);              /* its number; 0: another job is running. A refresh gives way */
+int job_start(int kind, void (*thread)(void *));       /* the same, and a thread that gets the number */
 int job_busy(void);                                            /* is another job running than a refresh, which is stopped by this */
+int job_other(void);                                           /* the same, and the refresh goes on */
 int job_waits(void);                                           /* is any job running: what goes on beside them lets it go first */
 int job_stopped(u32 job);                                      /* a refresh: something else took its place */
-void job_phase(u32 job, const char *phase, u32 total);         /* these four do nothing for a job no longer shown */
+void job_phase(u32 job, int phase, u32 total);                 /* these four do nothing for a job no longer shown */
 void job_app(u32 job, const char *app);
 void job_done(u32 job, u32 bytes);
 extern const char JOB_CANCELLED[];                             /* why a job came to nothing that the user has called off */
 int job_cancelled(void);
-int job_past(u32 job, const char *phase);                      /* job_phase, from which on it is too late; 0: it was called off before */
+int job_past(u32 job, int phase);                              /* job_phase, from which on it is too late; 0: it was called off before */
 void job_next(const char *app);                                /* the same job goes on with another app; with the lock held */
 int job_may_cancel(void);                                      /* with the lock held */
 void job_end(u32 job, const char *error);                      /* 0: it went well */

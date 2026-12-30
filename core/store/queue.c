@@ -42,7 +42,7 @@ static void queue_thread(void *arg)
     repo = g_queue[i].repo; id = g_queue[i].id; code = g_queue[i].code; own = g_queue[i].own;
     job_next(g_queue[i].name);
     pl_unlock();
-    job_phase(job, "starting", 0);
+    job_phase(job, PH_STARTING, 0);
     why = own ? background_before(id, code, g_queue[i].name) : 0;      /* the name does not change while it runs */
     if (!why) why = install_listed(job, repo, id, err, sizeof err);
     if (own) background_after(id, code, why);
@@ -73,7 +73,7 @@ const char *queue_add(const char *list, int own)
   u32 n = 0, i, k;
   int running;
   pl_lock();
-  running = g_st.job.running && st_eq(g_st.job.kind, "update");
+  running = g_st.job.running && g_st.job.kind == JOB_UPDATE;
   while (!why) {
     entry *e = &more[n];
     if (n == MOST) { why = "Those are too many at once."; break; }
@@ -93,7 +93,7 @@ const char *queue_add(const char *list, int own)
   }
   if (!why && running && g_n + n > MOST) why = "Those are too many at once.";
   if (!why && n) {
-    if (!running && job_start("update", queue_thread)) why = "Another job is running.";       /* the thread waits for the lock */
+    if (!running && job_start(JOB_UPDATE, queue_thread)) why = "Another job is running.";       /* the thread waits for the lock */
     else {
       if (!running) g_n = 0;
       for (i = 0; i < n; i++) g_queue[g_n++] = more[i];

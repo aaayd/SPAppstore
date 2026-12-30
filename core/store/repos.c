@@ -361,7 +361,7 @@ static void check_update(old_list *olds)
   src = pl_alloc(sizeof *src);
   memset(&best, 0, sizeof best);
   if (list && src) {
-    job_phase(g_refresh, "checking for updates", 0);
+    job_phase(g_refresh, PH_OWN_UPDATE, 0);
     channel_url(src->url, sizeof src->url);
     n = read_index(ST_REPO_SELF, src, list, 0, olds);
     g_source_read |= src->loaded;
@@ -403,7 +403,7 @@ static void read_branches(u32 job, st_repo *repos, u32 nrepos, u32 edits)
   for (i = 0; i < nrepos && rc >= 0 && !stopped(); i++) {
     if (repos[i].off || !github_name(repos[i].url, 0, 0) || (!repos[i].loaded && !repos[i].picked)) continue;
     if (!g_all && repos[i].branches[0] && repos[i].branches_day == today) continue;
-    job_phase(job, "looking for branches", 0);
+    job_phase(job, PH_BRANCHES, 0);
     job_app(job, repos[i].name);
     rc = branches_read(&repos[i]);
     if (!rc) repos[i].branches_day = today;
@@ -450,7 +450,7 @@ static void refresh_thread(void *arg)
     for (i = 0; i < nrepos; i++) {
       if (repos[i].off) continue;
       page_first(stopped);
-      job_phase(g_refresh, "downloading", 0);
+      job_phase(g_refresh, PH_DOWNLOADING, 0);
       job_app(job, repos[i].url);
       st_copy(asked, sizeof asked, repos[i].url);
       nfound = read_index(i, &repos[i], found, nfound, olds);
@@ -467,7 +467,7 @@ static void refresh_thread(void *arg)
     }
     /* the unit's firewall turned the connections away: allow web access and try once more */
     if (attempt == 0 && pl_net_blocked() && !allow_active()) {
-      job_phase(g_refresh, "allowing internet access", 0);
+      job_phase(g_refresh, PH_ALLOWING, 0);
       if (allow_set(1) == 0) { pl_log("internet was blocked; added the firewall permit, trying again"); continue; }
     }
     break;
@@ -501,7 +501,7 @@ int store_start_refresh(int all)
 {
   int rc;
   pl_lock();
-  rc = job_start("refresh", refresh_thread);
+  rc = job_start(JOB_REFRESH, refresh_thread);
   if (!rc) g_all = all;
   pl_unlock();
   return rc;

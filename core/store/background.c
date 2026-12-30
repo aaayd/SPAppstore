@@ -379,14 +379,14 @@ static const char *rehearse(char *err, u32 cap)
   }
   pl_unlock();
   if (!app->id) { record("note ", "no app there that could be tried"); pl_free(app); return 0; }
-  while (!(job = job_begin("test", app->name))) { if (g_bg.stop || g_st.quit) { pl_free(app); return "it was stopped"; } pl_sleep(500); }
+  while (!(job = job_begin(JOB_TEST, app->name))) { if (g_bg.stop || g_st.quit) { pl_free(app); return "it was stopped"; } pl_sleep(500); }
   net_begin();
   why = get_package(job, app, &info, err, cap);
   net_end();
   data_path(dir, sizeof dir, "tmp\\stage\\app");
   if (!why) {
     char said[256];
-    job_phase(job, "checking the programs", 0);
+    job_phase(job, PH_PROGRAMS, 0);
     if (cpu_check(dir, info.view, said, sizeof said)) record("note ", said);      /* it would not be installed: that is what the check is for */
   }
   data_path(dir, sizeof dir, "tmp");
@@ -742,7 +742,7 @@ const char *background_set(int on)
   if (!allow_active()) return "Allow internet access first, in the settings.";
   for (running = 0; g_bg.running && running < 30; running++) pl_sleep(100);
   if (g_bg.running) return "The last run is just ending. Try again in a moment.";
-  if (job_waits() && !st_eq(g_st.job.kind, "refresh")) return "Wait for the current job to finish.";
+  if (job_other()) return "Wait for the current job to finish.";
   background_seen();
   SAY(note, "");
   g_bg.up = 0;

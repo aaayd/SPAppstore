@@ -32,10 +32,10 @@ static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errc
   st_fmt(path, sizeof path, "%s\\qml\\main.qml", stage_app);
   if (!pl_exists(path)) return "The update does not contain the Store's screen. Nothing was changed.";
   if (g_from != FROM_KEPT) {                          /* the installed one can be gone back to */
-    job_phase(job, "keeping", 0);
+    job_phase(job, PH_KEEPING, 0);
     if (previous_pack(ST_STORE_ID) || previous_commit(ST_STORE_ID, "Homebrew", ST_VERSION, ST_VERSION_CODE, "")) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
   }
-  job_phase(job, "installing", 0);
+  job_phase(job, PH_INSTALLING, 0);
   st_fmt(path, sizeof path, "%s\\app", dir);
   if (pl_mkdirs(dir) || pl_rename(stage_app, path)) { pl_rmtree(dir); return "The update could not be stored. Nothing was changed."; }
   st_fmt(path, sizeof path, "%s\\older", dir);          /* lets update.c and the screen's program put an older one in place */
@@ -76,7 +76,7 @@ static void selfupdate_thread(void *arg)
     data_path(staged, sizeof staged, "update\\app\\ManifestFile.ini");
     rc = (int)store_manifest_version(staged);
     data_path(staged, sizeof staged, "update\\app");
-    job_phase(job, "handing over", 0);
+    job_phase(job, PH_HANDOVER, 0);
     pl_sleep(1500);                                   /* time for the screen to say so */
     if (arbiter_install_self(staged, (u32)rc) == ARB_STUCK) res = "The unit started the update and has not finished. Restart the unit.";
   }
@@ -103,9 +103,9 @@ static void finish_thread(void *arg)
   int rc;
   (void)arg;
   pl_sleep(3000);                                     /* the screen sees the new version first */
-  for (i = 0; i < 90 && !(job = job_begin("selfupdate", "Homebrew")); i++) pl_sleep(1000);
+  for (i = 0; i < 90 && !(job = job_begin(JOB_SELFUPDATE, "Homebrew")); i++) pl_sleep(1000);
   if (!job) return;
-  job_phase(job, "handing over", 0);
+  job_phase(job, PH_HANDOVER, 0);
   notify_settle();
   background_handover();
   pl_sleep(2500);
@@ -133,7 +133,7 @@ int store_start_selfupdate(u32 version)
 {
   int rc;
   pl_lock();                                          /* the thread reads the number after this */
-  rc = job_start("selfupdate", selfupdate_thread);
+  rc = job_start(JOB_SELFUPDATE, selfupdate_thread);
   if (!rc) { g_version = version; g_from = 0; }
   pl_unlock();
   return rc;
@@ -144,7 +144,7 @@ int store_start_selfupdate_from(const st_app *app, int from)
 {
   int rc;
   pl_lock();
-  rc = job_start("selfupdate", selfupdate_thread);
+  rc = job_start(JOB_SELFUPDATE, selfupdate_thread);
   if (!rc) { g_app = *app; g_version = 0; g_from = from; }
   pl_unlock();
   return rc;

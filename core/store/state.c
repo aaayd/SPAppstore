@@ -34,8 +34,8 @@ void store_state_json(st_buf *b)
          ST_VERSION, ST_STORE_ID, (u32)g_st.roots, g_st.restart_needed ? "true" : "false", pl_free_mb(g_st.qt_root));
   sb_fmt(b, "\"job\":{\"running\":%s,\"live\":%s,\"done\":%u,\"total\":%u,\"kind\":", g_st.job.running ? "true" : "false", g_st.job.live ? "true" : "false",
          g_st.job.done, g_st.job.total);
-  sb_json(b, g_st.job.kind);
-  sb_str(b, ",\"phase\":"); sb_json(b, g_st.job.phase);
+  sb_json(b, job_kind_name(g_st.job.kind));
+  sb_str(b, ",\"phase\":"); sb_json(b, job_phase_name(g_st.job.phase));
   sb_str(b, ",\"app\":"); sb_json(b, g_st.job.app);
   sb_fmt(b, ",\"cancel\":%s", job_may_cancel() ? "true" : "false");
   sb_str(b, ",\"error\":"); sb_json(b, g_st.job.error);

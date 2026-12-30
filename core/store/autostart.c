@@ -170,9 +170,7 @@ void autostart_tick(void)
 {
   char path[300];
   if (g_state == 1 && pl_uptime() >= OPEN_MS) {
-    int busy;
-    pl_lock(); busy = g_st.job.running && !st_eq(g_st.job.kind, "refresh"); pl_unlock();
-    if (busy) return;
+    if (job_other()) return;
     g_state = 2;
     if (pl_thread(open_thread, 0)) g_state = 0;
   } else if (g_state == 3 && pl_ticks() - g_asked > SETTLE_MS) {
