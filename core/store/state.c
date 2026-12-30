@@ -57,6 +57,7 @@ void store_state_json(st_buf *b)
          g_st.update.size);
   sb_json(b, g_st.update.version);
   sb_str(b, ",\"error\":"); sb_json(b, g_st.update_error);
+  sb_fmt(b, ",\"offline\":%s", http_lost(g_st.update_error) ? "true" : "false");       /* that, and not what the server said */
   sb_fmt(b, ",\"newestCode\":%u,\"canBeta\":%s,\"channel\":", g_st.update_newest, channel_possible() ? "true" : "false");
   sb_json(b, g_st.channel);
   sb_str(b, ",\"channels\":[");
@@ -81,6 +82,7 @@ void store_state_json(st_buf *b)
     sb_str(b, ",\"label\":"); sb_json(b, label);
     sb_str(b, ",\"name\":"); sb_json(b, r->name);
     sb_str(b, ",\"error\":"); sb_json(b, r->error);
+    sb_fmt(b, ",\"offline\":%s", http_lost(r->error) ? "true" : "false");
     branch_of(r, label, sizeof label);
     sb_str(b, ",\"branch\":"); sb_json(b, label);
     sb_str(b, ",\"defaultBranch\":"); sb_json(b, r->default_branch);

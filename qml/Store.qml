@@ -267,10 +267,12 @@ Rectangle {
 
     // did the last look miss a repository or the update source for want of a connection
     function lookFailed(s) {
-        if (s.update && s.update.error && s.update.error.indexOf("Cannot reach") === 0) return true
-        for (var i = 0; i < s.repos.length; i++) if (!s.repos[i].loaded && s.repos[i].error.indexOf("Cannot reach") === 0) return true
+        if (s.update && offline(s.update)) return true
+        for (var i = 0; i < s.repos.length; i++) if (!s.repos[i].loaded && offline(s.repos[i])) return true
         return false
     }
+    // is it the network that it could not be read for; a service older than this screen only has the text
+    function offline(what) { return what.offline !== undefined ? what.offline : !!what.error && what.error.indexOf("Cannot reach") === 0 }
 
     function look() {
         lookAsked = true
@@ -664,7 +666,7 @@ Rectangle {
 
     // the message of a repository that could not be reached, "" when all is well
     function netError() {
-        for (var i = 0; i < repos.length; i++) if (!repos[i].loaded && repos[i].error.indexOf("Cannot reach") === 0) return repos[i].error
+        for (var i = 0; i < repos.length; i++) if (!repos[i].loaded && offline(repos[i])) return repos[i].error
         return ""
     }
 

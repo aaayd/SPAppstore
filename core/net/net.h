@@ -47,6 +47,8 @@ int http_get(const char *url, st_sink *sink, char *err, u32 errcap);  /* 0 ok */
  * tried again until the next call of this, and everything ends soon once stopped() says so. 0: back to normal. */
 void http_background(int (*stopped)(void));
 int http_stopped(void);
+int http_unreachable(const char *err);                /* the error says: the server was not reached at all */
+int http_lost(const char *err);                       /* the same, or the connection broke off: another try may get through */
 void http_cancel(int (*cancelled)(void));             /* the same for what the user waits for, and can call off: with the usual patience. 0: over */
 void http_close(void);                                /* the connection that is kept for the next request to the same server */
 int http_url_ok(const char *url);                     /* https://, or http:// when testing on a PC */

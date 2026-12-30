@@ -6,6 +6,7 @@
  * asked about each time, and goes the usual way (install.c). */
 #include "util/util.h"
 #include "platform/platform.h"
+#include "net/net.h"
 #include "store/store.h"
 #include "store/internal.h"
 
@@ -51,7 +52,7 @@ static void queue_thread(void *arg)
     g_queue[i].live = g_st.job.live;
     st_copy(g_queue[i].error, sizeof g_queue[i].error, g_queue[i].state == FAILED ? why : "");
     pl_log("queue: %u of %u, 0x%08X: %s", i + 1, g_n, id, why ? why : "done");
-    if (why && (st_starts(why, "Cannot reach") || st_starts(why, INSTALL_STUCK))) skip_rest();
+    if (why && (http_unreachable(why) || st_starts(why, INSTALL_STUCK))) skip_rest();
     pl_unlock();
   }
 }
