@@ -1,7 +1,7 @@
 # Translating Homebrew
 
-Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`: `de.json`, `ja.json`, `pl.json`, `ru.json`,
-`zh-Hans.json`, `zh-Hant.json`. A text that a file does not have is shown in English, so a file that is not complete works too.
+Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`, such as `de.json`: a new language is a new
+file there. A text that a file does not have is shown in English, so a file that is not complete works too.
 
 ## Which language is shown
 
@@ -29,9 +29,10 @@ choose one by hand. The choice is one small file on the unit, `data\language`.
   as a whole first and then sentence by sentence: one line for each sentence is enough.
 * `#1` is a number. `%1` is something that stays as it is, like the name of an app. `$1` is a text that is translated itself.
   Each has to be in the translation too; the order is free.
-* `plural`: the rule for words that change with the number. The translation is then a list: `pl` has three forms (1, 2-4, 5 and
-  more), and so has `ru`, where 21 goes with 1. Without a rule there are two, for 1 and for all others. Another rule is a line
-  in `form()` in `qml/Words.js`, and one in `FORMS` in `tools/translations.py`.
+* `plural`: the rule for words that change with the number, whose translation is then a list. Without it there are two forms: for 1,
+  and for all others. A language that needs more says which number goes with which form: a regular expression for each form but the
+  last, which is for all numbers that fit none. Lithuanian has `["(^|[^1])1$", "(^|[^1])[2-9]$"]`: 1 and 21 but not 11, then 2-9 and
+  22-29, then 10-20 and 30. `"pl"` and `"ru"` are two such rules that Homebrew knows by name.
 * `join`: what goes between two sentences, `""` for Chinese. Without it: a space.
 
 ## What is missing
