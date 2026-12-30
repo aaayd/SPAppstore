@@ -131,14 +131,13 @@ void autostart_load(void)
 /* id 0 = no app; 0, or why not */
 const char *autostart_set(u32 id)
 {
+  const char *why;
   char path[300], text[16];
   id_path(path, sizeof path);
   if (id && background_stick()) return "Homebrew's recovery stick is plugged in: nothing of Homebrew starts by itself now. Take it out first.";
   if (id && !store_installed(id)) return "Only apps installed by the Store can start with the car.";
-  if (id) {
-    st_fmt(text, sizeof text, "0x%08X", id);
-    if (pl_write_all(path, text, st_len(text))) return "The choice could not be saved.";
-  } else if (pl_exists(path) && pl_delete(path)) return "The choice could not be saved.";
+  st_fmt(text, sizeof text, "0x%08X", id);
+  if ((why = keep_choice("autostart", id ? text : 0)) != 0) return why;
   if (boot_sync() && id) {                            /* turned off, it is tried again when the service starts */
     pl_delete(path);
     boot_sync();

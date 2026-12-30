@@ -4,6 +4,8 @@
 
 /* saved.c */
 void data_path(char *out, u32 cap, const char *name);          /* a file in the Store's data folder */
+const char *keep_choice(const char *name, const char *text);   /* what the user chose, as a file there; text 0: no such file, which is how it is as shipped. 0, or why not */
+int kept_choice(const char *name);                             /* is there one */
 void app_root(char *out, u32 cap, u32 id);
 void icon_path(char *out, u32 cap, const char *kind, u32 id);  /* kind: "APPICON" or "OTAICON" */
 void save_repos(void);

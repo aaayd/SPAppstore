@@ -96,8 +96,7 @@ void auto_load(void)
 {
   char path[300], line[160], url[300], name[200], *t, *p;
   u32 size = 0, n;
-  data_path(path, sizeof path, "auto-add");
-  g_st.auto_add = pl_exists(path);
+  g_st.auto_add = kept_choice("auto-add");
   data_path(path, sizeof path, "auto-repos.txt");
   t = pl_read_all(path, &size, 64u * 1024u);
   for (p = t; p && *p; ) {
@@ -170,9 +169,8 @@ void auto_look(void)
 
 const char *auto_set(int on)
 {
-  char path[300];
-  data_path(path, sizeof path, "auto-add");
-  if (on ? pl_write_all(path, "1", 1) : pl_exists(path) && pl_delete(path)) return "The choice could not be saved.";
+  const char *why = keep_choice("auto-add", on ? "1" : 0);
+  if (why) return why;
   pl_lock(); g_st.auto_add = on; pl_unlock();
   pl_log("adds repositories by itself: %s", on ? "yes" : "no");
   auto_look();

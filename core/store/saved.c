@@ -8,6 +8,18 @@
 st_state g_st;
 
 void data_path(char *out, u32 cap, const char *name) { st_fmt(out, cap, "%s\\%s", g_st.data_dir, name); }
+const char *keep_choice(const char *name, const char *text)
+{
+  char path[300];
+  data_path(path, sizeof path, name);
+  return (text ? pl_write_all(path, text, st_len(text)) : pl_exists(path) && pl_delete(path)) ? "The choice could not be saved." : 0;
+}
+int kept_choice(const char *name)
+{
+  char path[300];
+  data_path(path, sizeof path, name);
+  return pl_exists(path);
+}
 void app_root(char *out, u32 cap, u32 id) { st_fmt(out, cap, "%s\\0x%08X", g_st.qt_root, id); }
 void icon_path(char *out, u32 cap, const char *kind, u32 id)
 {

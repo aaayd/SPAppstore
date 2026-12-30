@@ -294,11 +294,12 @@ static void now(void)
  * service can end, and then it would come again every time. An answer that is there already stays */
 const char *telemetry_asked(void)
 {
+  const char *why;
   int before;
   if (!there()) return "This build sends no reports.";
   pl_lock(); before = g_asked; pl_unlock();
   if (before) return 0;
-  if (put("telemetry", "0")) { pl_log("hardware report: that the user was asked could not be saved"); return "The choice could not be saved."; }
+  if ((why = keep_choice("telemetry", "0")) != 0) { pl_log("hardware report: that the user was asked could not be saved"); return why; }
   pl_lock(); g_asked = 1; pl_unlock();
   pl_log("hardware report: the user is asked");
   return 0;
@@ -306,8 +307,9 @@ const char *telemetry_asked(void)
 
 const char *telemetry_set(int on)
 {
+  const char *why;
   if (!there()) return "This build sends no reports.";
-  if (put("telemetry", on ? "1" : "0")) return "The choice could not be saved.";
+  if ((why = keep_choice("telemetry", on ? "1" : "0")) != 0) return why;
   pl_lock();
   g_asked = 1; g_agreed = on;
   if (!on) g_again = g_waiting = 0;

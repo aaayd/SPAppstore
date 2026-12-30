@@ -144,11 +144,11 @@ void logs_load(void)
 
 const char *logs_keep(u32 days)
 {
-  char path[300], text[16];
+  const char *why;
+  char text[16];
   if (days > DAYS_MOST) return "That is too long.";
-  data_path(path, sizeof path, "log-days.txt");
   st_fmt(text, sizeof text, "%u", days);
-  if (pl_write_all(path, text, st_len(text))) return "The choice could not be saved.";
+  if ((why = keep_choice("log-days.txt", text)) != 0) return why;
   pl_lock(); g_st.log_days = days; pl_unlock();
   pl_log("logs: kept for %u days (0: always)", days);
   clean_start();

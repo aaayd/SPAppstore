@@ -481,7 +481,8 @@ void notify_off(const char *why)
 
 const char *notify_set(const char *what, int on)
 {
-  char path[300], num[12];
+  const char *why;
+  char num[12];
   u32 i, off;
   for (i = 0; i < NKINDS && !st_eq(what, KINDS[i].name); i++) {}
   if (i == NKINDS) return "There is no such notification.";
@@ -489,9 +490,8 @@ const char *notify_set(const char *what, int on)
   pl_lock();
   off = on ? g_off & ~KINDS[i].bit : g_off | KINDS[i].bit;
   pl_unlock();
-  data_path(path, sizeof path, "notify-off");
   st_fmt(num, sizeof num, "%u", off);
-  if (off ? pl_write_all(path, num, st_len(num)) : pl_exists(path) && pl_delete(path)) return "The choice could not be saved.";
+  if ((why = keep_choice("notify-off", off ? num : 0)) != 0) return why;
   pl_lock();
   g_off = off;
   g_why[0] = 0;
@@ -505,11 +505,12 @@ const char *notify_set(const char *what, int on)
 const char *notify_duration(u32 step)
 {
   static const char *const NAME[] = { "Short", "Medium", "Long", "Extra long" };
-  char path[300], text[64], num = (char)('0' + step);
+  const char *why;
+  char text[64], num[12];
   if (step > NOTICE_LONGEST) return "There is no such duration.";
   if (rescued()) return "Homebrew's recovery stick is plugged in. Take it out first.";
-  data_path(path, sizeof path, "notify-duration");
-  if (pl_write_all(path, &num, 1)) return "The choice could not be saved.";
+  st_fmt(num, sizeof num, "%u", step);
+  if ((why = keep_choice("notify-duration", num)) != 0) return why;
   pl_lock(); g_duration = step; pl_unlock();
   pl_log("notifications: duration %u", step);
   st_fmt(text, sizeof text, "%s: this is how long they stay.", NAME[step]);
