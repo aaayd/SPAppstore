@@ -377,7 +377,8 @@ Rectangle {
     }
     function filterInstalled(on) { tab = on ? "installed" : "apps" }
     function updateOf(item) {                     // what the repositories have for one that is installed, if that is newer; or null
-        for (var i = 0; i < offers.length; i++) if (parseInt(offers[i].app.id) === parseInt(item.id) && offers[i].app.state === "update" && offers[i].app.supported !== false) return offers[i]
+        var list = offersBy[idKey(item.id)] || []
+        for (var i = 0; i < list.length; i++) if (list[i].app.state === "update" && list[i].app.supported !== false) return list[i]
         return null
     }
 
@@ -412,14 +413,28 @@ Rectangle {
         }
         return text
     }
-    function installedItem(id) { for (var i = 0; i < installed.length; i++) if (installed[i].id === id) return installed[i]; return null }
-    function sourceOf(item) {                     // another branch of it counts too, where the one it came from is not in the list
-        var near = -1, was = item.repoLabel ? item.repoLabel.split("@")[0].toLowerCase() : ""
+    // The lists by what is looked for in them: each row asks several times whenever anything changes. By the number of the ID, as text
+    property var installedBy: { var by = {}; for (var i = 0; i < installed.length; i++) by[idKey(installed[i].id)] = installed[i]; return by }
+    property var offersBy: { var by = {}; for (var i = 0; i < offers.length; i++) { var k = idKey(offers[i].app.id); if (by[k]) by[k].push(offers[i]); else by[k] = [offers[i]] } return by }
+    property var queuedBy: {                      // only those that are on their way: of these there is one for each ID
+        var by = {}
+        for (var i = 0; updating && i < st.queue.length; i++) if (st.queue[i].state === "waiting" || st.queue[i].state === "running") by[idKey(st.queue[i].id)] = st.queue[i]
+        return by
+    }
+    property var reposBy: {                       // the first at an address, and the first with a name, on whichever branch
+        var by = { "url": {}, "name": {} }
         for (var i = 0; i < repos.length; i++) {
-            if (repos[i].url === item.repo) return i
-            if (near < 0 && was !== "" && repoText(repos[i]).split("@")[0].toLowerCase() === was) near = i
+            var name = repoText(repos[i]).split("@")[0].toLowerCase()
+            if (by.url[repos[i].url] === undefined) by.url[repos[i].url] = i
+            if (by.name[name] === undefined) by.name[name] = i
         }
-        return near
+        return by
+    }
+    function idKey(id) { return "" + parseInt(id) }
+    function installedItem(id) { return installedBy[idKey(id)] || null }
+    function sourceOf(item) {                     // another branch of it counts too, where the one it came from is not in the list
+        var at = reposBy.url[item.repo], near = item.repoLabel ? reposBy.name[item.repoLabel.split("@")[0].toLowerCase()] : undefined
+        return at !== undefined ? at : near !== undefined ? near : -1
     }
     // several repositories could give it, and none of them is the one it came from
     function hasToChoose(offer) {
@@ -448,13 +463,8 @@ Rectangle {
     }
     function running() { for (var i = 0; updating && i < st.queue.length; i++) if (st.queue[i].state === "running") return st.queue[i]; return null }
     function queuedAs(app) {
-        if (!updating) return null
-        for (var i = 0; i < st.queue.length; i++) {
-            var q = st.queue[i]
-            // from whichever repository: the user may have chosen another one than the list shows first
-            if (parseInt(q.id) === parseInt(app.id) && (q.repo === app.repo || q.name.toLowerCase() === app.name.toLowerCase()) && (q.state === "waiting" || q.state === "running")) return q
-        }
-        return null
+        var q = queuedBy[idKey(app.id)]           // from whichever repository: the user may have chosen another one than the list shows first
+        return q && (q.repo === app.repo || q.name.toLowerCase() === app.name.toLowerCase()) ? q : null
     }
     // those that need no question of their own: from the repository they came from, or the only one, and made for this IHU
     function updatesIn(list) {
@@ -532,10 +542,10 @@ Rectangle {
     // the versions of an installed app: the one listed now, and the older ones. The repository it came from counts;
     // where that lists it no more, any other that does.
     function versionsOf(item) {
-        var from = null
-        for (var i = 0; i < apps.length; i++) {
-            var a = apps[i], r = repos[a.repo]
-            if (a.id === item.id && a.state !== "conflict" && a.versions && a.versions.length > 0 && (!from || (r && r.url === item.repo))) from = a
+        var from = null, same = offersBy[idKey(item.id)], all = same ? same[0].all : []
+        for (var i = 0; i < all.length; i++) {
+            var a = all[i], r = repos[a.repo]
+            if (a.state !== "conflict" && a.versions && a.versions.length > 0 && (!from || (r && r.url === item.repo))) from = a
         }
         var kept = keptOf(item.previous, item.id)
         if (!from) return kept.length === 0 ? null : { "name": item.name, "code": item.versionCode, "self": false, "path": "",
@@ -686,7 +696,8 @@ Rectangle {
         return out
     }
     function listedAs(item) {                     // what the repositories list for one that is installed, or null
-        for (var i = 0; i < offers.length; i++) if (parseInt(offers[i].app.id) === parseInt(item.id) && offers[i].app.state !== "conflict") return offers[i].app
+        var list = offersBy[idKey(item.id)] || []
+        for (var i = 0; i < list.length; i++) if (list[i].app.state !== "conflict") return list[i].app
         return null
     }
 
