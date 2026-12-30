@@ -12,6 +12,8 @@ Item {
     property int safeHeight: 0
     property int touchY: 0
     property int layoutState: 0
+    property int there: 0
+    property int total: 0                                // the files of the screen, as main.cpp counts them
     signal fullScreenAsked()
 
     property string version: "$VERSION"
@@ -47,6 +49,14 @@ Item {
             objectName: "page"
             y: 40; spacing: 20; width: parent.width
             Text { width: parent.width; wrapMode: Text.WordWrap; text: plane.tr("Homebrew is not completely installed"); color: "#e3e3e3"; font.pixelSize: 36 }
+            Rectangle {
+                visible: plane.total > 0; width: parent.width; height: 12; radius: 6; color: "#444746"
+                Rectangle { height: 12; radius: 6; color: "#a8c7fa"; width: plane.total > 0 ? parent.width * plane.there / plane.total : 0 }
+            }
+            Text {
+                visible: plane.total > 0; width: parent.width; wrapMode: Text.WordWrap; color: "#e3e3e3"; font.pixelSize: 26
+                text: plane.tr("%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.").replace("%1", plane.there).replace("%2", plane.total)
+            }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; color: "#c4c7c5"; font.pixelSize: 26
                 text: plane.tr("Some of its files are missing. The installation was probably interrupted before its end. To put it right:")

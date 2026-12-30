@@ -28,6 +28,76 @@ static bool unfinished(wchar_t *path)
   return ok;
 }
 
+/* Counts the files of the screen while that page is shown, so that one sees whether the car is still at it. When all are there, as
+ * long as they have to be, it opens the screen itself */
+#define SCREEN_FILE_COUNT ((int)(sizeof SCREEN_FILES / sizeof SCREEN_FILES[0]))
+static void show_screen(StoreShell *shell, QQuickView *view, const wchar_t *dir);
+
+class Progress : public QObject {
+public:
+  Progress(StoreShell *s, QQuickView *v, const wchar_t *d, bool opens) : QObject(0), shell(s), view(v), dir(d), there(0), full(0), timer(0), opens(opens) { for (int i = 0; i < SCREEN_FILE_COUNT; i++) had[i] = false; }
+  const QMetaObject *metaObject() const override { return qobject_meta_import; }
+  void start() { look(); timer = startTimer(2000, Qt::CoarseTimer); }
+protected:
+  void timerEvent(QTimerEvent *) override
+  {
+    look();
+    if (there < SCREEN_FILE_COUNT || ++full < 2) return;                   /* and a moment later still */
+    killTimer(timer);
+    ihu_log(L"[store] all %d files of the screen are there now", there);
+    if (opens) show_screen(shell, view, dir);
+  }
+private:
+  void look()
+  {
+    int before = there;
+    for (int i = 0; i < SCREEN_FILE_COUNT; i++) {
+      wchar_t path[400];
+      if (had[i]) continue;
+      wsprintfW(path, L"%s%s", dir, SCREEN_FILES[i].name);
+      HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+      if (h == INVALID_HANDLE_VALUE) continue;
+      had[i] = GetFileSize(h, 0) == SCREEN_FILES[i].size;
+      CloseHandle(h);
+      if (had[i]) there++;
+    }
+    if (there != before) ihu_log(L"[store] %d of %d files of the screen are there", there, SCREEN_FILE_COUNT);
+    QObject *root = reinterpret_cast<QObject *>(view->rootObject());
+    if (!root) return;
+    root->setProperty("total", QVariant(SCREEN_FILE_COUNT));
+    root->setProperty("there", QVariant(there));
+  }
+  StoreShell *shell;
+  QQuickView *view;
+  const wchar_t *dir;
+  int there, full, timer;
+  bool opens, had[SCREEN_FILE_COUNT];
+};
+
+/* main.qml; if this unit's Qt lacks something it uses, the plain screen: never just a black tile. And if that is missing, the page above */
+static void show_screen(StoreShell *shell, QQuickView *view, const wchar_t *dir)
+{
+  wchar_t path[320];
+  bool page = false, tried = false;
+  wsprintfW(path, L"%sqml\\main.qml", dir);
+  if (!ihu_file_exists(path)) {                            /* the unit writes it as one of the last: the installation did not get to its end */
+    ihu_log(L"[store] %s is missing", path);
+    page = unfinished(path);
+  }
+  ihu_log(L"[store] QML: %s", path);
+  view->setSource(QUrl::fromLocalFile(qs(path)));
+  if (!view->rootObject()) {
+    ihu_log(L"[store] main.qml cannot be loaded (see above): the plain screen instead");
+    tried = true;
+    wsprintfW(path, L"%sqml\\Rescue.qml", dir);
+    if (!ihu_file_exists(path)) page = unfinished(path);
+    view->setSource(QUrl::fromLocalFile(qs(path)));
+  }
+  shell_qml_loaded(shell);
+  /* Qt remembers what it could not load: then it takes a new start of the program */
+  if (page) (new (ihu_alloc(sizeof(Progress) + 64)) Progress(shell, view, dir, !tried))->start();
+}
+
 /* Qt's own warnings, QML errors among them, go to the log too */
 static void on_qt_message(QtMsgType type, const QMessageLogContext &, const QString &text)
 {
@@ -92,13 +162,6 @@ extern "C" int ihu_main(void)
 
   wchar_t qdir[300];
   wsprintfW(qdir, L"%sqml", dir);
-  wsprintfW(path, L"%s\\main.qml", qdir);
-  if (!ihu_file_exists(path)) {                            /* the unit writes it as one of the last: the installation did not get to its end */
-    ihu_log(L"[store] %s is missing", path);
-    if (!unfinished(path)) return 2;
-  }
-  ihu_log(L"[store] QML: %s", path);
-
   /* Qt objects live for the whole process: allocated generously, never freed */
   qInstallMessageHandler(on_qt_message);
   new (ihu_alloc(1024)) QGuiApplication(args.argc, args.argv, 0x050100);
@@ -117,14 +180,7 @@ extern "C" int ihu_main(void)
 
   StoreShell *shell = shell_start(view);
   bool permits = permit_start(view->engine());             /* before the QML asks the service for anything */
-  view->setSource(QUrl::fromLocalFile(qs(path)));
-  if (!view->rootObject()) {                               /* this unit's Qt lacks something it uses: never just a black tile */
-    ihu_log(L"[store] main.qml cannot be loaded (see above): the plain screen instead");
-    wsprintfW(path, L"%s\\Rescue.qml", qdir);
-    if (!ihu_file_exists(path)) unfinished(path);
-    view->setSource(QUrl::fromLocalFile(qs(path)));
-  }
-  shell_qml_loaded(shell);
+  show_screen(shell, view, dir);
   ihu_log(L"[store] entering the event loop");
   int rc = QGuiApplication::exec();
   if (permits) permit_stop();

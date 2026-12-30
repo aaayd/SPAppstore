@@ -221,6 +221,9 @@ def main():
     if root:
         for k, v in (("safeX", 8), ("safeY", 320), ("safeWidth", 748), ("safeHeight", 576)):
             root.setProperty(k, v)
+        if any("110" in i.property("text") for i in all_texts(root)):
+            bad.append("files are counted before main.cpp says so")
+        root.setProperty("total", 118); root.setProperty("there", 110)
         plain.show()
         titles = set()
         for lang in [""] + langs:
@@ -230,8 +233,8 @@ def main():
             titles.add(drawn[0].property("text"))
             said = " ".join(i.property("text") for i in drawn)
             page_height, area = root.findChild(QQuickItem, "page").height(), root.findChild(QQuickItem, "page").parentItem().parentItem()
-            for wrong, what in (("%" in said or "Homebrew_v%s_update.vbf" % build.version()[0] not in said, "a placeholder is left"), (any(i.property("contentWidth") > i.width() + 1 for i in drawn), "a text is too wide"),
-                                (not 300 < page_height < 2 * 576, "%d high" % page_height), (area.property("contentHeight") < page_height + 40, "its end cannot be scrolled to")):
+            for wrong, what in (("%" in said or "Homebrew_v%s_update.vbf" % build.version()[0] not in said, "a placeholder is left"), ("110" not in said or "118" not in said, "how far it is"), (any(i.property("contentWidth") > i.width() + 1 for i in drawn), "a text is too wide"),
+                                (not 300 < page_height < 3 * 576, "%d high" % page_height), (area.property("contentHeight") < page_height + 40, "its end cannot be scrolled to")):
                 if wrong:
                     bad.append((lang, what))
             if len(sys.argv) > 1:

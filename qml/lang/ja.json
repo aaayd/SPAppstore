@@ -3,6 +3,14 @@
  "join": "",
  "words": {
   "Apps": "アプリ",
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%2個中%1個のファイルがあります。この数が増えている間は、まだインストール中です。そのままお待ちください。完了するとHomebrewが自動的に開きます。",
+  "Homebrew is not completely installed": "Homebrewのインストールが完了していません",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "一部のファイルがありません。インストールが途中で中断された可能性があります。次の手順で修復できます。",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "パソコンで、USBメモリ（FAT32）に次のファイルだけを入れます：%1（より新しいバージョンのファイルでもかまいません）。入手先：%2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "USBメモリを挿し、アップデートを承認します。上の通知が消えていても、画面を下に引いて、インストール中のものがなくなるまで待ってください。",
+  "Leave the stick in, lock the car and wait 10 minutes.": "USBメモリを挿したまま車をロックし、10分待ちます。",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Homebrewを開いて1分待ちます。まだこの画面が表示される場合は、もう一度10分間車をロックしてから開き直してください。",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Homebrewをアンインストールしないでください。その後、同じバージョンを車が受け付けなくなることがあります。",
   "Installed": "インストール済み",
   "Repositories": "リポジトリ",
   "Settings": "設定",
@@ -689,13 +697,6 @@
   "Nothing was removed.": "何も削除されませんでした。",
   "This app is not listed any more.": "このアプリはもう一覧にありません。",
   "It is not on its way any more.": "すでに処理待ちではありません。",
-  "It is downloaded, and being installed already.": "ダウンロードが完了し、すでにインストールが始まっています。",
-  "Homebrew is not completely installed": "Homebrewのインストールが完了していません",
-  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "一部のファイルがありません。インストールが途中で中断された可能性があります。次の手順で修復できます。",
-  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "パソコンで、USBメモリ（FAT32）に次のファイルだけを入れます：%1（より新しいバージョンのファイルでもかまいません）。入手先：%2",
-  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "USBメモリを挿し、アップデートを承認します。上の通知が消えていても、画面を下に引いて、インストール中のものがなくなるまで待ってください。",
-  "Leave the stick in, lock the car and wait 10 minutes.": "USBメモリを挿したまま車をロックし、10分待ちます。",
-  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Homebrewを開いて1分待ちます。まだこの画面が表示される場合は、もう一度10分間車をロックしてから開き直してください。",
-  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Homebrewをアンインストールしないでください。その後、同じバージョンを車が受け付けなくなることがあります。"
+  "It is downloaded, and being installed already.": "ダウンロードが完了し、すでにインストールが始まっています。"
  }
 }

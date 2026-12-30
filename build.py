@@ -138,7 +138,10 @@ def unfinished_text():
 def unfinished_page(out):
     """the same as a header; only touched when it changes"""
     path = os.path.join(out, "unfinished.h")
-    text = "static const char UNFINISHED[] =\n%s;\n" % "\n".join('  "%s\\n"' % l.replace("\\", "\\\\").replace('"', '\\"') for l in unfinished_text().splitlines())
+    files = sorted((os.path.relpath(os.path.join(r, f), HERE).replace("/", "\\"), os.path.getsize(os.path.join(r, f))) for r, _, fs in os.walk(os.path.join(HERE, "qml")) for f in fs if not f.startswith("."))
+    text = "/* the files of the screen, from the app's folder on, and their sizes */\nstatic const struct { const wchar_t *name; unsigned size; } SCREEN_FILES[] = {\n%s\n};\n" % ",\n".join(
+        '  {L"%s", %d}' % (f.replace("\\", "\\\\"), size) for f, size in files)
+    text += "static const char UNFINISHED[] =\n%s;\n" % "\n".join('  "%s\\n"' % l.replace("\\", "\\\\").replace('"', '\\"') for l in unfinished_text().splitlines())
     os.makedirs(out, exist_ok=True)
     if not os.path.isfile(path) or open(path).read() != text:
         open(path, "w").write(text)
