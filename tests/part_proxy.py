@@ -151,6 +151,7 @@ def run(certs):
             r = job("/api/refresh")["repos"][1]
             check("proxy TLS still rejects certificates for " + host, "TLS through the HTTP proxy failed" in r["error"] and error in r["error"], r)
             api("/api/repo/remove?index=1", post=True)
+        check("the installed version was looked into for a picture, too", picture_known(checksum))
         set_proxy(0)
         at = len(proxy.requests)
         r = refresh()
