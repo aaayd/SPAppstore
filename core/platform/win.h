@@ -19,6 +19,5 @@ typedef struct { WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, 
 #endif
 
 int wpath(const char *p, wchar_t *out, u32 cap);      /* device path (UTF-8) -> wide path; 0 if it does not fit */
-int parse_ip(const char *s, u32 *out);                /* "1.2.3.4", in network order; 0 if it is not one */
 void bind_internet(int s, u32 target);                /* binds a socket to the adapter that reaches the internet */
 int add_host_route(u32 dest);                         /* a route to one address through the phone; 0 ok */

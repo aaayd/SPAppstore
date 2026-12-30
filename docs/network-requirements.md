@@ -15,6 +15,46 @@ connection (198.18.34.1, gateway 198.18.32.1). Background: [internet.md](interne
 
 No proxy, socket bind, added route or login is needed on this route.
 
+## HTTP CONNECT on a phone hotspot
+
+In **Settings**, enter **Proxy host** (a hostname or IPv4 address) and **Proxy port**, then turn on
+**HTTP proxy** and refresh the repositories. Homebrew registers the proxy host through the existing
+network permit using the configured proxy port. The proxy must accept unauthenticated
+HTTP CONNECT requests. Homebrew sends the
+destination hostname and port in CONNECT, then checks the destination certificate and hostname over
+TLS inside the tunnel. Redirects to other hosts open their own tunnels and package downloads retain
+their SHA-256 check. A proxy failure is shown in the repository or download error.
+
+The existing firewall permits cover TCP 443 and UDP 53. Homebrew relies on the unit's network framework
+to authorize the proxy connection. A connect error of 10013 means the unit denied that socket. To check
+hotspot reachability, connect a computer to the same hotspot and use the host and port shown by the
+HTTP proxy application.
+
+```sh
+curl --fail --show-error --verbose --max-time 20 --noproxy '' \
+  --proxy 'http://PROXY_HOST:PROXY_PORT' https://raw.githubusercontent.com/aaayd/SPAppstore-Repo/main/spappstore.json
+```
+
+Look for a successful CONNECT followed by a successful TLS handshake and the index. Repeat the refresh
+and a package download in Homebrew while parked. If the computer succeeds and the IHU fails, record the IHU
+version, proxy port and connection error from the service log.
+
+A computer on the same hotspot reached the HTTP proxy on port 8899, received CONNECT 200 and
+downloaded the GitHub repository index over TLS 1.2 with certificate validation enabled. On an IHU 3.2
+running Homebrew 1.2.4, StreamCore accepted the registration request for that proxy and gave no status
+callback. The TCP connection repeatedly failed with 10013 before CONNECT, with the existing TCP 443
+and UDP 53 permits active. This result is for port 8899 on that unit.
+
+A later export from that IHU shows direct lookups for both `github.com` and `raw.githubusercontent.com`
+failing with 11001, before TCP. With the proxy on port 443, TCP initially timed out or
+was refused with 10061. A later refresh using the same proxy endpoint checked for Homebrew updates and
+read an index with ten apps from `aaayd/SPAppstore-Repo`. An uninstall interrupted that refresh before
+the results were saved.
+
+On the same IHU 3.2, Homebrew 1.6.0 completed a refresh through the proxy on port 443, then
+downloaded and verified Android Auto+ 3.6.0. We recommend port 443 based on this test. Other ports
+may fail to connect on some units.
+
 ## 1. Register the host (view process, main thread)
 
 `LoadLibraryW(L"QtVictoriaIF.dll")`, then `GetProcAddressW`:

@@ -1,7 +1,7 @@
 /* permit_view.h - the view's side of the network permit (core/net/permit.h says what it is for).
  *
  * Calls the unit's network framework in this order and with these arguments (docs/internet.md):
- *   SetOnEventCallback(callback, 100), RequestStreamConnection("https://<host>:443/", 1, 0, ""),
+ *   SetOnEventCallback(callback, 100), RequestStreamConnection("https://<host>:<port>/", 1, 0, ""),
  *   RequestStreamControl(0); then status 0 in the callback, or two seconds without any, is a grant.
  *   Giving it back: RequestStreamControl(1), SetOffEventCallback().
  * tick() must run on the thread that made the application object. The framework's calls come in
@@ -84,7 +84,17 @@ private:
     char url[300];
     unsigned n = put(url, 0, "https://");
     n = put(url, n, host);
-    n = put(url, n, ":443/");
+    unsigned port = block->port ? block->port : 443;
+    char digits[6];
+    unsigned at = sizeof digits - 1;
+    digits[at] = 0;
+    do {
+      digits[--at] = (char)('0' + port % 10);
+      port /= 10;
+    } while (port && at);
+    n = put(url, n, ":");
+    n = put(url, n, digits + at);
+    n = put(url, n, "/");
     stream_text u = { url, n }, none = { "", 0 };
     int r = calls->connect(core, &u, 1, 0, &none);       /* 1: accepted */
     log("RequestStreamConnection", url, r);

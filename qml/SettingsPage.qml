@@ -10,6 +10,9 @@ Rectangle {
     property real u: store.u
     property var s: store.st ? store.st : ({})
     property var tells: store.notify ? store.notify : ({})
+    property var proxy: s.proxy || ({})
+    property bool proxySaving: false
+    property string proxyPortHint: "We recommend port 443. Other ports may not work."
     property string before: ""                    // what the page below said already: no news here
 
     visible: false
@@ -23,6 +26,20 @@ Rectangle {
     function close() { way.close() }
     Unfold { id: way; page: settings }
     function flip(on, path) { store.act(path + "on=" + (on ? "0" : "1")) }
+    function saveProxy(on, host, port, editing) {
+        before = ""
+        store.notice = ""
+        proxySaving = true
+        store.request("POST", "/api/proxy?on=" + (on ? "1" : "0") + "&host=" + encodeURIComponent(host)
+                      + "&port=" + encodeURIComponent(port), function (r) {
+            if (!r || !r.ok) {
+                proxySaving = false
+                var error = r ? r.error : "The Store service did not answer."
+                if (editing && settings.visible) proxyKeys.refuse(error)
+                else store.notice = error
+            } else store.poll(function () { proxySaving = false })
+        })
+    }
 
     MouseArea { anchors.fill: parent }            // nothing gets through to what is below
     Rectangle {                                   // the button, that becomes the page
@@ -213,6 +230,35 @@ Rectangle {
                     }
                     SettingGroup {
                         opacity: way.part(5)
+                        u: settings.u; title: "Network"
+                        visible: settings.s.proxy !== undefined
+                        SettingRow {
+                            objectName: "proxySwitch"
+                            u: settings.u
+                            title: "HTTP proxy"
+                            about: "Use an HTTP CONNECT proxy for HTTPS requests."
+                            on: settings.proxy.on === true; active: store.online && !settings.proxySaving
+                            onClicked: settings.saveProxy(!on, settings.proxy.host || "", settings.proxy.port || "", false)
+                        }
+                        SettingRow {
+                            objectName: "proxyHost"
+                            u: settings.u
+                            title: "Proxy host"
+                            about: settings.proxy.host || "Hostname or IPv4 address"
+                            button: "Edit"; active: store.online && !settings.proxySaving
+                            onClicked: { proxyKeys.host = true; proxyKeys.edit(0, settings.proxy.host || "") }
+                        }
+                        SettingRow {
+                            objectName: "proxyPort"
+                            u: settings.u
+                            title: "Proxy port"
+                            about: (settings.proxy.port ? String(settings.proxy.port) : "1 to 65535") + "\n" + settings.proxyPortHint
+                            button: "Edit"; active: store.online && !settings.proxySaving
+                            onClicked: { proxyKeys.host = false; proxyKeys.edit(0, settings.proxy.port ? String(settings.proxy.port) : "") }
+                        }
+                    }
+                    SettingGroup {
+                        opacity: way.part(6)
                         u: settings.u; title: "This car"
                         SettingRow {                      // only where the hardware leaves the version open
                             u: settings.u
@@ -231,7 +277,7 @@ Rectangle {
                         }
                     }
                     SettingGroup {                        // core/store/telemetry.c
-                        opacity: way.part(6)
+                        opacity: way.part(7)
                         u: settings.u; title: "Privacy"
                         visible: store.telemetry !== null
                         SettingRow {
@@ -255,7 +301,7 @@ Rectangle {
                         }
                     }
                     SettingGroup {
-                        opacity: way.part(7)
+                        opacity: way.part(8)
                         u: settings.u; title: "Storage"
                         SettingRow {
                             u: settings.u
@@ -276,7 +322,7 @@ Rectangle {
                         }
                     }
                     SettingGroup {                        // before the car is sold, for example (core/store/leave.c)
-                        opacity: way.part(8)
+                        opacity: way.part(9)
                         u: settings.u; title: "Homebrew"
                         visible: settings.s.canLeave === true
                         SettingRow {
@@ -302,5 +348,16 @@ Rectangle {
         x: way.from ? way.between(way.from.x + (way.from.size - small) / 2, 100 * u) : 100 * u
         y: way.from ? way.between(way.from.y + (way.from.size - small) / 2, (top.height - size) / 2) : (top.height - size) / 2
         rotation: way.from ? 180 * way.shown : 0; opacity: way.from ? 1 : way.shown
+    }
+    Keyboard {
+        id: proxyKeys
+        objectName: "proxyKeyboard"
+        anchors.fill: parent
+        u: Math.min(settings.width / 768, settings.height / 830)
+        minimumLength: 0
+        property bool host: true
+        about: host ? "Enter the proxy hostname or IPv4 address." : "Enter the proxy port from 1 to 65535.\n" + settings.proxyPortHint
+        onAccepted: settings.saveProxy(settings.proxy.on === true, host ? proxyKeys.text : settings.proxy.host || "",
+                                       host ? settings.proxy.port || "" : proxyKeys.text, true)
     }
 }

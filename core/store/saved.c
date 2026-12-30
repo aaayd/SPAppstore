@@ -289,6 +289,7 @@ void store_init(void)
   asks_load();
   auto_load();
   logs_load();
+  proxy_load();
   language_load();
   telemetry_load();
   if (g_st.updated) notify_updated_self();

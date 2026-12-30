@@ -26,7 +26,9 @@ void store_state_json(st_buf *b)
   char root[300];
   char label[300];
   const char *p, *sep;
+  st_proxy proxy;
   u32 i;
+  http_proxy_get(&proxy);
   pl_lock();
   sb_fmt(b, "{\"version\":\"%s\",\"storeId\":\"0x%08X\",\"roots\":%u,\"restartNeeded\":%s,\"freeMb\":%d,",
          ST_VERSION, ST_STORE_ID, (u32)g_st.roots, g_st.restart_needed ? "true" : "false", pl_free_mb(g_st.qt_root));
@@ -46,6 +48,9 @@ void store_state_json(st_buf *b)
          g_st.unasked[ASK_UNINSTALL] ? "false" : "true");
   sb_fmt(b, ",\"logDays\":%u,\"details\":%s,\"autoAdd\":%s,\"view\":\"%s\"", g_st.log_days, g_st.details ? "true" : "false", g_st.auto_add ? "true" : "false", store_view_name());
   sb_fmt(b, ",\"canLeave\":true,\"stayed\":%s", leave_stayed() ? "true" : "false");
+  sb_fmt(b, ",\"proxy\":{\"on\":%s,\"port\":%u,\"host\":", proxy.on ? "true" : "false", (u32)proxy.port);
+  sb_json(b, proxy.host);
+  sb_str(b, "}");
   sb_fmt(b, ",\"allowed\":%s", allow_active() ? "true" : "false");
   sb_fmt(b, ",\"update\":{\"source\":%s,\"available\":%s,\"pending\":%s,\"size\":%u,\"version\":",
          g_st.update_url[0] ? "true" : "false", g_st.update.id ? "true" : "false", g_st.update_pending ? "true" : "false",

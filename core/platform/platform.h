@@ -40,6 +40,7 @@ int pl_list(const char *dir, pl_list_fn fn, void *ctx);
 int pl_written(const char *path, u32 *days, u32 *seconds);      /* when a file was last written to, as pl_now, to the minute; 0 ok */
 
 int pl_net_init(void);
+int parse_ip(const char *s, u32 *out);                /* "1.2.3.4", in network order; 0 if it is not one */
 int pl_connect(const char *host, u16 port, u32 timeout_ms, char *why, u32 whycap);   /* socket or -1; the timeout is for the name and
                                                        * for each address, all addresses together get twice that */
 void pl_net_stop(int (*stopped)(void));               /* pl_connect gives up when this says so; 0: never */

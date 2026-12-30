@@ -38,7 +38,7 @@ int http_stopped(void) { return (g_stopped && g_stopped()) || (g_cancelled && g_
 #define LINE_CAP (URL_CAP + 64u)
 
 typedef struct {
-  int sock, tls;
+  int sock, tls, tunnel;
   br_ssl_client_context *sc;
   br_x509_minimal_context *xc;
   br_sslio_context io;
@@ -88,15 +88,77 @@ static const char *tls_error(int e)
 static int is_local(const char *host);
 
 #define KEEP_MS 15000u                                /* servers close one that is not used after a while */
-static struct { conn c; char host[128]; u16 port; int open, tls; u32 at; } g_keep;
+static struct { conn c; char host[128]; u16 port; int open, tls; u32 at, route; } g_keep;
+static st_proxy g_proxy;
+static u32 g_route, g_last_route;
+static int g_request;
 
-void http_close(void)
+static void close_kept(void)
 {
   if (g_keep.open) conn_close(&g_keep.c);
   g_keep.open = 0;
 }
 
-static int conn_open(conn *c, const char *host, u16 port, int tls, char *err, u32 errcap)
+void http_close(void)
+{
+  pl_lock();
+  close_kept();
+  pl_unlock();
+}
+
+void http_proxy_get(st_proxy *proxy)
+{
+  pl_lock();
+  *proxy = g_proxy;
+  pl_unlock();
+}
+
+void http_proxy_set(const st_proxy *proxy)
+{
+  pl_lock();
+  if (g_proxy.on != proxy->on || g_proxy.port != proxy->port || !st_eq(g_proxy.host, proxy->host)) {
+    g_proxy = *proxy;
+    g_route++;
+    if (!g_request) close_kept();
+  }
+  pl_unlock();
+}
+
+/* Read only through the blank line so the TLS layer owns every byte after it. */
+static int proxy_connect(int sock, const char *host, u16 port, char *err, u32 errcap)
+{
+  char request[320], status[13];
+  u32 started = pl_ticks(), total = 0, n = 0, tail = 0, code;
+  int len = st_fmt(request, sizeof request, "CONNECT %s:%u HTTP/1.1\r\nHost: %s:%u\r\n\r\n",
+                   host, (u32)port, host, (u32)port);
+  if (pl_send(sock, request, (u32)len)) {
+    st_copy(err, errcap, "Could not send CONNECT to the HTTP proxy.");
+    return -1;
+  }
+  while (!http_stopped() && total < 8192u && pl_ticks() - started < IO_TIMEOUT) {
+    u8 ch;
+    int got = pl_recv(sock, &ch, 1, 250);
+    if (got == -2) continue;
+    if (got <= 0) break;
+    total++;
+    if (n < sizeof status) status[n] = (char)ch;
+    n++;
+    tail = (tail << 8) | ch;
+    if (tail != 0x0D0A0D0Au) continue;
+    if (n < sizeof status || memcmp(status, "HTTP/1.", 7) || (status[7] != '0' && status[7] != '1') ||
+        status[8] != ' ' || status[9] < '1' || status[9] > '5' || status[10] < '0' || status[10] > '9' ||
+        status[11] < '0' || status[11] > '9' || (status[12] != ' ' && status[12] != '\r')) break;
+    code = (u32)(status[9] - '0') * 100u + (u32)(status[10] - '0') * 10u + (u32)(status[11] - '0');
+    if (code < 200) { n = tail = 0; continue; }
+    if (code < 300) return 0;
+    st_fmt(err, errcap, "The HTTP proxy refused CONNECT (HTTP %u).", code);
+    return -1;
+  }
+  st_copy(err, errcap, "The HTTP proxy did not send a complete, valid CONNECT reply.");
+  return -1;
+}
+
+static int conn_open(conn *c, const char *host, u16 port, int tls, const st_proxy *proxy, char *err, u32 errcap)
 {
   u8 seed[32];
   u32 days, secs;
@@ -104,15 +166,25 @@ static int conn_open(conn *c, const char *host, u16 port, int tls, char *err, u3
   int refused;
   memset(c, 0, sizeof *c);
   c->tls = tls;
-  refused = permit_acquire(host, permit, sizeof permit);     /* refused: try all the same, the firewall rules may do */
-  if (g_test_web && !is_local(host)) c->sock = pl_connect("127.0.0.1", g_test_web, CONNECT_TIMEOUT, why, sizeof why);
+  c->tunnel = tls && proxy->on;
+  if (c->tunnel && (!proxy->host[0] || !proxy->port)) {
+    st_copy(err, errcap, "Invalid HTTP proxy host or port. Check Settings.");
+    return -1;
+  }
+  refused = permit_acquire(c->tunnel ? proxy->host : host, c->tunnel ? proxy->port : 0, permit, sizeof permit);
+  if (c->tunnel) c->sock = pl_connect(proxy->host, proxy->port, CONNECT_TIMEOUT, why, sizeof why);
+  else if (g_test_web && !is_local(host)) c->sock = pl_connect("127.0.0.1", g_test_web, CONNECT_TIMEOUT, why, sizeof why);
   else c->sock = pl_connect(host, port, CONNECT_TIMEOUT, why, sizeof why);
   if (c->sock < 0) {
-    if (refused) st_fmt(err, errcap, "Cannot reach %s (%s; network permit: %s).", host, why, permit);
+    if (c->tunnel) {
+      pl_log("HTTP proxy %s:%u: %s%s%s", proxy->host, (u32)proxy->port, why, refused ? "; network permit: " : "", permit);
+      st_fmt(err, errcap, "Cannot reach the HTTP proxy (%s).", why);
+    } else if (refused) st_fmt(err, errcap, "Cannot reach %s (%s; network permit: %s).", host, why, permit);
     else st_fmt(err, errcap, "Cannot reach %s (%s).", host, why);
     return -1;
   }
   if (!tls) return 0;
+  if (c->tunnel && proxy_connect(c->sock, host, port, err, errcap)) { conn_close(c); return -1; }
   if (!g_ntas) { st_copy(err, errcap, "No trusted certificate roots are loaded (cacert.pem is missing)."); conn_close(c); return -1; }
   c->sc = pl_alloc(sizeof *c->sc);
   c->xc = pl_alloc(sizeof *c->xc);
@@ -133,7 +205,7 @@ static int conn_fail(conn *c, char *err, u32 errcap)
 {
   if (c->tls) {
     int e = br_ssl_engine_last_error(&c->sc->eng);
-    st_fmt(err, errcap, "%s (TLS %d).", tls_error(e), e);
+    st_fmt(err, errcap, "%s%s (TLS %d).", c->tunnel ? "TLS through the HTTP proxy failed: " : "", tls_error(e), e);
   } else st_copy(err, errcap, "The connection was lost.");
   return -1;
 }
@@ -205,6 +277,11 @@ void http_resolve(const char *base, const char *ref, char *out, u32 cap)
   u32 n, slash = 0, i, scheme_end = 0;
   if (st_istarts(ref, "https://") || st_istarts(ref, "http://")) { st_copy(out, cap, ref); return; }
   for (i = 0; base[i]; i++) if (base[i] == ':' && base[i + 1] == '/' && base[i + 2] == '/') { scheme_end = i + 3; break; }
+  if (scheme_end && ref[0] == '/' && ref[1] == '/') {
+    st_copy(out, cap < scheme_end - 1 ? cap : scheme_end - 1, base);
+    st_cat(out, cap, ref);
+    return;
+  }
   n = scheme_end;
   while (base[n] && base[n] != '/' && base[n] != '?' && base[n] != '#') n++;      /* end of host */
   if (ref[0] == '/') {
@@ -286,7 +363,7 @@ static int drain(rd_t *r, u32 n)
 }
 
 /* on g_keep.c, which is open if "kept". *again: the kept one was closed by the server meanwhile, nothing came */
-static int exchange(const url_t *u, st_sink *sink, char *location, u32 loccap, int kept, int *again, char *err, u32 errcap)
+static int exchange(const url_t *u, const st_proxy *proxy, st_sink *sink, char *location, u32 loccap, int kept, int *again, char *err, u32 errcap)
 {
   conn *c = &g_keep.c;
   rd_t r;
@@ -297,7 +374,7 @@ static int exchange(const url_t *u, st_sink *sink, char *location, u32 loccap, i
 
   location[0] = 0;
   *again = 0;
-  if (!kept && conn_open(c, u->host, u->port, u->tls, err, errcap)) return -1;
+  if (!kept && conn_open(c, u->host, u->port, u->tls, proxy, err, errcap)) return -1;
   g_keep.open = 0;                                    /* until all of the answer was read */
   memset(&r, 0, sizeof r);
   r.c = c;
@@ -402,20 +479,24 @@ out:
   return rc;
 }
 
-static int one_request(const url_t *u, st_sink *sink, char *location, u32 loccap, char *err, u32 errcap)
+static int one_request(const url_t *u, const st_proxy *proxy, u32 route, st_sink *sink, char *location, u32 loccap, char *err, u32 errcap)
 {
   int again, rc;
-  if (g_keep.open && g_keep.tls == u->tls && g_keep.port == u->port && st_ieq(g_keep.host, u->host) && pl_ticks() - g_keep.at < KEEP_MS && permit_held(u->host)) {
-    rc = exchange(u, sink, location, loccap, 1, &again, err, errcap);
+  int tunnel = u->tls && proxy->on;
+  const char *peer = tunnel ? proxy->host : u->host;
+  if (g_keep.open && g_keep.route == route && g_keep.tls == u->tls && g_keep.port == u->port &&
+      st_ieq(g_keep.host, u->host) && pl_ticks() - g_keep.at < KEEP_MS && permit_held(peer, tunnel ? proxy->port : 0)) {
+    rc = exchange(u, proxy, sink, location, loccap, 1, &again, err, errcap);
     if (!again || http_stopped()) return rc;
   }
-  http_close();
-  return exchange(u, sink, location, loccap, 0, &again, err, errcap);
+  close_kept();
+  g_keep.route = route;
+  return exchange(u, proxy, sink, location, loccap, 0, &again, err, errcap);
 }
 
 typedef struct { char cur[URL_CAP], loc[URL_CAP], next[URL_CAP]; url_t u; } get_t;      /* too much for a stack on the unit */
 
-static int get(get_t *g, const char *url, st_sink *sink, char *err, u32 errcap)
+static int get(get_t *g, const st_proxy *proxy, u32 route, const char *url, st_sink *sink, char *err, u32 errcap)
 {
   int hop;
   u32 i;
@@ -432,7 +513,7 @@ static int get(get_t *g, const char *url, st_sink *sink, char *err, u32 errcap)
     for (i = 0; i < g_ndead; i++)
       if (g_dead[i].port == g->u.port && st_ieq(g_dead[i].host, g->u.host)) { st_copy(err, errcap, g_dead[i].err); return -1; }
     sink->status = 0; sink->tag[0] = 0;
-    rc = one_request(&g->u, sink, g->loc, sizeof g->loc, err, errcap);
+    rc = one_request(&g->u, proxy, route, sink, g->loc, sizeof g->loc, err, errcap);
     if (rc < 0 && !sink->status && g_stopped && g_ndead < sizeof g_dead / sizeof g_dead[0]) {
       st_copy(g_dead[g_ndead].host, sizeof g_dead[0].host, g->u.host);
       st_copy(g_dead[g_ndead].err, sizeof g_dead[0].err, err);
@@ -450,9 +531,23 @@ static int get(get_t *g, const char *url, st_sink *sink, char *err, u32 errcap)
 int http_get(const char *url, st_sink *sink, char *err, u32 errcap)
 {
   get_t *g = pl_alloc(sizeof *g);
-  int rc = -1;
-  if (g) rc = get(g, url, sink, err, errcap);
-  else st_copy(err, errcap, "Out of memory.");
+  st_proxy proxy;
+  u32 route;
+  int rc;
+  if (!g) { st_copy(err, errcap, "Out of memory."); return -1; }
+  /* The current GET and its redirects use one configuration. A change closes any idle connection
+   * immediately, or closes the in-flight request's kept connection as soon as the request returns. */
+  pl_lock();
+  g_request = 1;
+  proxy = g_proxy;
+  route = g_route;
+  pl_unlock();
+  if (g_last_route != route) { g_ndead = 0; g_last_route = route; }
+  rc = get(g, &proxy, route, url, sink, err, errcap);
+  pl_lock();
+  g_request = 0;
+  if (route != g_route) close_kept();
+  pl_unlock();
   pl_free(g);
   return rc;
 }
