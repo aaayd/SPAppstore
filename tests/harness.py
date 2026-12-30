@@ -317,6 +317,7 @@ def program(*code):
 
 
 RUNS = program(0x2000, 0x4770)                          # movs r0, #0; bx lr
+TABLE = program(0xBF00, 0xBF00, 0xBF00, 0xE8DF, 0xF002, 0x3E03, 0x3228, 0x581F, 0xBF00, 0xBF00, 0xBF00, 0xF001, 0xFF75, 0x4770)     # tbb, its table, and soon after it a call whose second half alone looks like NEON
 DIVIDES = program(0xFBB0, 0xF0F1, 0x4770)               # udiv r0, r0, r1: a Cortex-A9 has none
 
 

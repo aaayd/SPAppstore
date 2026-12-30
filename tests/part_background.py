@@ -143,7 +143,7 @@ def run(certs, part="background"):
         check("then the unit is told to start the service, and nothing was installed", boots() and "complete" not in text and state()["job"]["kind"] == "test", text)
 
         # ---- the second part: only when the unit starts it
-        publish(A, 200, RUNS)
+        publish(A, 200, TABLE)
         publish(B, 200, DIVIDES)
         publish(D, 200, RUNS, broken=True)
         start(False)

@@ -60,7 +60,7 @@ def walk(code, start, end):
             to, n = (at + 4 & ~3) + (a & 0xFF) * 4, 4
         elif b is not None and a & 0xFE5F == 0xF81F:                        # ldr.w and its kind
             to, n = (at + 4 & ~3) + (b & 0xFFF) * (1 if a & 0x80 else -1), 4
-        elif b is not None and a & 0xFE5F == 0xE85F:                        # ldrd
+        elif b is not None and a & 0xFE5F == 0xE85F and a != 0xE8DF:        # ldrd
             to, n = (at + 4 & ~3) + (b & 0xFF) * (4 if a & 0x80 else -4), 8
         elif b is not None and a & 0xFF3F == 0xED1F:                        # vldr
             to, n = (at + 4 & ~3) + (b & 0xFF) * (4 if a & 0x80 else -4), 8 if b & 0x100 else 4
