@@ -55,7 +55,10 @@
  *   POST /api/logs/save                  copy the logs to a USB stick; the answer's "said" says where
  *   POST /api/autostart?id=0x...         the app that is opened after the unit starts; 0: none
  *   POST /api/reboot                     restart the unit (not while a job runs)
- *   POST /api/selfupdate                 install the newer Store its update source offers; ?version=V: an older one */
+ *   POST /api/selfupdate                 install the newer Store its update source offers; ?version=V: an older one
+ *
+ * Only the screen is answered. A page in a web browser on the unit could ask this address, too; but a browser says where its page
+ * is from (Origin, Referer), or which name led it here (Host), and then it is refused: see foreign(). */
 #include "util/util.h"
 #include "util/zip.h"
 #include "platform/platform.h"
@@ -353,6 +356,22 @@ static void answer_get(asked *r, const char *path)
   else none(r, "Unknown address.");
 }
 
+/* the headers, from the end of the first line on: was this sent by a page in a web browser? The screen's Qt names neither, and asks by number */
+static int foreign(const char *h)
+{
+  while ((h = st_find(h, "\n")) != 0) {
+    h++;
+    if (st_istarts(h, "origin:") || st_istarts(h, "referer:")) return 1;
+    if (st_istarts(h, "host:")) {
+      for (h += 5; *h == ' '; h++) {}
+      if (!st_starts(h, "127.0.0.1") && !st_istarts(h, "localhost")) return 1;
+      h += 9;                                         /* and nothing more of a name behind it */
+      if (*h && *h != ':' && *h != '\r' && *h != '\n' && *h != ' ') return 1;
+    }
+  }
+  return 0;
+}
+
 static void handle(int s)
 {
   static asked r;                                     /* one at a time */
@@ -360,7 +379,7 @@ static void handle(int s)
   char *path, *q, *end;
   u32 n = 0;
   st_buf out;
-  int post;
+  int post, bad;
 
   for (;;) {                                         /* read up to the end of the headers */
     int got = pl_recv(s, req + n, (u32)(sizeof req - 1 - n), 5000);
@@ -372,6 +391,7 @@ static void handle(int s)
   }
   post = st_starts(req, "POST ");
   if (!post && !st_starts(req, "GET ")) return;
+  bad = foreign(req);
   path = req + (post ? 5 : 4);
   for (end = path; *end && *end != ' ' && *end != '\r' && *end != '\n'; end++) {}
   *end = 0;
@@ -381,7 +401,8 @@ static void handle(int s)
   sb_init(&out);
   memset(&r, 0, sizeof r);
   r.q = q; r.out = &out; r.status = 200; r.type = "application/json; charset=utf-8";
-  if (post) answer_post(&r, path);
+  if (bad) { pl_log("refused: %s was asked for by a web page", path); r.status = 403; result(&out, "Only the screen of Homebrew is answered."); }
+  else if (post) answer_post(&r, path);
   else answer_get(&r, path);
   if (out.failed) { sb_free(&out); sb_init(&out); r.status = 500; sb_str(&out, "{\"ok\":false,\"error\":\"Out of memory.\"}"); }
   reply(s, r.status, r.type, &out);
