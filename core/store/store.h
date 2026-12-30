@@ -9,6 +9,7 @@
 #define ST_SVC_EXE "SPAppstoreService.exe"   /* this program's name in the app folder */
 #define ST_PORT 47110              /* loopback only: the QML view talks to the service here */
 #define ST_STORE_ID 0x000000C1u    /* the Store's own PackageID (see app.conf) */
+#define ST_FIRST_OWN_ID 0x50u        /* those below are left to the factory apps: 0x02 to 0x42 are known, see docs/the-unit.md */
 #define ST_MAX_REPOS 64
 #define ST_MAX_APPS 256
 #define ST_MAX_INSTALLED 128

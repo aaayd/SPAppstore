@@ -43,6 +43,9 @@ writes the one that works; the rules learned:
 * Use a **small** ID, `0x00000050`–`0x000000FF`. This app uses `0x000000C1`.
   Large / high IDs behaved differently in testing; the working examples all use
   small ones.
+* Volvo's own apps have IDs below `0x50`, as far as is known. Nine are, from [one unit's image](https://github.com/sls13n/sensus-sdk/blob/master/docs/Reconstructed_SDK_Documentation.md):
+  `0x02` Glympse, `0x05` Weather, `0x06` TuneIn, `0x11` Local Search, `0x14` WikiLocation, `0x17` Volvo ID, `0x26` Yelp, `0x30` Spotify,
+  `0x42` voice notes. Other units may have more. Homebrew never takes over an app below `0x50` that it has no record of.
 * It must not collide with anything already on the unit, and once units have it,
   never change it (it is also the Store's self-update identity — see
   [updating.md](updating.md)).

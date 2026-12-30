@@ -3,9 +3,10 @@ from harness import *
 from part_arbiter import Arbiter
 from part_usb import entry, look, vbf
 
-ID, STICK_ID = 0x51, 0x57
+ID, STICK_ID = 0x50, 0x57           # 0x50 is the first that can be taken over
 # what must stay as it is, though it lies in the folder of an app that the repository has
-OTHERS = {0x52: "another name", 0x53: "another program", 0x54: "no manifest", 0x55: "a manifest that cannot be read", 0x56: "the ID of another app in its manifest"}
+OTHERS = {0x4F: "an ID as the factory apps have",
+          0x52: "another name", 0x53: "another program", 0x54: "no manifest", 0x55: "a manifest that cannot be read", 0x56: "the ID of another app in its manifest"}
 
 
 def manifest(folder, change=None):
@@ -73,7 +74,7 @@ def run(certs):
             open(package, "wb").write(good)
             s = install(ID, "&replace=1")
             check(tag + "with it the app is taken over, and its data stays", s["job"]["error"] == "" and s["job"]["live"] == live and same(ID, 2) and mine(ID) and app(s, ID)["state"] == "installed" and
-                  [(i["name"], i["version"], i["versionCode"], i["previous"]) for i in s["installed"]] == [("Player 51", "2.0", 2, None)], (s["job"], s["installed"]))
+                  [(i["name"], i["version"], i["versionCode"], i["previous"]) for i in s["installed"]] == [("Player 50", "2.0", 2, None)], (s["job"], s["installed"]))
             if live:
                 check(tag + "the unit's own app manager did it", arb.asked[-1][:2] == (1, "0x%08X" % ID) or arb.asked[-1][:2] == (0, "0x%08X" % ID), arb.asked)
             s = job("/api/uninstall?id=0x%08X" % ID)

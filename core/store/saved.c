@@ -59,6 +59,7 @@ st_inst *store_conflict(const st_app *a, const char *repo_url)
 
 /* installed.json goes when Homebrew itself is removed by other means than its own (leave.c), and the apps stay. Nothing on
  * the unit says who put an app there. What can be told is that it is the same app: its manifest has the ID and the name.
+ * An ID as the factory apps have is never taken over, as one of them could have the same name.
  * So the user is asked before the Store takes it over, and install.c looks at the package too. m->id is "" when there is
  * no manifest that can be read. */
 int store_lost(const st_app *a, st_manifest *m)
@@ -73,7 +74,7 @@ int store_lost(const st_app *a, st_manifest *m)
   raw = pl_read_all(path, &n, 256u * 1024u);
   if (raw) manifest_read(raw, n, m);
   pl_free(raw);
-  return st_parse_u32(m->id, &id) && id == a->id && m->name[0] && st_ieq(m->name, a->name) && m->view[0];
+  return a->id >= ST_FIRST_OWN_ID && st_parse_u32(m->id, &id) && id == a->id && m->name[0] && st_ieq(m->name, a->name) && m->view[0];
 }
 
 const char *unrecorded(st_app *a)
