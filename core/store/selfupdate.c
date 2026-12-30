@@ -27,6 +27,8 @@ static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errc
     return g_from ? "This is the version that is installed already. Nothing was changed." : g_version ? "The package is not the version the repository lists. Nothing was changed." : "That is not a newer version of the Store. Nothing was changed.";
   st_fmt(path, sizeof path, "%s\\" ST_SVC_EXE, stage_app);
   if (!pl_exists(path)) return "The update does not contain the Store's service. Nothing was changed.";
+  why = service_check(stage_app, err, errcap);
+  if (why) return why;
   st_fmt(path, sizeof path, "%s\\qml\\main.qml", stage_app);
   if (!pl_exists(path)) return "The update does not contain the Store's screen. Nothing was changed.";
   if (g_from != FROM_KEPT) {                          /* the installed one can be gone back to */

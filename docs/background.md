@@ -66,7 +66,7 @@ back. Apps that came to the unit another way are left alone, and so are services
 **The processor.** Next to the size and SHA-256 that every download is checked for, each program and library in the package is read instruction by
 instruction, and refused if this unit's processor lacks one: `sdiv`, `udiv`, `vfma` and NEON unless the unit is known to be a 3.2, ARMv8 floating point always. The
 rules are those of `tests/names.py`. A 3.0 has a Cortex-A9; the 3.1's processor is not known and gets the same strict check. Whether a 3.0 could run NEON is not known either. A
-refused app can still be updated by hand.
+refused app can still be updated by hand, unless it is its service, which starts with the unit, that lacks one for certain (all of these but NEON).
 
 To pass: `-mcpu=cortex_a9-neon-d32` in `ihu/toolchain.py`. Next to a plain `-mcpu=cortex_a9` the compiler does not listen to `-mfpu=vfpv3-d16`, and uses NEON.
 

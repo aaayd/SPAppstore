@@ -85,7 +85,7 @@ int ihu_ok(const st_app *a);                                   /* the same, unle
 void ihu_text(u32 m, char *out, u32 cap);
 
 /* package.c */
-typedef struct { char id[32], version[32], view[128], icon[128], icon_ota[128], name[64], build[24]; } st_manifest;   /* as written; "" = not there */
+typedef struct { char id[32], version[32], view[128], icon[128], icon_ota[128], name[64], build[24], service[4][64]; } st_manifest;   /* as written; "" = not there. service: what the unit starts by itself */
 void manifest_read(const u8 *raw, u32 n, st_manifest *m);
 int store_lost(const st_app *a, st_manifest *m);               /* saved.c: this app is on the unit, and only the record of it is gone; m: what is there */
 const char *unrecorded(st_app *a);                             /* saved.c: its state when there is no record of it: available, lost or foreign */
@@ -100,6 +100,7 @@ int pack_app(const char *zip, const char *base, const char *over);     /* an app
 
 /* cpu.c */
 const char *cpu_check(const char *dir, const char *view, char *err, u32 cap);
+const char *service_check(const char *dir, char *err, u32 cap);        /* the same for what the unit starts by itself, and only for what is certain */
 
 /* background.c */
 int background_runs(void);                                     /* a round of it goes on: a test, or the updates */
