@@ -441,7 +441,8 @@ Rectangle {
         if (!updating) return null
         for (var i = 0; i < st.queue.length; i++) {
             var q = st.queue[i]
-            if (parseInt(q.id) === parseInt(app.id) && q.repo === app.repo && (q.state === "waiting" || q.state === "running")) return q
+            // from whichever repository: the user may have chosen another one than the list shows first
+            if (parseInt(q.id) === parseInt(app.id) && (q.repo === app.repo || q.name.toLowerCase() === app.name.toLowerCase()) && (q.state === "waiting" || q.state === "running")) return q
         }
         return null
     }
