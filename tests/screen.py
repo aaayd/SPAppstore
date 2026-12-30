@@ -69,6 +69,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["any"] = self.path.endswith("1")
         if self.path.startswith("/api/ask?"):
             svc["ask-install" if "what=install" in self.path else "ask-uninstall" if "what=uninstall" in self.path else "ask"] = self.path.endswith("1")
+        if self.path.startswith("/api/allow?on="):
+            svc["allowed"] = self.path.endswith("1")
         if self.path.startswith("/api/background"):
             svc["background"] = dict(state="first" if self.path.endswith("on=1") else "off", running=True, step="Reading the repositories", note="", off="", last="", stick="")
         if self.path.startswith("/api/auto-add"):
@@ -170,7 +172,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             return
         bad = svc.get("read", svc["offline"])
         self.answer({
-            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": True,
+            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
             "job": {"running": time.time() < svc["until"], "live": False, "done": svc.get("job-done", 0), "total": svc.get("job-total", 0), "kind": svc["kind"], "phase": svc.get("phase", "x"), **({"cancel": svc["cancel"]} if "cancel" in svc else {}), "app": svc.get("job-app", "A"), "error": svc.get("job-error", "") if time.time() >= svc["until"] else ""},
             "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []), "previous": svc.get("before"),
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
@@ -1173,6 +1175,9 @@ def main():
         wait(3)
         check("tiles: on its way it has a cross", named("crossBadge") is not None and there("Cancel Compass"), labels(plane))
         picture("tiles-down")
+        queue[0]["repo"] = 2                             # the user chose another repository than the list shows first
+        wait(2.5)
+        check("tiles: also when it comes from another repository", named("crossBadge") is not None and there("Cancel Compass"), labels(plane))
         off = lambda: [x for x in svc["posts"] if x.startswith("/api/queue/cancel")]
         tap("Details of Compass")
         check("tiles: beside the cross a tap opens its page then, too", page() is not None and not off(), off())
@@ -1692,6 +1697,18 @@ def main():
         tap("After 7 days")
         wait(2)
         check("and the choice is kept", svc["posts"][n:] == ["/api/logs/keep?days=7"] and named("logDaysPage") is None, svc["posts"][n:])
+
+        # ---- the permission in the firewall: given and taken back
+        n = len(svc["posts"])
+        below()
+        tap("Allow internet access")
+        wait(2)
+        check("internet access is taken back with a tap", svc["posts"][n:] == ["/api/allow?on=0"] and "Allow internet access?" not in texts(plane), svc["posts"][n:])
+        tap("Allow internet access")
+        check("and given again after a question", "Allow internet access?" in texts(plane) and svc["posts"][n:] == ["/api/allow?on=0"], svc["posts"][n:])
+        tap("Yes")
+        wait(2)
+        check("which gives it", svc["posts"][n:n + 2] == ["/api/allow?on=0", "/api/allow?on=1"], svc["posts"][n:])
 
         # ---- Homebrew removes itself
         tap_item("settingsIcon")
