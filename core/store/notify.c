@@ -278,9 +278,9 @@ static const char *plural(u32 n) { return n == 1 ? "" : "s"; }
 void notify_look(void)
 {
   names *up = pl_alloc(sizeof *up), *fresh = pl_alloc(sizeof *fresh);
-  u8 *first = pl_alloc(ST_MAX_REPOS);
+  u8 *first = pl_alloc(ST_MAX_REPOS + ST_MAX_APPS), *is = first + ST_MAX_REPOS;
   char name[300], title[64];
-  u32 i;
+  u32 i, k;
   int news = 0;
   if (!up || !fresh || !first) { pl_free(up); pl_free(fresh); pl_free(first); return; }
   pl_lock();
@@ -291,11 +291,21 @@ void notify_look(void)
   }
   for (i = 0; i < g_st.napps; i++) {
     st_app *a = &g_st.apps[i];
-    st_inst *s = store_installed(a->id);
     if (a->id == ST_STORE_ID || !first[a->repo]) continue;
     repo_name(g_st.repos[a->repo].url, name, sizeof name);
-    if (note_seen(key("app", name, a->id, 0)) && first[a->repo] == 1 && !s && ihu_ok(a)) name_add(fresh, a->name);
-    if (!s || a->version_code <= s->version_code || store_conflict(a, g_st.repos[a->repo].url) || !ihu_ok(a)) continue;
+    if (note_seen(key("app", name, a->id, 0))) is[i] = first[a->repo];      /* 1: new in a repository that was read before; 2: in a new one */
+  }
+  for (i = 0; i < g_st.napps; i++) {                  /* an app that several repositories list is new once, and not if one of them had it */
+    st_app *a = &g_st.apps[i];
+    if (is[i] != 1 || store_installed(a->id) || !ihu_ok(a)) continue;
+    for (k = 0; k < g_st.napps; k++) if (k != i && g_st.apps[k].id == a->id && st_ieq(g_st.apps[k].name, a->name) && (is[k] != 1 || k < i)) break;
+    if (k == g_st.napps) name_add(fresh, a->name);
+  }
+  for (i = 0; i < g_st.ninst; i++) {
+    int own;
+    st_inst *s = &g_st.inst[i];
+    st_app *a = s->id == ST_STORE_ID ? 0 : store_offer(s, &own);
+    if (!a || !first[a->repo] || a->version_code <= s->version_code || !ihu_ok(a)) continue;
     name_add(up, a->name);
     if (wanted(N_READY)) news |= note_seen(key("update", "", a->id, a->version_code));      /* with it off they are news when it is on again */
   }

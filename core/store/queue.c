@@ -14,7 +14,7 @@
 enum { WAITS, RUNS, DONE, FAILED, SKIPPED, CANCELLED };
 static const char *const STATES[] = { "waiting", "running", "done", "failed", "skipped", "cancelled" };
 
-typedef struct { u32 repo, id; int state, live, update, own; char name[64], error[200]; } entry;
+typedef struct { u32 repo, id, code; int state, live, update, own; char name[64], error[200]; } entry;
 static entry g_queue[MOST];                           /* these two under the lock */
 static u32 g_n;
 
@@ -26,7 +26,7 @@ static void skip_rest(void)
 
 static void queue_thread(void *arg)
 {
-  u32 job = (u32)(size_t)arg, i, repo, id;
+  u32 job = (u32)(size_t)arg, i, repo, id, code;
   int own;
   char err[256];
   const char *why;
@@ -39,13 +39,13 @@ static void queue_thread(void *arg)
       return;
     }
     g_queue[i].state = RUNS;
-    repo = g_queue[i].repo; id = g_queue[i].id; own = g_queue[i].own;
+    repo = g_queue[i].repo; id = g_queue[i].id; code = g_queue[i].code; own = g_queue[i].own;
     job_next(g_queue[i].name);
     pl_unlock();
     job_phase(job, "starting", 0);
-    why = own ? background_before(id, g_queue[i].name) : 0;      /* the name does not change while it runs */
+    why = own ? background_before(id, code, g_queue[i].name) : 0;      /* the name does not change while it runs */
     if (!why) why = install_listed(job, repo, id, err, sizeof err);
-    if (own) background_after(id, why);
+    if (own) background_after(id, code, why);
     pl_lock();
     g_queue[i].state = !why ? DONE : st_eq(why, JOB_CANCELLED) ? CANCELLED : FAILED;
     g_queue[i].live = g_st.job.live;
@@ -82,6 +82,7 @@ const char *queue_add(const char *list, int own)
     for (i = 0; i < g_st.napps && (g_st.apps[i].repo != e->repo || g_st.apps[i].id != e->id); i++) {}
     if (i == g_st.napps) { why = "That app is no longer in the repository list. Refresh and try again."; break; }
     st_copy(e->name, sizeof e->name, g_st.apps[i].name);
+    e->code = g_st.apps[i].version_code;
     e->update = store_installed(e->id) != 0;
     e->own = own;
     for (k = 0; k < n && more[k].id != e->id; k++) {}

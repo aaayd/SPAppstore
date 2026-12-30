@@ -127,6 +127,25 @@ def run(certs):
         check("notify: which takes the place of the one before", sorted(x for x in now.values() if "2.0" in x) == ["Updated to 2.0"] * 2 and not [x for x in now.values() if "Downloading" in x], now)
         check("notify: no safety mark is left", not os.path.exists(step))
 
+        # ---- another repository lists the same apps, with higher numbers: they follow the one they came from
+        index = json.load(open(os.path.join(repo, "spappstore.json"), encoding="utf-8"))
+        def others(v):
+            for a in index["apps"]:
+                a["versionCode"], a["version"] = v, "%d.0" % (v // 100)
+            os.makedirs(os.path.join(web, "others"), exist_ok=True)
+            json.dump(index, open(os.path.join(web, "others", "spappstore.json"), "w", encoding="utf-8"))
+        others(700)
+        add_repo("https://localhost:%d/others/spappstore.json" % WEB_PORT)
+        look()
+        n = news()
+        check("notify: a higher number in another repository is no update", n == [], n)
+        others(800)
+        publish(A, 250)
+        look()
+        n = news(1)
+        check("notify: an app that two repositories have an update for is told about once", [x[:2] for x in n] == [("1 app ready to update", "Android Auto+")], n)
+        api("/api/repo/remove?index=1", post=True)
+
         answer(web, ["ann/one", "bob/two"])
         api("/api/discover?again=1", post=True)
         n = news(1)

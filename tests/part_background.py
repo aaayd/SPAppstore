@@ -171,6 +171,25 @@ def run(certs, part="background"):
         time.sleep(1)
         s = until(lambda s: not s["background"]["running"] and s["background"]["step"] == "" and "0 app(s) to update" in log())
         check("what failed is not tried again", s["queue"] == [] and s["background"]["state"] == "on", (s["queue"], s["background"]))
+        # ---- another repository has the same app with a higher number: what is tried once is the version that was to go in
+        index = json.load(open(os.path.join(repo, "spappstore.json"), encoding="utf-8"))
+        for a in index["apps"]:
+            a["versionCode"] = 900
+        os.makedirs(os.path.join(repo, "others"), exist_ok=True)
+        json.dump(index, open(os.path.join(repo, "others", "spappstore.json"), "w", encoding="utf-8"))
+        add_repo("https://localhost:%d/others/spappstore.json" % WEB_PORT)
+        publish(D, 300, RUNS, broken=True)
+        rounds = lambda: log().count("app(s) to update")
+        over = lambda n: until(lambda s: rounds() > n and not s["background"]["running"])
+        n = rounds()
+        start()
+        s = over(n)
+        first = [(int(e["id"], 16), e["state"]) for e in s["queue"]]
+        n = rounds()
+        start()
+        s = over(n)
+        check("an update that fails is tried once, whatever another repository has", first == [(D, "failed")] and s["queue"] == [], (first, s["queue"]))
+        api("/api/repo/remove?index=1", post=True)
         if not UNIT:                                        # there, a service without --boot is one that the Store started
             publish(A, 250, RUNS)
             start(False)

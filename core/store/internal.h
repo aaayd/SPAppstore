@@ -9,6 +9,8 @@ void icon_path(char *out, u32 cap, const char *kind, u32 id);  /* kind: "APPICON
 void save_repos(void);
 void save_installed(void);
 const char *inst_view(st_inst *s);                             /* the program of its screen, from its manifest, or "" */
+st_app *store_offer(const st_inst *s, int *own);               /* what the repositories have for an installed app, or 0; with the lock held. It follows the one it came
+                                                                  from (own: 1), whatever others list; without that one the newest counts. As in Store.qml: together */
 void own_icons(void);                                          /* the Store's own launcher icons, when missing or changed */
 
 /* jobs.c */
@@ -108,8 +110,8 @@ const char *needs_check(const char *dir, char *err, u32 cap);          /* the li
 /* background.c */
 int background_runs(void);                                     /* a round of it goes on: a test, or the updates */
 int background_working(void);                                  /* the job that runs now was begun by it: nobody is watching */
-const char *background_before(u32 id, const char *name);       /* around each app of its queue: 0, or why it is not to be done */
-void background_after(u32 id, const char *why);
+const char *background_before(u32 id, u32 code, const char *name);       /* around each app of its queue, code: the version it gets. 0, or why it is not to be done */
+void background_after(u32 id, u32 code, const char *why);
 void background_handover(void);                                /* another version of the Store takes over: no crash either */
 int background_boots(void);                                    /* the unit is to start the service by itself for it */
 void background_json(st_buf *b);                               /* with the lock held */

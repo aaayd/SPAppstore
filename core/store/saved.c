@@ -92,6 +92,34 @@ const char *unrecorded(st_app *a)
   return a->lost_looked == 1 ? "lost" : "foreign";
 }
 
+/* the repository in the list that an installed app came from; another branch of it counts where that one is not listed.
+ * ST_REPO_SELF: none, as for one from a USB stick */
+static u32 source_of(const st_inst *s)
+{
+  char was[200], is[200];
+  u32 i, near = ST_REPO_SELF;
+  int github = github_name(s->repo, was, sizeof was) != 0;
+  for (i = 0; i < g_st.nrepos; i++) {
+    if (st_ieq(g_st.repos[i].url, s->repo)) return i;
+    if (near == ST_REPO_SELF && github && github_name(g_st.repos[i].url, is, sizeof is) && st_ieq(was, is)) near = i;
+  }
+  return near;
+}
+
+st_app *store_offer(const st_inst *s, int *own)
+{
+  st_app *best = 0;
+  u32 i, from = source_of(s);
+  *own = 0;
+  for (i = 0; i < g_st.napps; i++) {
+    st_app *a = &g_st.apps[i];
+    if (a->id != s->id || store_conflict(a, g_st.repos[a->repo].url)) continue;
+    if (a->repo == from) { *own = 1; return a; }
+    if (!best || (ihu_ok(a) && (!ihu_ok(best) || a->version_code > best->version_code))) best = a;
+  }
+  return best;
+}
+
 /* In repos.txt and default-repos.txt a line that starts with this is a repository that is switched off. Versions
  * before 1.0.0 take it for a comment. LIST_MARK is in every repos.txt written since then: see load_repos. */
 #define OFF_MARK "#off "

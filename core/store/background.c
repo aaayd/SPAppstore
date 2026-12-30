@@ -531,41 +531,25 @@ static int tried(u32 id, u32 code, int how)
   return there;
 }
 
-static u32 code_of(u32 id)                            /* of the version that a repository offers for an installed app */
-{
-  u32 i, code = 0;
-  pl_lock();
-  for (i = 0; i < g_st.napps; i++) if (g_st.apps[i].id == id && g_st.apps[i].version_code > code) code = g_st.apps[i].version_code;
-  pl_unlock();
-  return code;
-}
-
 int background_working(void) { return g_bg.working; }
 int background_runs(void) { return g_bg.running; }
 
-const char *background_before(u32 id, const char *name)
+const char *background_before(u32 id, u32 code, const char *name)
 {
   char text[160];
   if (unwanted()) return "Updates in the background were switched off.";
   st_fmt(text, sizeof text, "Updating %s", name);
-  tried(id, code_of(id), 1);
+  tried(id, code, 1);
   if (mark("app", text)) return "The safety mark could not be written. Nothing was changed.";
   g_bg.working = 1;
   return 0;
 }
 
-void background_after(u32 id, const char *why)
+void background_after(u32 id, u32 code, const char *why)
 {
   g_bg.working = 0;
-  if (why && (st_eq(why, JOB_CANCELLED) || st_starts(why, "Cannot reach") || st_find(why, "connection"))) tried(id, code_of(id), -1);     /* that says nothing about the app */
+  if (why && (st_eq(why, JOB_CANCELLED) || st_starts(why, "Cannot reach") || st_find(why, "connection"))) tried(id, code, -1);     /* that says nothing about the app */
   unmark();
-}
-
-/* the same repository, whichever of its branches the user looks at now */
-static int same_repo(const char *a, const char *b)
-{
-  char x[200], y[200];
-  return st_ieq(a, b) || (github_name(a, x, sizeof x) && github_name(b, y, sizeof y) && st_ieq(x, y));
 }
 
 /* "repo:id,repo:id" of what has an update from the repository it came from, and is for this IHU whatever the user allows; how many */
@@ -575,11 +559,11 @@ static u32 collect(char *list, u32 cap, char *ids, u32 idcap)
   struct { u32 repo, id; } a[32];
   list[0] = ids[0] = 0;
   pl_lock();
-  for (i = 0; i < g_st.napps && n < 32; i++) {
-    st_app *p = &g_st.apps[i];
-    st_inst *s = store_installed(p->id);
-    if (!s || p->id == ST_STORE_ID || p->version_code <= s->version_code || !ihu_made_for(p) || g_st.repos[p->repo].off) continue;
-    if (!same_repo(s->repo, g_st.repos[p->repo].url) || store_conflict(p, g_st.repos[p->repo].url)) continue;
+  for (i = 0; i < g_st.ninst && n < 32; i++) {
+    int own;
+    st_inst *s = &g_st.inst[i];
+    st_app *p = s->id == ST_STORE_ID ? 0 : store_offer(s, &own);
+    if (!p || !own || p->version_code <= s->version_code || !ihu_made_for(p)) continue;
     a[n].repo = p->repo; a[n].id = p->id; codes[n++] = p->version_code;
   }
   pl_unlock();
