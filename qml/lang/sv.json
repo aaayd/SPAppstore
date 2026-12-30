@@ -749,6 +749,14 @@
   "Nothing was removed.": "Inget togs bort.",
   "This app is not listed any more.": "Appen finns inte längre i listan.",
   "It is not on its way any more.": "Appen är inte längre i kön.",
-  "It is downloaded, and being installed already.": "Appen är hämtad och installationen har redan börjat."
+  "It is downloaded, and being installed already.": "Appen är hämtad och installationen har redan börjat.",
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 av %2 filer är på plats. Så länge antalet ökar håller bilen fortfarande på att installera: vänta bara. Homebrew öppnas sedan av sig självt.",
+  "Homebrew is not completely installed": "Homebrew är inte helt installerat",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Några av filerna saknas. Installationen avbröts troligen innan den var klar. Så här rättar du till det:",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Lägg bara den här filen på ett USB-minne (FAT32) på en dator: %1, eller filen för en nyare version. Den finns på %2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Sätt i USB-minnet och godkänn uppdateringen. Dra ned skärmen och vänta tills inget längre installeras, även om meddelandet högst upp har försvunnit.",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Låt USB-minnet sitta i, lås bilen och vänta 10 minuter.",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Öppna Homebrew och vänta en minut. Om den här sidan fortfarande visas, lås bilen i 10 minuter till och öppna Homebrew igen.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Avinstallera inte Homebrew: bilen kan vägra samma version efteråt."
  }
 }

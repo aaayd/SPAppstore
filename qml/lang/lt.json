@@ -689,6 +689,14 @@
   "Nothing was removed.": "Nieko nepašalinta.",
   "This app is not listed any more.": "Šios programos sąraše nebėra.",
   "It is not on its way any more.": "Jos eilėje nebėra.",
-  "It is downloaded, and being installed already.": "Ji atsisiųsta ir jau diegiama."
+  "It is downloaded, and being installed already.": "Ji atsisiųsta ir jau diegiama.",
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Yra %1 iš %2 failų. Kol šis skaičius didėja, automobilis dar diegia: tiesiog palaukite. Paskui Homebrew atsidarys pati.",
+  "Homebrew is not completely installed": "Homebrew įdiegta ne iki galo",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Trūksta kai kurių failų. Diegimas tikriausiai nutrūko nepasibaigęs. Kaip tai ištaisyti:",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Kompiuteriu į USB atmintinę (FAT32) įrašykite tik šį failą: %1 arba naujesnės versijos failą. Jį rasite čia: %2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Įkiškite atmintinę ir sutikite atnaujinti. Patraukite ekraną žemyn ir palaukite, kol niekas nebebus diegiama, net jei pranešimas viršuje dingo.",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Palikite atmintinę įkištą, užrakinkite automobilį ir palaukite 10 minučių.",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Atidarykite Homebrew ir palaukite minutę. Jei šis puslapis vis dar rodomas, dar kartą užrakinkite automobilį 10 minučių, tada vėl ją atidarykite.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Neišdiekite Homebrew: automobilis paskui gali nebepriimti tos pačios versijos."
  }
 }

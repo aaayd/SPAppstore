@@ -749,6 +749,14 @@
   "Nothing was removed.": "Er is niets verwijderd.",
   "This app is not listed any more.": "Deze app staat niet meer in de lijst.",
   "It is not on its way any more.": "De app staat niet meer in de wachtrij.",
-  "It is downloaded, and being installed already.": "De app is gedownload en wordt al geïnstalleerd."
+  "It is downloaded, and being installed already.": "De app is gedownload en wordt al geïnstalleerd.",
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 van %2 bestanden zijn aanwezig. Zolang dit aantal stijgt, is de auto nog aan het installeren: even wachten. Homebrew opent daarna vanzelf.",
+  "Homebrew is not completely installed": "Homebrew is niet volledig geïnstalleerd",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Er ontbreken enkele bestanden. De installatie is waarschijnlijk voor het einde onderbroken. Zo lost u het op:",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Zet op een computer alleen dit bestand op een USB-stick (FAT32): %1, of dat van een nieuwere versie. U vindt het op %2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Sluit de stick aan en accepteer de update. Trek het scherm omlaag en wacht tot er niets meer wordt geïnstalleerd, ook als de melding bovenaan verdwenen is.",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Laat de stick zitten, vergrendel de auto en wacht 10 minuten.",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Open Homebrew en wacht een minuut. Is deze pagina er nog steeds, vergrendel de auto dan nog eens 10 minuten en open Homebrew opnieuw.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Verwijder Homebrew niet: de auto kan dezelfde versie daarna weigeren."
  }
 }

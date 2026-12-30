@@ -749,6 +749,14 @@
   "Nothing was removed.": "Rien n’a été supprimé.",
   "This app is not listed any more.": "Cette appli ne figure plus dans la liste.",
   "It is not on its way any more.": "L’appli n’est plus en attente.",
-  "It is downloaded, and being installed already.": "L’appli est téléchargée et l’installation a déjà commencé."
+  "It is downloaded, and being installed already.": "L’appli est téléchargée et l’installation a déjà commencé.",
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 fichiers sur %2 sont présents. Tant que ce nombre augmente, la voiture est encore en train d'installer : patientez. Homebrew s'ouvrira ensuite tout seul.",
+  "Homebrew is not completely installed": "Homebrew n'est pas complètement installé",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Certains de ses fichiers manquent. L'installation a probablement été interrompue avant la fin. Pour y remédier :",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Sur un ordinateur, copiez uniquement ce fichier sur une clé USB (FAT32) : %1, ou celui d'une version plus récente. Il se trouve sur %2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Branchez la clé et acceptez la mise à jour. Faites glisser l'écran vers le bas et attendez que plus rien ne s'installe, même si le message du haut a disparu.",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Laissez la clé branchée, verrouillez la voiture et attendez 10 minutes.",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Ouvrez Homebrew et attendez une minute. Si cette page est toujours là, verrouillez encore la voiture pendant 10 minutes, puis rouvrez-le.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Ne désinstallez pas Homebrew : la voiture pourrait ensuite refuser la même version."
  }
 }

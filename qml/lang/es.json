@@ -749,6 +749,14 @@
   "Nothing was removed.": "No se ha eliminado nada.",
   "This app is not listed any more.": "Esta app ya no figura en la lista.",
   "It is not on its way any more.": "Ya no está en la cola.",
-  "It is downloaded, and being installed already.": "La descarga ha terminado y la instalación ya ha comenzado."
+  "It is downloaded, and being installed already.": "La descarga ha terminado y la instalación ya ha comenzado.",
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Hay %1 de %2 archivos. Mientras este número aumente, el coche sigue instalando: solo hay que esperar. Después Homebrew se abre solo.",
+  "Homebrew is not completely installed": "Homebrew no está instalado por completo",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Faltan algunos de sus archivos. Probablemente la instalación se interrumpió antes de terminar. Para solucionarlo:",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "En un ordenador, copie solo este archivo en una memoria USB (FAT32): %1, o el de una versión más reciente. Está en %2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Conecte la memoria USB y acepte la actualización. Deslice la pantalla hacia abajo y espere hasta que ya no se instale nada, aunque el mensaje de arriba haya desaparecido.",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Deje la memoria USB conectada, cierre el coche con llave y espere 10 minutos.",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Abra Homebrew y espere un minuto. Si esta página sigue apareciendo, cierre el coche otros 10 minutos y vuelva a abrirlo.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "No desinstale Homebrew: puede que después el coche rechace la misma versión."
  }
 }
