@@ -191,6 +191,7 @@ extern "C" int ihu_main(void)
   for (int i = 0; i <= b; i++) g_base[i] = base[i];
   args_get(&args);
   ihu_log(L"[store] view build " ST_BUILD_W L" (version %d) starting in %s with %d arguments: %s", ST_VERSION_CODE, dir, args.argc - 1, ihu_cmdline ? ihu_cmdline : L"(none)");
+  stick_anew();                                            /* what is wrong with this run is to be read on the stick */
   logs_to_stick(false);                                    /* before anything that can go wrong */
   if (view_self_install()) { logs_to_stick(false); return 0; }
   count_opening();

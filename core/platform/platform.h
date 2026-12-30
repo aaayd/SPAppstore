@@ -55,6 +55,8 @@ int pl_thread(void (*fn)(void *), void *arg);
 void pl_lock(void);
 void pl_unlock(void);
 void *pl_shared(const wchar_t *name, u32 size);
+int pl_stick_lock(u32 ms);                             /* 1: nobody else of ours writes to a USB stick until pl_stick_unlock */
+void pl_stick_unlock(void);
 int pl_single_instance(void);                         /* 0 if another service already runs */
 int pl_spawn(const char *path, int installer);        /* starts a program of the Store; 0 ok */
 void pl_exit(void);                                   /* ends this process at once */

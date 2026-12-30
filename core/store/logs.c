@@ -1,5 +1,8 @@
 /* logs.c - saves the Store's log files to a USB stick, when asked to; and deletes old ones of all apps.
  *
+ * When that is done the stick may be taken out, and the screen says so. The screen's program copies its logs to the stick too, by itself
+ * (view/stick_logs.cpp): it is waited for, and <data>\\stick-saved tells it to leave the stick alone until one is plugged in anew.
+ *
  * Every time gets a folder of its own there, SPAppstore-logs\0001 and so on, so nothing saved earlier is lost.
  *
  * The apps keep ten runs of each of their programs in the folder they share (ihu/applog.h). What is older than the days
@@ -11,8 +14,9 @@
 #include "store/store.h"
 #include "store/internal.h"
 
-/* 0: saved, and "said" says where; -1: "said" says why not */
-int store_save_logs(char *said, u32 cap)
+#define STICK_WAIT 10000u                             /* ms, for the screen's copy to end */
+
+static int save_logs(char *said, u32 cap)
 {
   static const char *const TEMP[] = { "SPAppstore.log", "SPAppstore_boot.log" };
   static const char *const DATA[] = { "store.log", "view.log" };
@@ -53,7 +57,23 @@ int store_save_logs(char *said, u32 cap)
   }
   st_fmt(said, cap, "%u logs saved to the USB stick, in the folder %s. You can take it out now.", saved, st_find(dir, "SPAppstore-logs"));
   pl_log("logs: %u saved", saved);
+  data_path(from, sizeof from, "stick-saved");
+  pl_write_all(from, "1", 1);
   return 0;
+}
+
+/* 0: saved, and "said" says where; -1: "said" says why not */
+int store_save_logs(char *said, u32 cap)
+{
+  int rc;
+  if (!pl_stick_lock(STICK_WAIT)) {
+    pl_log("logs: the stick is still being written to");
+    st_copy(said, cap, "The USB stick is still being written to. Leave it in, wait a moment and tap again.");
+    return -1;
+  }
+  rc = save_logs(said, cap);
+  pl_stick_unlock();
+  return rc;
 }
 
 /* ---- the old ones in the shared folder */
