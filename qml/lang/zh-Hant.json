@@ -689,6 +689,13 @@
   "Nothing was removed.": "未移除任何內容。",
   "This app is not listed any more.": "此應用程式已不在清單中。",
   "It is not on its way any more.": "它已不在佇列中。",
-  "It is downloaded, and being installed already.": "它已下載完成，正在安裝。"
+  "It is downloaded, and being installed already.": "它已下載完成，正在安裝。",
+  "Homebrew is not completely installed": "Homebrew 未完整安裝",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "缺少部分檔案，安裝可能在完成前被中斷。請依下列步驟修復：",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "在電腦上，只將此檔案放入 USB 隨身碟（FAT32）：%1，或較新版本的同類檔案。下載網址：%2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "插入 USB 隨身碟並接受更新。下拉螢幕查看，等到沒有任何內容正在安裝為止，即使頂端的提示已經消失。",
+  "Leave the stick in, lock the car and wait 10 minutes.": "不要拔出 USB 隨身碟，鎖車並等待 10 分鐘。",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "開啟 Homebrew 並等待一分鐘。如果仍顯示此頁面，請再次鎖車 10 分鐘，然後重新開啟。",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "請不要解除安裝 Homebrew：解除安裝後，車輛可能會拒絕安裝同一版本。"
  }
 }

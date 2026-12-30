@@ -761,6 +761,13 @@
   "Nothing was removed.": "Ничего не удалено.",
   "This app is not listed any more.": "Этого приложения больше нет в списке.",
   "It is not on its way any more.": "Его больше нет в очереди.",
-  "It is downloaded, and being installed already.": "Оно загружено и уже устанавливается."
+  "It is downloaded, and being installed already.": "Оно загружено и уже устанавливается.",
+  "Homebrew is not completely installed": "Homebrew установлен не полностью",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Не хватает некоторых файлов. Скорее всего, установка прервалась до завершения. Как это исправить:",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "На компьютере запишите на USB-флешку (FAT32) только этот файл: %1 или файл более новой версии. Он находится по адресу %2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Вставьте флешку и примите обновление. Потяните экран вниз и дождитесь, пока ничего больше не будет устанавливаться, даже если сообщение вверху уже исчезло.",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Не вынимая флешку, заприте машину и подождите 10 минут.",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Откройте Homebrew и подождите минуту. Если эта страница всё ещё появляется, ещё раз заприте машину на 10 минут и снова откройте Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Не удаляйте Homebrew: после этого машина может не принять ту же версию."
  }
 }

@@ -69,3 +69,6 @@ Write texts in English, and put `tr()` around them where they are drawn: `text: 
 give it names of apps or what their authors wrote.
 
 What stays English: notifications, logs, the Logs page and the page for recovery.
+
+The page for an installation that was interrupted (`view/unfinished.qml`) is inside the program. The build puts the translations of its texts there, from the same
+files, so a new language needs nothing more. It is shown in the unit's language: the choice in the settings is not known to it.

@@ -38,3 +38,4 @@ Host: %s
 ARM level %u revision %u
 System Volume Information
 checking the programs
+Homebrew_v

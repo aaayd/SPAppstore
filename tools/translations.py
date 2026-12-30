@@ -64,7 +64,7 @@ def without_notes(text):
 
 def drawn():
     """(file, line, text, piece): the texts of the source; piece: it is put together with others there"""
-    for path in sorted(glob.glob(os.path.join(HERE, "qml", "*.qml")) + [os.path.join(HERE, "qml", "Phases.js")] + glob.glob(os.path.join(HERE, "core", "store", "*.c")) + glob.glob(os.path.join(HERE, "core", "net", "*.c")) + glob.glob(os.path.join(HERE, "core", "util", "*.c"))):
+    for path in sorted(glob.glob(os.path.join(HERE, "qml", "*.qml")) + [os.path.join(HERE, "qml", "Phases.js"), os.path.join(HERE, "view", "unfinished.qml")] + glob.glob(os.path.join(HERE, "core", "store", "*.c")) + glob.glob(os.path.join(HERE, "core", "net", "*.c")) + glob.glob(os.path.join(HERE, "core", "util", "*.c"))):
         name = os.path.basename(path)
         if name in SKIP:
             continue

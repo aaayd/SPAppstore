@@ -749,6 +749,13 @@
   "Nothing was removed.": "Niczego nie usunięto.",
   "This app is not listed any more.": "Tej aplikacji nie ma już na liście.",
   "It is not on its way any more.": "Ta aplikacja nie jest już w kolejce.",
-  "It is downloaded, and being installed already.": "Została już pobrana i jest instalowana."
+  "It is downloaded, and being installed already.": "Została już pobrana i jest instalowana.",
+  "Homebrew is not completely installed": "Homebrew nie jest w pełni zainstalowany",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Brakuje niektórych plików. Instalacja została prawdopodobnie przerwana przed końcem. Aby to naprawić:",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Na komputerze skopiuj na pamięć USB (FAT32) tylko ten plik: %1, albo plik nowszej wersji. Znajdziesz go pod adresem %2",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Podłącz pamięć USB i zaakceptuj aktualizację. Przeciągnij ekran w dół i poczekaj, aż nic się już nie instaluje, nawet jeśli komunikat u góry zniknął.",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Nie wyjmuj pamięci USB, zamknij samochód i poczekaj 10 minut.",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Otwórz Homebrew i poczekaj minutę. Jeśli nadal widzisz tę stronę, zamknij samochód jeszcze raz na 10 minut, a potem otwórz Homebrew ponownie.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Nie odinstalowuj Homebrew: samochód może potem nie przyjąć tej samej wersji."
  }
 }

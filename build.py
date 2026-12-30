@@ -17,6 +17,7 @@ Needs only Python and `pip install ziglang` (zig is used as the C/C++ compiler,
 linker and archiver, so no clang, make or Visual Studio is needed). BearSSL is
 fetched into third_party/ on the first run."""
 import glob
+import json
 import os
 import re
 import shutil
@@ -122,12 +123,22 @@ def build_tag(out):
     return path
 
 
-def unfinished_page(out):
-    """view/unfinished.qml as a header, for the page that is shown when files of the screen are missing; only touched when it changes"""
+def unfinished_text():
+    """view/unfinished.qml, the page that is shown when files of the screen are missing, with the version and with what qml/lang has
+    of its texts: those files may be missing too"""
     with open(os.path.join(HERE, "view", "unfinished.qml"), encoding="ascii") as f:
-        lines = f.read().replace("$VERSION", version()[0]).splitlines()
+        page = f.read()
+    words = {}
+    for path in sorted(glob.glob(os.path.join(HERE, "qml", "lang", "*.json"))):
+        with open(path, encoding="utf-8") as f:
+            words[os.path.basename(path)[:-5]] = {k: v for k, v in json.load(f)["words"].items() if '"%s"' % k in page}
+    return page.replace("$VERSION", version()[0]).replace("property var words: ({})", "property var words: (%s)" % json.dumps(words))
+
+
+def unfinished_page(out):
+    """the same as a header; only touched when it changes"""
     path = os.path.join(out, "unfinished.h")
-    text = "static const char UNFINISHED[] =\n%s;\n" % "\n".join('  "%s\\n"' % l.replace("\\", "\\\\").replace('"', '\\"') for l in lines)
+    text = "static const char UNFINISHED[] =\n%s;\n" % "\n".join('  "%s\\n"' % l.replace("\\", "\\\\").replace('"', '\\"') for l in unfinished_text().splitlines())
     os.makedirs(out, exist_ok=True)
     if not os.path.isfile(path) or open(path).read() != text:
         open(path, "w").write(text)
