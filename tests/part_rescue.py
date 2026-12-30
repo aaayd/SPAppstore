@@ -1,6 +1,8 @@
 """Homebrew_rescue.vbf, for a unit that restarts again and again: its version letters and what is in it. And the USB stick: does
 tools/usb-stick.py find what the car would stumble over."""
+import contextlib
 import importlib.util
+import io
 
 from harness import *
 
@@ -22,8 +24,18 @@ def stick(certs):
     rescue = os.path.join(WORK, "rescue", "Homebrew_rescue.vbf")
 
     def tell(*args):
-        r = subprocess.run([sys.executable, tool, place] + list(args), capture_output=True, text=True)
-        return r.returncode, r.stdout + r.stderr
+        """what it says, and how it ends. The folder here is on this PC's disk, which is no FAT32, so it is told that it is"""
+        was, said, code = (sys.argv, usb.file_system), io.StringIO(), 0
+        sys.argv, usb.file_system = [tool, place] + list(args), lambda _: "fat32"
+        try:
+            with contextlib.redirect_stdout(said):
+                usb.main()
+        except SystemExit as e:
+            code = 1 if e.code else 0
+            said.write(str(e.code))
+        finally:
+            sys.argv, usb.file_system = was
+        return code, said.getvalue()
     there = lambda n: os.path.join(place, n)
     code, text = tell()
     check("stick: an empty one is not ready", code == 1 and "no .vbf file" in text and "NOT READY" in text, text)
@@ -63,6 +75,7 @@ def stick(certs):
     check("stick: a damaged file is not copied, and found if it is there", not wrong, wrong)
     shutil.copy(whole, place)
     check("stick: one that is not FAT32 is named, one that is passes", "needs FAT32" in " ".join(usb.look(place, "exfat")[0]) and not usb.look(place, "msdos")[0] and not usb.look(place, "vfat")[0], usb.look(place, "exfat"))
+    check("stick: how a disk is formatted is a word, or nothing", isinstance(usb.file_system(place), str), usb.file_system(place))
     check("stick: no stick there", subprocess.run([sys.executable, tool, place + "x"], capture_output=True).returncode == 1)
 
 

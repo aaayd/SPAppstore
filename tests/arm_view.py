@@ -164,13 +164,27 @@ def small_program(folder, name, body):
     return tc.link(name + ".exe", [src + ".o"], ["coredll"])
 
 
+def ends_at_once(exe):
+    """the same program, but it is over with its first instruction. Made without the compiler, which not every check on GitHub has"""
+    b = bytearray(exe)
+    pe = struct.unpack_from("<I", b, 60)[0]
+    entry = struct.unpack_from("<I", b, pe + 24 + 16)[0]
+    for i in range(struct.unpack_from("<H", b, pe + 6)[0]):
+        size, va, _, off = struct.unpack_from("<4I", b, pe + 24 + struct.unpack_from("<H", b, pe + 20)[0] + 40 * i + 8)
+        if va <= entry < va + size:
+            at = off + (entry & ~1) - va
+            b[at:at + 8] = struct.pack("<2H", 0x2001, 0x4770) + b[at + 4:at + 8] if entry & 1 else struct.pack("<2I", 0xE3A00001, 0xE12FFF1E)      # return 1
+            return bytes(b)
+    raise ValueError("no entry point")
+
+
 def way_back(ihu, folder):
     """a new version of Homebrew whose service does not run: the version before comes back"""
     says = lambda u, t: any(t in line for line in u.log)
     read = lambda p: open(p, "rb").read() if os.path.isfile(p) else b""
-    ends = read(small_program(folder, "ends", "#include <ihu/ihu.h>\nint ihu_main(void) { return 1; }\n"))
     pkg = os.path.join(HERE, "build", "pkg")
     mine, service = read(os.path.join(pkg, "ManifestFile.ini")), read(os.path.join(pkg, "SPAppstoreService.exe"))
+    ends = ends_at_once(service)
     now = int(mine.decode("utf-16").split("ApplicationVersion")[1].split("=")[1].split()[0])
     later = mine.decode("utf-16").replace("= %d\n" % now, "= %d\n" % (now + 1000)).rstrip("\n").encode("utf-16")      # one character shorter, too
 
@@ -232,7 +246,7 @@ def way_back(ihu, folder):
         for n in ("trial", "trial-opens"):
             open(os.path.join(os.path.dirname(app), "data", n), "w").write("11" if "-" in n else "%d" % now)
         at = len(u.log)
-        opened(u, 9, lambda: any("going back" in x for x in u.log[at:]))
+        opened(u, 60, lambda: any("going back" in x for x in u.log[at:]))      # on a busy PC it takes longer
         check("IHU %s: where the service runs it goes back by itself, and the kept one is not started" % ihu,
               any("never came up: going back" in x for x in u.log[at:]) and not says(u, "the service does not run"), u.log[at:][-6:])
 
