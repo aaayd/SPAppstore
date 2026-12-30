@@ -187,7 +187,7 @@ static void keep_one(void *vctx, const char *name, int isdir)
   char *a = pl_alloc(400), *b = pl_alloc(400);
   const char *const *dir = vctx;                      /* from, to */
   u32 n = st_len(name);
-  if (a && b && !isdir && !st_ieq(name, "handover") && !st_istarts(name, "background-step") && !(n > 4 && st_ieq(name + n - 4, ".log"))) {
+  if (a && b && !isdir && !st_ieq(name, "handover") && !st_istarts(name, "background-step") && !st_istarts(name, "notify-step") && !(n > 4 && st_ieq(name + n - 4, ".log"))) {
     st_fmt(a, 400, "%s\\%s", dir[0], name);
     st_fmt(b, 400, "%s\\%s", dir[1], name);
     if (!pl_exists(b) && pl_copy(a, b)) pl_log("arbiter: %s could not be copied", a);
@@ -196,7 +196,7 @@ static void keep_one(void *vctx, const char *name, int isdir)
 }
 
 /* At the start of the service: should the data folder not have come through the swap, the settings are
- * put back. What is there is never overwritten. The safety mark of background.c stays out: up to 1.3 it came back here after
+ * put back. What is there is never overwritten. The safety marks of background.c and notify.c stay out: up to 1.3 the first came back here after
  * the new version had taken it away, and the next start took the update for a crash. */
 void arbiter_restore(void)
 {
