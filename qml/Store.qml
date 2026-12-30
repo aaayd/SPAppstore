@@ -778,8 +778,7 @@ Rectangle {
             return says
         }
         says.title = "Refreshing"
-        says.detail = j.phase === "checking for updates" ? "Looking for a newer Homebrew" : j.phase === "allowing internet access" ? "Allowing internet access"
-                      : j.phase === "looking for branches" ? "Looking for branches" + (j.app !== "" ? " of " + j.app : "") : j.phase === "downloading" ? "Reading repositories" : "Starting"
+        says.detail = Phases.refreshing(j.phase, j.app)
         if (j.phase !== "downloading") return says
         var all = 0, at = 0
         for (var i = 0; i < repos.length; i++) {          // j.app is the address of the one that is read

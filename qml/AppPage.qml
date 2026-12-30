@@ -7,6 +7,7 @@ import QtQuick 2.0
 import "Material.js" as M
 import "Markdown.js" as Markdown
 import "Phases.js" as Phases
+import "States.js" as States
 
 Rectangle {
     id: page
@@ -23,7 +24,7 @@ Rectangle {
     property var item: null                       // as it is installed, or null
     property var app: offer ? offer.app : null
     property bool update: !!app && app.state === "update"
-    property bool unsupported: !!app && app.supported === false && app.state !== "self"
+    property bool unsupported: !!app && States.unsupported(app)
     property var queued: app ? store.queuedAs(app) : null
     property bool leaves: !!item && store.removing !== "" && parseInt(store.removing) === parseInt(item.id)
     property real since: store.landing.since(appId)        // it has just been installed: how long ago, or -1
@@ -278,7 +279,7 @@ Rectangle {
                         // nothing to install: Uninstall and Versions get the room, and say so in words
                         property bool words: !page.cheers && !!page.item && !!page.app && page.app.state === "installed" && !page.queued || !!page.item && !page.app
                         property real half: (width - spacing) / 2
-                        property bool can: !!page.app && !page.unsupported && (page.app.state === "available" || page.app.state === "update" || page.app.state === "conflict" || page.app.state === "lost")
+                        property bool can: !!page.app && States.of(page.app).can
                         property real rest: (versionsButton.visible ? 84 * u : 0) + (removeButton.visible || leaving.visible ? 84 * u : 0) + 2 * u
                         width: parent.width; height: 72 * u; spacing: 12 * u
                         StoreButton {
@@ -287,8 +288,7 @@ Rectangle {
                             visible: !page.queued && !buttons.words && !page.cheers && !page.drops
                             width: buttons.width - buttons.rest; height: 72 * u; textSize: 28
                             kind: page.update ? "good" : "filled"
-                            label: !page.app ? "Not in any repository" : page.app.state === "installed" ? "Installed" : page.app.state === "self" ? "This is Homebrew itself" : page.app.state === "foreign" ? "On the unit already"
-                                   : page.unsupported ? "Not for this IHU" : page.update ? "Update" : "Install"
+                            label: page.app ? States.of(page.app).word : "Not in any repository"
                             active: buttons.can && (page.app.state === "conflict" || page.app.state === "lost" ? !store.busy : store.free)
                             onClicked: if (store.hasToChoose(page.offer)) page.sourcesAsked(page.offer); else store.install(page.app)
                         }
@@ -334,10 +334,9 @@ Rectangle {
                     Text {                                // why it cannot be installed, or what stands in its way
                         visible: text !== ""
                         width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: M.onWarnCard; font.pixelSize: 23 * u
-                        text: tr(!page.app ? "" : page.app.state === "conflict" ? "Conflicts with " + page.app.conflict + ", which is installed: both have the same ID."
-                              : page.app.state === "lost" && !page.unsupported ? "Already on the unit, but Homebrew has no record of it. Install it again to get updates."
-                              : page.app.state === "foreign" ? "It was not installed by the Store, which leaves it alone."
-                              : page.unsupported ? (page.app.ihu ? "It is made for IHU " + page.app.ihu + "." : "Your IHU's version could not be read.") : "")
+                        text: tr(!page.app || page.app.state === "self" ? "" : page.unsupported ? (page.app.ihu ? "It is made for IHU " + page.app.ihu + "." : "Your IHU's version could not be read.")
+                              : page.app.state === "lost" ? "Already on the unit, but Homebrew has no record of it. Install it again to get updates."
+                              : States.why(page.app, true))
                     }
 
                     Changes { owner: page; list: flick; visible: page.update && page.news.length > 0 }                // before an update that is what one wants to know

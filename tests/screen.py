@@ -1026,7 +1026,7 @@ def main():
         check("a search that finds only such an app says how to see it", rows() == [] and any(t.startswith('No supported app matches "radar". 1 app is hidden') for t in texts(plane)), texts(plane))
         picture("apps-hidden")
         tap("Supported apps only")
-        check("a tap on the filter shows it, greyed out", [r[0] for r in rows()] == ["Old radar"] and there("Not supported"), rows())
+        check("a tap on the filter shows it, greyed out", [r[0] for r in rows()] == ["Old radar"] and there("Not for this IHU"), rows())
         tap("Clear search")
         picture("apps-all")
         check("then all of them are listed: what cannot be used here after the others, what is installed last", listed()[-2:] == ["Old radar", "Kept"] and len(listed()) == 7, listed())

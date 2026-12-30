@@ -3,6 +3,7 @@
 // up when there is a newer one, pale when it is not for this unit, and the ring while it is on its way.
 import QtQuick 2.0
 import "Material.js" as M
+import "States.js" as States
 
 Item {
     id: tile
@@ -16,16 +17,16 @@ Item {
     property real way: 1                          // how far it has come in, when the tiles come
     signal sourcesAsked(var offer)
 
-    property bool unsupported: app.supported === false && app.state !== "self"
+    property bool unsupported: States.unsupported(app)
     property bool conflict: app.state === "conflict"
     property bool lost: app.state === "lost"      // it is on the unit, but there is no record of it
     property bool newer: app.state === "update" && !unsupported
-    property bool canInstall: !unsupported && (app.state === "available" || app.state === "update" || conflict || lost)
+    property bool canInstall: States.of(app).can
     property var queued: store.queuedAs(app)
     property bool coming: !!queued
     property real since: store.landing.since(app.id)       // it has just been installed: how long ago, or -1
     property real gone: app.state === "installed" ? -1 : store.landing.gone(app.id)      // the same for one that has just been removed
-    property bool here: app.state === "installed" || app.state === "update" || app.state === "self" || app.state === "foreign" || lost
+    property bool here: States.here(app)
     // What comes right after the long touch is still meant for that: only then can it be called off
     property bool settled: false
     property bool stops: settled && store.mayCancel(queued)

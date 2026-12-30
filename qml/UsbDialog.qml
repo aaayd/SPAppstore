@@ -2,6 +2,7 @@
 // The service reads the stick (core/store/usb.c). While none is found this looks again every few seconds.
 import QtQuick 2.0
 import "Material.js" as M
+import "States.js" as States
 
 Rectangle {
     id: dialog
@@ -38,10 +39,7 @@ Rectangle {
 
     function about(f) {
         return f.state === "folder" ? "Folder" : f.state === "bad" ? f.problem
-             : !f.supported ? "Your IHU is not supported for this application"
-             : f.state === "foreign" ? "Already on the unit, not installed by Homebrew, which leaves it alone."
-             : f.state === "lost" ? "Already on the unit, but Homebrew has no record of it."
-             : f.state === "conflict" ? "Conflicts with " + f.conflict + ", which is installed: both have the same ID."
+             : !f.supported || f.state === "foreign" || f.state === "lost" || f.state === "conflict" ? States.why(f, true)
              : f.state === "update" || f.state === "older" ? "Version " + f.installedVersion + " is installed."
              : f.state === "installed" ? "This version is installed." : "Not installed yet."
     }
