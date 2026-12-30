@@ -2848,6 +2848,17 @@ def main():
         said = [QMetaObject.invokeMethod(store, "tr", Qt.DirectConnection, Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", "%d apps" % n)) for n in (1, 2, 5, 11, 12, 21, 22, 111)]
         check("Russian: the form of a word that goes with the number", said == ["1 приложение", "2 приложения", "5 приложений", "11 приложений", "12 приложений", "21 приложение", "22 приложения", "111 приложений"], said)
         picture("russian")
+        svc["languages"] = svc["languages"] + [{"id": "lt", "name": "Lietuvi\u0173"}]
+        store.setProperty("spoken", ["lt_LT"])
+        wait(2)
+        check("automatic: Lithuanian for lt_LT", is_in("Programos", "Saugyklos", "Tvarkyti"), texts(plane))
+        said = [QMetaObject.invokeMethod(store, "tr", Qt.DirectConnection, Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", "%d apps" % n)) for n in (1, 2, 9, 10, 11, 12, 20, 21, 22, 30, 111, 112, 121)]
+        check("Lithuanian: the form of a word that goes with the number", said == ["1 programa", "2 programos", "9 programos", "10 programų", "11 programų", "12 programų", "20 programų", "21 programa",
+                                                                                 "22 programos", "30 programų", "111 programų", "112 programų", "121 programa"], said)
+        picture("lithuanian")
+        tap_item("settingsIcon")
+        picture("lithuanian-settings")
+        tap("Close")
         store.setProperty("spoken", ["de_DE"])
         wait(2)
         check("automatic: German for de_DE", is_in("Apps", "Repositorys", "Verwalten"), texts(plane))

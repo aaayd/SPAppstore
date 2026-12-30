@@ -22,8 +22,12 @@ function read(file) {
     return d
 }
 
-// which form of a word goes with the number
+// which form of a word goes with the number. rule: a name, or a list: what the numbers of each form look like, but for the last
 function form(rule, n) {
+    if (typeof rule !== "string") {
+        try { for (var i = 0; i < rule.length; i++) if (new RegExp(rule[i]).test(String(n))) return i } catch (e) { }       // the user's own file can hold anything
+        return rule.length
+    }
     if (rule === "pl") return n === 1 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2
     if (rule === "ru") return n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2
     return n === 1 ? 0 : 1

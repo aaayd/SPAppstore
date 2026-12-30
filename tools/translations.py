@@ -14,7 +14,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARK = re.compile(r"[#%$]\d")
-FORMS = {"pl": 3, "ru": 3}                            # how many forms of a word there are for a number: form() in Words.js
+FORMS = {"pl": 3, "ru": 3}                            # how many forms of a word there are for a number: form() in Words.js. A file can also have a rule of its own
 SKIP = ("Rescue.qml", "Diagnostics.qml", "notify.c")  # these stay English
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
@@ -32,15 +32,22 @@ def faults(name, lang):
     """what would be wrong on the screen"""
     bad = [] if lang.get("name") and isinstance(lang.get("words"), dict) else ["it needs a name and words"]
     rule = lang.get("plural", "")
-    if rule and rule not in FORMS:
+    forms = len(rule) + 1 if isinstance(rule, list) else FORMS.get(rule, 2)
+    if isinstance(rule, list):
+        for r in rule:
+            try:
+                re.compile(r)
+            except (re.error, TypeError):
+                bad.append("%r in plural is no regular expression" % (r,))
+    elif rule and rule not in FORMS:
         bad.append('there is no rule "%s" for plurals in Words.js' % rule)
     for key, to in lang.get("words", {}).items():
         marks = sorted(MARK.findall(key))
         if len(marks) != len(set(marks)):
             bad.append("%r: a placeholder is there twice" % key)
         if isinstance(to, list):
-            if len(to) != FORMS.get(rule, 2) or "#1" not in marks:
-                bad.append("%r: needs a number and %d forms" % (key, FORMS.get(rule, 2)))
+            if len(to) != forms or "#1" not in marks:
+                bad.append("%r: needs a number and %d forms" % (key, forms))
         for text in to if isinstance(to, list) else [to]:
             if not isinstance(text, str) or not text.strip():
                 bad.append("%r: is empty" % key)
