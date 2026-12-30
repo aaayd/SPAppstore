@@ -22,12 +22,15 @@ Rectangle {
         }).concat(usb.files)
         if (moved) list.positionViewAtBeginning()
     }
+    property string before: ""                    // what the page below said already: no news here, until it is said again
+    property string heard: store.notice
+    onHeardChanged: before = ""
     property string dir: ""                       // the folder shown, "" for the top
     property real askedAt: 0
 
     visible: false
     color: M.scrim
-    function open() { fresh = false; visible = true; look() }
+    function open() { fresh = false; visible = true; look(); before = store.notice }
     function look(where) { askedAt = usb.look; store.act("/api/usb/look" + (where ? where : "")) }
     function enter(f) { if (!usb.looking) look("?look=" + usb.look + "&open=" + f.n) }
     Timer { interval: 4000; repeat: true; running: dialog.visible && dialog.fresh && dialog.files.length === 0 && !store.busy
@@ -86,10 +89,18 @@ Rectangle {
                   : !dialog.usb.stick ? "No USB stick found. Plug one in: its .vbf files and folders are listed here after a few seconds."
                                       : "There are no .vbf files on the USB stick, and no folders.")
         }
+        Item {                                    // what went wrong says so here: the page below is out of sight
+            id: trouble
+            property bool there: store.notice !== "" && store.notice !== dialog.before
+            visible: there
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 24 * u; x: 28 * u; width: parent.width - 56 * u; height: there ? troubleText.height + 16 * u : 0
+            Text { id: troubleText; objectName: "usbTrouble"; y: 16 * u; width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                   text: tr(store.notice); color: M.danger; font.pixelSize: 22 * u }
+        }
         ListView {
             id: list
             visible: dialog.fresh
-            anchors.top: title.bottom; anchors.topMargin: 36 * u; anchors.bottom: parent.bottom; anchors.bottomMargin: 24 * u
+            anchors.top: title.bottom; anchors.topMargin: 36 * u; anchors.bottom: trouble.top
             x: 20 * u; width: parent.width - 40 * u; clip: true; spacing: 12 * u
             model: dialog.files
             delegate: Rectangle {

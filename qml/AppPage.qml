@@ -32,7 +32,9 @@ Rectangle {
     property bool here: item !== null || gone >= 0 && gone < 300
     property real badge: gone >= 0 ? 1 - store.landing.part(gone, 0, 280) : since < 0 ? 1 : store.landing.land(since)
     property bool cheers: since >= 0 && since < 1430 && !queued
-    property string before: ""                    // what the page below said already: no news here
+    property string before: ""                    // what the page below said already: no news here, until it is said again
+    property string heard: store.notice
+    onHeardChanged: before = ""
 
     // ---- what the author wrote
     property int opening: 0                       // answers to an opening before this one are not used

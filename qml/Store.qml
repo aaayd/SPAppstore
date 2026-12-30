@@ -749,7 +749,7 @@ Rectangle {
             return says
         }
         if (j.kind !== "refresh") {
-            says.title = j.kind === "install" ? "Installing " + j.app : "Updating Homebrew"
+            says.title = jobTitle(j)
             says.detail = j.phase
             if (j.total > 0) { says.part = Math.min(1, j.done / j.total); says.count = Math.floor(says.part * 100) + "%" }
             return says
