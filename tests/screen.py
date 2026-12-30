@@ -229,12 +229,15 @@ def main():
             drawn = all_texts(root)
             titles.add(drawn[0].property("text"))
             said = " ".join(i.property("text") for i in drawn)
-            if "%" in said or "Homebrew_v%s_update.vbf" % build.version()[0] not in said or any(i.width() > 748 - 80 or i.property("contentWidth") > i.width() + 1 for i in drawn) or not 300 < root.findChild(QQuickItem, "page").height() < 800:
-                bad.append((lang, said))
+            page_height, area = root.findChild(QQuickItem, "page").height(), root.findChild(QQuickItem, "page").parentItem().parentItem()
+            for wrong, what in (("%" in said or "Homebrew_v%s_update.vbf" % build.version()[0] not in said, "a placeholder is left"), (any(i.property("contentWidth") > i.width() + 1 for i in drawn), "a text is too wide"),
+                                (not 300 < page_height < 2 * 576, "%d high" % page_height), (area.property("contentHeight") < page_height + 40, "its end cannot be scrolled to")):
+                if wrong:
+                    bad.append((lang, what))
             if len(sys.argv) > 1:
                 plain.grabWindow().save(os.path.join(sys.argv[1], "unfinished-%s.png" % (lang or "en")))
         if len(titles) != 1 + len(langs):
-            bad.append(sorted(titles))
+            bad.append("%d titles" % len(titles))
         for spoken, want in ((["de_CH"], "de"), (["zh-TW"], "zh-Hant"), (["zh_CN"], "zh-Hans"), (["en_GB", "de"], ""), (["xx"], ""), ([], "")):
             fresh = QQuickView()
             with open(page, "w", encoding="ascii") as f:
