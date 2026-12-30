@@ -8,6 +8,8 @@ def run(certs):
     ours, own, kept = os.path.join(app, "qml", "lang"), os.path.join(data, "lang"), os.path.join(data, "language")
     shutil.copytree(os.path.join(APP, "qml", "lang"), ours)
     real = json.load(open(os.path.join(ours, "pl.json"), encoding="utf-8"))
+    bundled = {"de": "Deutsch", "es": "Español", "fr": "Français", "ja": "日本語", "nl": "Nederlands", "pl": "Polski",
+               "ru": "Русский", "sv": "Svenska", "tr": "Türkçe", "zh-Hans": "简体中文", "zh-Hant": "繁體中文"}
     running = []
 
     def begin():
@@ -30,7 +32,7 @@ def run(certs):
     try:
         now, there = begin()
         check("language: nothing chosen, that is the unit's own", now == "" and not os.path.exists(kept), now)
-        check("language: those that come with Homebrew are found", there == {"de": "Deutsch", "ja": "日本語", "pl": "Polski", "ru": "Русский", "zh-Hans": "\u7b80\u4f53\u4e2d\u6587", "zh-Hant": "\u7e41\u9ad4\u4e2d\u6587"}, there)
+        check("language: those that come with Homebrew are found", there == bundled, there)
         check("language: its words come as they are in the file", words("pl") == real)
         check("language: one that is not there", words("xx") == 404 and words("..%5C..%5Cdata") == 404 and not choose("xx") and state()["language"] == "")
         check("language: one is chosen", choose("zh-Hans") and state()["language"] == "zh-Hans" and open(kept).read() == "zh-Hans")
@@ -47,19 +49,19 @@ def run(certs):
         shutil.copy(os.path.join(ours, "zh-Hans.json"), os.path.join(ours, "zh-CN.json"))
         open(kept, "w").write("zh-CN")
         now, there = begin()
-        check("language: the choice of 1.7 goes on under the new name, and the old file is not listed", now == "zh-Hans" and sorted(there) == ["de", "ja", "pl", "ru", "zh-Hans", "zh-Hant"], (now, there))
+        check("language: the choice of 1.7 goes on under the new name, and the old file is not listed", now == "zh-Hans" and there == bundled, (now, there))
         choose("pl")
         end()
 
         os.makedirs(own)
-        for name, text in (("pl", '{"name": "Mine", "words": {"Apps": "Moje"}}'), ("nl", '{"name": "Nederlands", "words": {}}'), ("en", '{"name": "Other", "words": {}}'), ("fr", '{"name": "Fran'), ("it", '{"name": "Italiano"}'), ("es", ""), ("much-too-long-a-name", '{"name": "Long", "words": {}}'), ("n0", '{"name": "Digit", "words": {}}')):
+        for name, text in (("pl", '{"name": "Mine", "words": {"Apps": "Moje"}}'), ("eo", '{"name": "Esperanto", "words": {}}'), ("en", '{"name": "Other", "words": {}}'), ("xx", '{"name": "Fran'), ("it", '{"name": "Italiano"}'), ("zz", ""), ("much-too-long-a-name", '{"name": "Long", "words": {}}'), ("n0", '{"name": "Digit", "words": {}}')):
             open(os.path.join(own, name + ".json"), "w").write(text)
         now, there = begin()
-        check("language: the user's own file goes before ours, and files that are none are left out", there == {"de": "Deutsch", "ja": "日本語", "nl": "Nederlands", "pl": "Mine", "ru": "Русский", "zh-Hans": "\u7b80\u4f53\u4e2d\u6587", "zh-Hant": "\u7e41\u9ad4\u4e2d\u6587"}, there)
+        check("language: the user's own file goes before ours, and files that are none are left out", there == dict(bundled, pl="Mine", eo="Esperanto"), there)
         check("language: with the user's words", now == "pl" and words("pl")["words"] == {"Apps": "Moje"}, now)
-        choose("nl")
+        check("language: the user's own language can be chosen", choose("eo") and state()["language"] == "eo")
         end()
-        os.remove(os.path.join(own, "nl.json"))
+        os.remove(os.path.join(own, "eo.json"))
         check("language: a chosen one that is gone is not chosen any more", begin()[0] == "")
     finally:
         while running:

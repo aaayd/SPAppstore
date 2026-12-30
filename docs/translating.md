@@ -1,7 +1,11 @@
 # Translating Homebrew
 
-Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`: `de.json`, `ja.json`, `pl.json`, `ru.json`,
-`zh-Hans.json`, `zh-Hant.json`. A text that a file does not have is shown in English, so a file that is not complete works too.
+Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`: `de.json`, `es.json`, `fr.json`, `ja.json`,
+`nl.json`, `pl.json`, `ru.json`, `sv.json`, `tr.json`, `zh-Hans.json`, `zh-Hant.json`. A text that a file does not have is shown
+in English, so a file that is not complete works too.
+
+The Spanish, French, Dutch, Swedish and Turkish translations are AI-generated drafts. None has been reviewed by a native
+speaker yet. Corrections are welcome, especially for short button labels and warnings.
 
 ## Which language is shown
 

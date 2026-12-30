@@ -55,6 +55,6 @@ Rectangle {
         visible: view.pictures.length > 1
         anchors.bottom: parent.bottom; anchors.bottomMargin: 20 * u; anchors.horizontalCenter: parent.horizontalCenter
         width: place.width + 36 * u; height: 44 * u; radius: height / 2; color: M.scrim
-        Text { id: place; anchors.centerIn: parent; text: (view.at + 1) + " of " + view.pictures.length; color: M.text; font.pixelSize: 22 * u }
+        Text { id: place; anchors.centerIn: parent; text: tr((view.at + 1) + " of " + view.pictures.length); color: M.text; font.pixelSize: 22 * u }
     }
 }

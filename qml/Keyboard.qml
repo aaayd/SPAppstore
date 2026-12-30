@@ -76,8 +76,10 @@ Rectangle {
                         property string label: modelData === " " ? "Space" : modelData
                         width: modelData === " " ? 8 * one + 7 * 6 * u : modelData === "CLEAR" ? 2 * one + 6 * u : one; height: 78 * u; radius: 16 * u
                         color: (modelData === "SHIFT" && kb.shift) ? M.tonal : M.raised
-                        Text { anchors.centerIn: parent; color: "white"; font.pixelSize: (parent.label.length > 1 ? 20 : 30) * u
-                               text: (kb.shift && modelData.length === 1) ? modelData.toUpperCase() : parent.label }
+                        Text { anchors.centerIn: parent; color: "white"; font.pixelSize: (text.length > 1 ? 20 : 30) * u
+                               text: modelData === " " ? tr("Space") : modelData === "CLEAR" ? tr("Clear") :
+                                     modelData === "DEL" ? "⌫" : modelData === "SHIFT" ? "⇧" :
+                                     kb.shift ? modelData.toUpperCase() : modelData }
                         MouseArea { anchors.fill: parent; onClicked: kb.press(modelData) }
                     }
                 }

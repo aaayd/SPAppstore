@@ -130,7 +130,7 @@ Item {
                 id: chip
                 u: store.u
                 visible: repoRow.choice
-                x: 24 * u; y: 88 * u; most: repoRow.width - 420 * u
+                x: 24 * u; y: 88 * u; most: repoRow.width - 468 * u   // leave room for the app count after a long branch
                 text: repoRow.one.branch; label: "Branch: " + repoRow.one.branch; icon: "icon-branch.png"; other: repoRow.one.branch !== repoRow.one.defaultBranch
                 active: !store.busy
                 onClicked: repos.branchAsked(repoRow.one)
