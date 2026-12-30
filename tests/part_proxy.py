@@ -97,6 +97,16 @@ def run(certs):
     def refresh():
         return job("/api/refresh")["repos"][0]
 
+    def picture_known(sha):
+        """After the list the service looks into each package for a picture, in the background and through the same proxy. What it found
+        is kept in a file, also if there is none, and it does not ask again: from then on the tunnels are those of the next job."""
+        icons, end = os.path.join(os.path.dirname(installed_app), "data", "icons"), time.time() + 30
+        while time.time() < end:
+            if os.path.isdir(icons) and any(f.startswith(sha[:16]) and f.endswith(".png") for f in os.listdir(icons)):
+                return True
+            time.sleep(0.05)
+        return False
+
     def install():
         return job("/api/install?repo=0&id=0x10")["job"]["error"]
 
@@ -115,6 +125,7 @@ def run(certs):
         check("proxy settings survive a service restart", s["proxy"] == {"on": True, "host": "127.0.0.1", "port": FIRST + 6}, s["proxy"])
         r = refresh()
         check("HTTP CONNECT retrieves the HTTPS index", r["loaded"] and local in proxy.requests, (r, proxy.requests))
+        check("the package was looked into for a picture, through the proxy", picture_known("0" * 64))
         at = len(proxy.requests)
         err = install()
         check("a same-host redirect reuses the tunnel and the next host opens its own", proxy.requests[at:][:2] ==
