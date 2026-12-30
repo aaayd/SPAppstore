@@ -27,6 +27,7 @@ The version that is replaced, by a download or from a stick, is kept in `\HDD3\h
 
 * *Versions* on the info page goes back to it.
 * When the screen cannot be loaded, the plain screen in its place (`qml/Rescue.qml`) has a button for it.
+  When its files are not even there, because an installation was interrupted, a page that is inside the program says how to finish it (`view/unfinished.qml`).
 * A new version is on trial until its screen has come up once and told the service so. When the app was opened three
   times without that, the service goes back by itself, 45 seconds after the third.
 

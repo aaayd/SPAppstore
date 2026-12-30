@@ -122,6 +122,18 @@ def build_tag(out):
     return path
 
 
+def unfinished_page(out):
+    """view/unfinished.qml as a header, for the page that is shown when files of the screen are missing; only touched when it changes"""
+    with open(os.path.join(HERE, "view", "unfinished.qml"), encoding="ascii") as f:
+        lines = f.read().replace("$VERSION", version()[0]).splitlines()
+    path = os.path.join(out, "unfinished.h")
+    text = "static const char UNFINISHED[] =\n%s;\n" % "\n".join('  "%s\\n"' % l.replace("\\", "\\\\").replace('"', '\\"') for l in lines)
+    os.makedirs(out, exist_ok=True)
+    if not os.path.isfile(path) or open(path).read() != text:
+        open(path, "w").write(text)
+    return path
+
+
 def telemetry_url(out):
     """a header with where the hardware report goes (core/store/telemetry.c), from the environment: TELEMETRY_URL. It is in every
     copy of the program, so it is no secret, but it is not in the source: other people's builds send nothing. Empty: no telemetry;
@@ -152,7 +164,7 @@ def ihu_tools(out):
 def ihu():
     br = bearssl()
     out = os.path.join(OUT, "ihu")
-    tag, report = build_tag(out), telemetry_url(out)
+    tag, report, page = build_tag(out), telemetry_url(out), unfinished_page(out)
     tc = ihu_tools(out)
 
     # service: C core + BearSSL, no C library
@@ -170,8 +182,8 @@ def ihu():
     svc = tc.link("SPAppstoreService.exe", objs + br_objs, ["coredll", "ws2", "qtcore"])
 
     # view: the QML host, C++ against the unit's own Qt
-    vobjs = compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-include", tag, "-I", os.path.join(HERE, "view")] + version_flags(*version()),
-                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, CONF, APPLOG] + TOOLS)
+    vobjs = compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-include", tag, "-I", os.path.join(HERE, "view"), "-I", out] + version_flags(*version()),
+                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, page, CONF, APPLOG] + TOOLS)
     view = tc.link("SPAppstore.exe", vobjs, ["coredll", "qt"])
     return svc, view
 

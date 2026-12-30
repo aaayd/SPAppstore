@@ -128,6 +128,20 @@ def screen(ihu, folder):
     u.run(20, until=lambda: main.inside == "exec")
     check("IHU %s: a main.qml that Qt refuses: the plain screen instead" % ihu, main.inside == "exec" and v.qt["sources"][-1].endswith("Rescue.qml"), v.qt["sources"])
     u.run(1)
+    real, gone = arm_unit.real_path, []
+    arm_unit.real_path = lambda p, a: "nowhere" if p.wstr(a).endswith(tuple(gone)) else real(p, a)
+    try:
+        for gone[:], no_qml, what in ((["\\qml\\main.qml"], False, "its main.qml"), (["\\qml\\Rescue.qml"], True, "other files of the screen, and the plain one")):
+            u = unit(ihu, folder, no_qml=no_qml)
+            v = u.open_store()
+            main = v.threads[0]
+            u.run(20, until=lambda: main.inside == "exec" and says(u, "listening on"))
+            page = u.file("\\HDD3\\Qt\\0x000000C1\\data\\unfinished.qml")
+            text = open(page).read() if os.path.isfile(page) else ""
+            check("IHU %s: without %s it says how to finish the installation, and the service runs" % (ihu, what), main.inside == "exec" and "show" in v.qt["told"] and
+                  v.qt["sources"][-1].endswith("\\data\\unfinished.qml") and "_update.vbf" in text and "$" not in text and text.endswith("}\n") and says(u, "listening on"), (v.qt["sources"], u.log[-4:]))
+    finally:
+        arm_unit.real_path = real
     for missing in ("iviextension.dll", "qtvictoriaif.dll", "qt5network.dll", "?networkAccessManager@QQmlEngine@@QBAPAVQNetworkAccessManager@@XZ"):
         u = unit(ihu, folder)
         had = missing in u.dlls | u.known

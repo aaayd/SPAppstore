@@ -203,6 +203,18 @@ def main():
            for n, line in enumerate(open(os.path.join(os.path.dirname(QML), f), encoding="utf-8"), 1) if lacking.search(line.split("//")[0])]
     check("the screen uses nothing that the unit's Qt lacks", not bad, bad)
     warnings = []
+    plain = QQuickView()                                    # the page inside the program, for when these files are missing
+    plain.engine().warnings.connect(lambda w: warnings.extend(x.toString() for x in w))
+    page = os.path.join(os.path.dirname(os.path.dirname(QML)), "view", "unfinished.qml")
+    plain.setSource(QUrl.fromLocalFile(page))
+    if plain.rootObject():
+        for k, v in (("safeX", 8), ("safeY", 320), ("safeWidth", 748), ("safeHeight", 576)):
+            plain.rootObject().setProperty(k, v)
+        plain.show()
+        wait(0.3)
+    check("the page for an unfinished installation can be loaded and drawn", plain.rootObject() is not None and not plain.errors() and not warnings and not lacking.search(open(page).read()) and
+          300 < plain.rootObject().findChild(QQuickItem, "page").height() < 700, [e.toString() for e in plain.errors()] + warnings)
+    plain.hide()
     view = QQuickView()
     view.engine().warnings.connect(lambda w: warnings.extend(x.toString() for x in w))
     view.setSource(QUrl.fromLocalFile(QML))

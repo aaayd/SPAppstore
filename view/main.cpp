@@ -9,11 +9,24 @@
 #include "view.h"
 #include "args.h"
 #include "../ihu/applog.h"
+#include "unfinished.h"                              /* build.py makes it of unfinished.qml */
 
 void operator delete(void *) noexcept {}                 /* nothing here is ever freed */
 void operator delete(void *, unsigned int) noexcept {}
 
 static QString qs(const wchar_t *s) { return QString::fromWCharArray((const ushort_t *)s, (int)ihu_wcslen(s)); }
+
+/* The page that says how to finish an installation that was interrupted. Qt wants a file, so it is written to the data folder first */
+static bool unfinished(wchar_t *path)
+{
+  wsprintfW(path, L"%sdata\\unfinished.qml", g_base);
+  DWORD put = 0;
+  HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (h == INVALID_HANDLE_VALUE) return false;
+  bool ok = WriteFile(h, UNFINISHED, sizeof UNFINISHED - 1, &put, 0) && put == sizeof UNFINISHED - 1;
+  CloseHandle(h);
+  return ok;
+}
 
 /* Qt's own warnings, QML errors among them, go to the log too */
 static void on_qt_message(QtMsgType type, const QMessageLogContext &, const QString &text)
@@ -80,7 +93,10 @@ extern "C" int ihu_main(void)
   wchar_t qdir[300];
   wsprintfW(qdir, L"%sqml", dir);
   wsprintfW(path, L"%s\\main.qml", qdir);
-  if (!ihu_file_exists(path)) { ihu_log(L"[store] %s is missing", path); return 2; }
+  if (!ihu_file_exists(path)) {                            /* the unit writes it as one of the last: the installation did not get to its end */
+    ihu_log(L"[store] %s is missing", path);
+    if (!unfinished(path)) return 2;
+  }
   ihu_log(L"[store] QML: %s", path);
 
   /* Qt objects live for the whole process: allocated generously, never freed */
@@ -105,6 +121,7 @@ extern "C" int ihu_main(void)
   if (!view->rootObject()) {                               /* this unit's Qt lacks something it uses: never just a black tile */
     ihu_log(L"[store] main.qml cannot be loaded (see above): the plain screen instead");
     wsprintfW(path, L"%s\\Rescue.qml", qdir);
+    if (!ihu_file_exists(path)) unfinished(path);
     view->setSource(QUrl::fromLocalFile(qs(path)));
   }
   shell_qml_loaded(shell);
