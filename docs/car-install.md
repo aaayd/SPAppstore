@@ -186,6 +186,10 @@ looks like one.
 dot_clean -m /Volumes/YOUR_STICK
 ```
 
+Do it after the last file was copied. You can also type `dot_clean -m` and a space, and drag the stick's icon into the Terminal window instead of
+typing its name. Copying in another way does not help: `cp`, `cp -X`, `cp` with `COPYFILE_DISABLE=1` and `cat` all left a `._` file on a FAT32
+volume (macOS 27.2).
+
 **Windows / Linux** — you won't create this file yourself, but if the stick ever
 passed through a Mac, delete any leftover `._*` files:
 
