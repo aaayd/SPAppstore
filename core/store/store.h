@@ -54,7 +54,8 @@ typedef struct {
   u32 version_code;
   /* not saved, but looked up when first needed: */
   int icon;                   /* its folder has a picture: 1 yes, 2 no, 0 not looked yet */
-  int tile_looked; char tile[64];                /* the name on its tile */
+  int tile_looked; char tile[64], view[64];      /* the name on its tile, and its screen program */
+  int used;                   /* it is open right now (inuse.c) */
   int prev_looked; u32 prev_code; char prev[24]; /* the version before it, if that is kept (previous.c): 1 yes, 2 no */
 } st_inst;
 typedef struct {
@@ -207,6 +208,11 @@ void trial_tick(void);
 #define ARB_REFUSED 1                                 /* nothing was changed */
 #define ARB_STUCK 2                                   /* started, and no end seen */
 int arbiter_install(u32 id, const char *zip, u32 version);
+/* ---- which apps are open (inuse.c) ------------------------------------------ */
+extern const char IN_USE[];                           /* why such an app is not removed */
+void in_use_often(void);                              /* looks if it was a while ago; not with the lock held */
+int in_use(u32 id);                                   /* looks now; not with the lock held */
+
 int arbiter_remove(u32 id);                           /* ARB_DONE: removed and out of the menu */
 int arbiter_install_self(const char *staged, u32 version);
 void arbiter_restore(void);

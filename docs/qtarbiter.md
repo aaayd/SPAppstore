@@ -66,9 +66,23 @@ The same request with `type` 2 and an empty path. Read in the 3.2's `QtArbiter.e
 | it comes back | rolled back |
 | it is still there after 20 s | refused |
 
-QtArbiter refuses while its check "IsFourTileData" is true, a state of the home screen that is not
-understood. After a refusal or a roll-back the Store deletes the files itself, and the app leaves the menu at
-the next restart.
+### An app that is open is not removed
+
+The home screen has four tiles: navigation, media, telephone, other. While one of them holds an app, the unit does not remove that app.
+For an app that plays this lasts until another source is chosen. Read in the 3.2's programs; the 3.0's have the same names, and were not
+followed further:
+
+* `HMIManager.exe` tells `OTAManager.exe` of each app that comes into a tile or leaves it (`NotifyQtAplStatus`). OTAManager keeps a list of them,
+  and its uninstall ends at once for an app in it. The button in the Download Centre is grey meanwhile.
+* `QtArbiter.exe` looks at the four tiles itself (`IsFourTileData`) and drops the request without an answer.
+
+No function gives that list to others. But the unit runs an app's screen program (`ViewProcessName`) for as long as it has a tile, and ends it
+when it loses the tile. In a car's logs of 26 to 29 December 2026, the removal was refused both times that the app's own screen program was in
+the log as running, and no removal went through while it was. Two more refusals have no log of the app from that time.
+So Homebrew looks at the list of running programs (`toolhelp.dll`, `core/store/inuse.c`): such an app's button waits, `/api/uninstall` says why,
+and a request that the unit has refused does not end in the files being deleted if the app is open by then. The service of an app does not count.
+
+After any other refusal or a roll-back the Store deletes the files itself, and the app leaves the menu at the next restart.
 
 Homebrew removes itself with the same request (`core/store/leave.c`). QtArbiter can only stop a service that it started, so one that
 the Store started ends as soon as the request is taken. Nothing can be deleted "the old way" then: the programs would be deleting themselves.

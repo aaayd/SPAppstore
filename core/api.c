@@ -104,6 +104,7 @@ static void result(st_buf *b, const char *error)
 static void state(st_buf *b, const char *q)
 {
   char tag[24], have[24];
+  in_use_often();
   store_state_json(b);
   if (b->failed || !b->len) return;
   st_fmt(tag, sizeof tag, "%08x-%x", st_crc32(0, (const u8 *)b->p, b->len), b->len);
@@ -258,7 +259,7 @@ static void handle(int s)
   } else if (st_eq(path, "/api/shown")) { trial_shown(); result(&out, 0); }
   else if (st_eq(path, "/api/uninstall")) {
     if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");
-    else result(&out, store_start_uninstall(id) ? "Another job is running." : 0);
+    else result(&out, in_use(id) ? IN_USE : store_start_uninstall(id) ? "Another job is running." : 0);
   } else if (st_eq(path, "/api/leave")) result(&out, leave_start());
   else if (st_eq(path, "/api/autostart")) {
     if (!query(q, "id", arg, sizeof arg) || !st_parse_u32(arg, &id)) result(&out, "No app given.");

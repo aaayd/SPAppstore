@@ -217,10 +217,10 @@ Rectangle {
                         active: versionsButton.active
                         onClicked: versionsButton.clicked()
                     }
-                    StoreButton {
-                        u: page.u
+                    RemoveButton {
+                        u: page.u; store: page.store; inUse: removeButton.inUse
                         visible: !!page.item && !page.leaves
-                        width: acts.each; height: width; scale: 0.6 + 0.4 * acts.way; kind: "red"; label: "Uninstall"; icon: "icon-remove.png"
+                        width: acts.each; height: width; scale: 0.6 + 0.4 * acts.way
                         active: removeButton.active
                         onClicked: removeButton.clicked()
                     }
@@ -320,12 +320,11 @@ Rectangle {
                             active: !store.busy
                             onClicked: page.versionsAsked(page.item)
                         }
-                        StoreButton {
+                        RemoveButton {
                             id: removeButton
-                            u: page.u
+                            u: page.u; store: page.store; inUse: !!page.item && page.item.inUse === true
                             visible: !!page.item && !page.leaves
-                            width: buttons.words ? buttons.half : 72 * u; height: 72 * u; kind: "red"; label: "Uninstall"; icon: buttons.words ? "" : "icon-remove.png"
-                            active: store.canRemove && store.removing === ""
+                            width: buttons.words ? buttons.half : 72 * u; height: 72 * u; icon: buttons.words ? "" : "icon-remove.png"
                             onClicked: store.uninstall(page.item)
                         }
                         ProgressRing { id: leaving; u: page.u; visible: page.leaves; width: 72 * u; height: 72 * u; label: "Uninstalling"; picture: "icon-remove.png" }

@@ -94,12 +94,10 @@ SwipeList {
                     active: !store.busy
                     onClicked: tabList.versionsAsked(slot.one)
                 }
-                StoreButton {
-                    u: store.u
+                RemoveButton {
+                    u: store.u; store: tabList.store; inUse: slot.one.inUse === true
                     visible: !row.leaves
-                    width: signs.each; height: width; kind: "red"
-                    label: "Uninstall"; icon: "icon-remove.png"
-                    active: store.canRemove && store.removing === ""
+                    width: signs.each; height: width
                     onClicked: store.uninstall(slot.one)
                 }
                 ProgressRing { u: store.u; visible: row.leaves; width: signs.each; height: width; label: "Uninstalling"; picture: "icon-remove.png" }

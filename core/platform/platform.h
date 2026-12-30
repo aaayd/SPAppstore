@@ -66,6 +66,8 @@ void pl_car(int *code, int *year);                    /* the car's settings, as 
 int year_of(char c);
 int pl_notify_install(int type, const char *id, const char *path);   /* IPI_QtArbiter::NotifyInstall: 0 update, 1 install, 2 uninstall; 0 = taken */
 int pl_open_app(const char *id);                      /* IPI_QtArbiter::RequestActivateQtApplication; 0 = taken */
+typedef void (*pl_program_fn)(void *ctx, const char *name);
+int pl_programs(pl_program_fn fn, void *ctx);         /* the file name of each program that runs; 0, or -1: not to be had */
 u32 pl_uptime(void);                                  /* ms since the unit started */
 int pl_reboot(void);                                  /* restarts the unit; -1 if refused. On a PC it only writes to the log */
 void pl_spawn_args(const char *args);                 /* PC only: the options a started program is given */

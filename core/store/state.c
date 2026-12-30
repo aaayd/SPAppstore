@@ -125,6 +125,7 @@ void store_state_json(st_buf *b)
     if (g_st.details) { app_root(root, sizeof root, s->id); sb_str(b, ",\"folder\":"); sb_json(b, root); }
     icon_json(b, 0, s);
     previous_json(b, s->id);
+    if (s->used) sb_str(b, ",\"inUse\":true");         /* the unit does not remove it now */
     sb_str(b, "}");
   }
   sb_str(b, "]}");

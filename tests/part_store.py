@@ -296,6 +296,12 @@ def run(certs):
         r = api("/api/uninstall?id=0x00000014", post=True)
         err = wait_job()["job"]["error"]
         check("removing an app the Store did not install is refused", "Only apps installed by the Store" in err, err)
+        running = os.path.join(root, "running")            # what else runs in the unit; on an emulated one the service asks its toolhelp.dll
+        open(running, "w").write("Radio.exe\nHELLO.exe\n")
+        r = api("/api/uninstall?id=0x00000010", post=True)
+        told = [i["id"] for i in state()["installed"] if i.get("inUse")]
+        check("an app whose screen runs is not removed", not r["ok"] and "app that is open" in r["error"] and "0x00000010" in told and os.path.exists(target), (r, told))
+        open(running, "w").write("Radio.exe\nHello.exe2\n")
         api("/api/uninstall?id=0x00000010", post=True)
         err = wait_job()["job"]["error"]
         check("uninstall succeeds", err == "" and not os.path.exists(target), err)

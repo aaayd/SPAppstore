@@ -8,6 +8,7 @@ void app_root(char *out, u32 cap, u32 id);
 void icon_path(char *out, u32 cap, const char *kind, u32 id);  /* kind: "APPICON" or "OTAICON" */
 void save_repos(void);
 void save_installed(void);
+const char *inst_view(st_inst *s);                             /* the program of its screen, from its manifest, or "" */
 void own_icons(void);                                          /* the Store's own launcher icons, when missing or changed */
 
 /* jobs.c */

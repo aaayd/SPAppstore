@@ -301,6 +301,7 @@ Rectangle {
     // Removes an app, after the question. The banner and the app itself show how it goes; only a failure gets the dialog.
     function uninstall(item) {
         var path = "/api/uninstall?id=" + item.id
+        if (item.inUse) { tell(item.name + " is open", "The unit does not remove an app that is open. Choose another source or app first."); return }
         if (!uninstallAsk) { remove(path); return }
         ask("Uninstall " + item.name + "?", "The app and its saved data are deleted from the unit.", path, "", "",
             st.uninstallAsk !== undefined ? "/api/ask?what=uninstall&on=0" : "")       // an older service cannot keep that choice

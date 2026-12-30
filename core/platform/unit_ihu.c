@@ -44,6 +44,43 @@ static DWORD ST_THREADCALL notify_tramp(void *arg)
 
 u32 pl_uptime(void) { return GetTickCount(); }
 
+/* PROCESSENTRY32 of Windows CE's tlhelp32.h: 36 bytes, the name, 8 bytes. AA+ lists the unit's programs in the same way. */
+typedef struct { u32 size, usage, id, heap, module, threads, parent; int prio; u32 flags; wchar_t name[260]; u32 base, key; } ce_program;
+_Static_assert(sizeof(ce_program) == 564, "tlhelp32.h");
+
+int pl_programs(pl_program_fn fn, void *ctx)
+{
+  static HANDLE (*list)(u32 what, u32 id);
+  static BOOL (*first)(HANDLE, ce_program *), (*next)(HANDLE, ce_program *), (*end)(HANDLE);
+  ce_program *p;
+  char name[780];
+  HANDLE h;
+  int n = 0;
+  if (!list) {
+    HANDLE m = LoadLibraryW(L"toolhelp.dll");
+    if (!m) return -1;
+    first = (BOOL (*)(HANDLE, ce_program *))GetProcAddressW(m, L"Process32First");
+    next = (BOOL (*)(HANDLE, ce_program *))GetProcAddressW(m, L"Process32Next");
+    end = (BOOL (*)(HANDLE))GetProcAddressW(m, L"CloseToolhelp32Snapshot");
+    if (!first || !next || !end) return -1;
+    list = (HANDLE (*)(u32, u32))GetProcAddressW(m, L"CreateToolhelp32Snapshot");
+    if (!list) return -1;
+  }
+  if (!(p = pl_alloc(sizeof *p))) return -1;
+  h = list(0x40000002u, 0);                           /* the programs, without their heaps */
+  if (h && h != INVALID_HANDLE_VALUE) {
+    p->size = sizeof *p;
+    if (first(h, p)) do {
+      p->name[259] = 0;
+      if (WideCharToMultiByte(CP_UTF8, 0, p->name, -1, name, sizeof name, 0, 0) > 0) fn(ctx, name);
+      p->size = sizeof *p;
+    } while (++n < 400 && next(h, p));
+    end(h);
+  }
+  pl_free(p);
+  return n ? 0 : -1;
+}
+
 /* path 0: open the app. RequestActivateQtApplication(NString id, int): QtArbiter keeps the number with the
  * request; what it is for was not found, 0 is sent. */
 static int arbiter_call(int type, const char *id, const char *path)

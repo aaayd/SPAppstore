@@ -4,6 +4,7 @@
 # the meta-objects of Qt5Quick.dll and Qt5Qml.dll. Stock Qt 5.1 is no proof: the unit's Qt was built without drag and drop.
 # Component and Loader were added on 29 December 2026, from the meta-objects in applications 32141790AB and 32343706AA.
 # QNetworkAccessManager's network access was added on 29 December 2026, from the export tables in the same two.
+# toolhelp.dll was added on 30 December 2026, from the systems 32141792AB and 32442622AA.
 # An IHU 3.1 has not been looked at.
 @dll appsettinglib.dll
 ??0APS_SystemSetting@@QAA@XZ
@@ -166,6 +167,12 @@ GetAdaptersInfo
 ?RequestStreamControl@QVICIFStreamCore@@QBA?AW4QVICIF_RES_TYPE@1@W4QVICIF_CONTROL_TYPE@1@@Z
 ?SetOffEventCallback@QVICIFStreamCore@@QAA_NXZ
 ?SetOnEventCallback@QVICIFStreamCore@@QAA_NPAVAbstractQVICIFStreamCoreCallback@@G@Z
+
+@dll toolhelp.dll
+CloseToolhelp32Snapshot
+CreateToolhelp32Snapshot
+Process32First
+Process32Next
 
 @dll ws2.dll
 WSAGetLastError

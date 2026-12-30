@@ -752,6 +752,15 @@ def main():
         flick.setProperty("contentY", 0)
         wait(0.3)
         picture("page")
+        svc["installed"][0]["inUse"] = True
+        wait(2)
+        b = button_item("Uninstall")
+        bars = [i for i in all_items(plane) if i.objectName() == "playing"]
+        check("page: an app that is open cannot be uninstalled just now, and its button shows it", b.property("held") and len(bars) == 1, (b.property("held"), bars))
+        picture("page-open")
+        del svc["installed"][0]["inUse"]
+        wait(2)
+        check("page: closed again it can", not button_item("Uninstall").property("held"))
         n = len(svc["posts"])
         tap("Update")
         wait(0.6)
@@ -1902,6 +1911,47 @@ def main():
         wait(0.6)
         check("the cross puts them away again", not buttons(plane, "Uninstall") and len(buttons(plane, "Options")) == 1, labels(plane))
         svc["kept"] = None
+
+        # ---- the app is open: the unit does not remove it, so its button waits
+        def playing():
+            return [i for i in all_items(plane) if i.objectName() == "playing" and i.isVisible()]
+        before = svc["installed"]
+        mine = [{"id": "0x1", "name": "A", "version": "1", "versionCode": 1, "icon": "", "repo": "u", "repoLabel": "a/b", "previous": None}]
+        svc["installed"] = mine
+        wait(2)
+        tap("Options")
+        wait(0.6)
+        check("nothing plays on the button of an app that is closed", len(buttons(plane, "Uninstall")) == 1 and playing() == [] and not buttons(plane, "Uninstall")[0].property("held"), playing())
+        svc["installed"] = [dict(mine[0], inUse=True)]
+        wait(2)
+        b = buttons(plane, "Uninstall")
+        check("an app that is open: its button is grey, with bars that move, without anything being tapped", len(b) == 1 and b[0].property("held") and len(playing()) == 1, (len(b), playing()))
+        hs = set()
+        for _ in range(8):
+            hs.add(tuple(round(c.height(), 1) for c in playing()[0].childItems()))
+            wait(0.1)
+        check("the bars do move", len(hs) > 3, hs)
+        picture("open-options")
+        n = len(svc["posts"])
+        tap("Uninstall")
+        check("a tap says why, asks nothing of the service, and offers no Yes", svc["posts"][n:] == [] and "A is open" in texts(plane) and "Yes" not in labels(plane) and "Uninstall A?" not in texts(plane), texts(plane))
+        picture("open-told")
+        tap("OK")
+        tap("Fewer options")
+        wait(0.6)
+        check("no bars while the options are put away", playing() == [], playing())
+        tap("Installed")
+        wait(1)
+        check("the same under Manage", len(playing()) == 1 and buttons(plane, "Uninstall")[0].property("held"), labels(plane))
+        picture("open-manage")
+        svc["installed"] = mine
+        wait(2)
+        check("closed again: the button comes back by itself", playing() == [] and not buttons(plane, "Uninstall")[0].property("held"), playing())
+        tap("Uninstall")
+        check("and asks as ever", "Uninstall A?" in texts(plane), texts(plane))
+        tap("Cancel")
+        tap("Apps")
+        svc["installed"] = before
         wait(2)
         tap("Options")
         wait(0.6)

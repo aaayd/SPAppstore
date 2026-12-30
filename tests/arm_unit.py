@@ -668,6 +668,28 @@ def nstring(p, t):
     return p.arg(0)
 
 
+def programs(p, t):
+    """toolhelp.dll: what runs in the unit, and what a test has put into its file "running" """
+    path = os.path.join(p.unit.root, "running")
+    extra = open(path).read().split() if os.path.exists(path) else []
+    if p.arg(0) != 0x40000002:
+        return fail(t, 87)
+    return p.unit.handle(p, ["programs"] + ["NK.EXE"] + [x.name for x in p.unit.processes] + extra)
+
+
+def next_program(p, t):
+    names, at = p.unit.objects.get(p.arg(0)), p.arg(1)
+    if not isinstance(names, list) or names[0] != "programs" or p.u32(at) != 564 or len(names) < 2:
+        return fail(t, 18)
+    p.uc.mem_write(at + 4, bytes(560))
+    p.uc.mem_write(at + 36, names.pop(1).encode("utf-16-le"))
+    return 1
+
+
+def no_programs(p, t):
+    return 1 if p.unit.objects.pop(p.arg(0), None) else fail(t, 6)
+
+
 def arbiter(p, t, line):
     """the unit's app manager; a test plays it with a file, as for the service made for the PC (core/platform/unit_pc.c)"""
     path = os.path.join(p.unit.root, "arbiter")
@@ -861,6 +883,7 @@ CALLS = {
     "WSAStartup": nothing, "WSAGetLastError": lambda p, t: p.sock_error, "socket": new_socket, "connect": connect, "bind": bind, "listen": lambda p, t: sock(p, p.arg(0)).listen(p.arg(1)), "accept": accept,
     "send": send, "recv": receive, "closesocket": close_socket, "select": select_, "ioctlsocket": nothing, "getsockopt": sock_option, "gethostbyname": by_name,
     "FwpmEngineOpen0": lambda p, t: p.w32(p.arg(4), 77), "FwpmEngineClose0": nothing, "FwpmSubLayerAdd0": nothing, "FwpmFilterAdd0": nothing,
+    "CreateToolhelp32Snapshot": programs, "Process32First": next_program, "Process32Next": next_program, "CloseToolhelp32Snapshot": no_programs,
     "??0NString@@QAA@PB_W@Z": nstring, "??0QVariant@@QAA@H@Z": qt_variant}
 STARTS = [
     ("?GetVINCurrent@", car_vin), ("??1APS_UserDataSetting@", car_vin_gone), *(("?Get%s@APS_" % n, car_setting) for n in CAR),

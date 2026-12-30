@@ -192,14 +192,12 @@ Item {
                     active: !store.busy && appRow.open
                     onClicked: appsTab.versionsAsked(appRow.item)
                 }
-                StoreButton {
+                RemoveButton {
                     property real way: Math.max(0, Math.min(1, appRow.out * 1.35))
-                    u: store.u
+                    u: store.u; store: appsTab.store; ready: appRow.open; inUse: appRow.item !== null && appRow.item.inUse === true
                     visible: appRow.out > 0 && !appRow.leaves
-                    x: parent.width - options.side - (options.side + options.gap) * way; width: options.side; height: width; kind: "red"
+                    x: parent.width - options.side - (options.side + options.gap) * way; width: options.side; height: width
                     opacity: way; scale: 0.6 + 0.4 * way
-                    label: "Uninstall"; icon: "icon-remove.png"
-                    active: store.canRemove && store.removing === "" && appRow.open
                     onClicked: store.uninstall(appRow.item)
                 }
                 ProgressRing { u: store.u; visible: appRow.leaves; x: parent.width - 2 * options.side - options.gap; width: options.side; height: width; label: "Uninstalling"; picture: "icon-remove.png" }

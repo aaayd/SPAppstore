@@ -277,6 +277,9 @@ def main():
     if "--demo" in args:
         demo_installed()
     be_unit(args[args.index("--ihu") + 1] if "--ihu" in args else "3.2")
+    words = os.path.join(STORE, "qml", "lang")      # as they are now, so that a changed translation is there when the preview is opened again
+    shutil.rmtree(words, ignore_errors=True)
+    shutil.copytree(os.path.join(APP, "qml", "lang"), words)
     open(os.path.join(ROOT, "boot"), "w").close()   # each time the preview is opened, the car has just been started
     subprocess.Popen([os.path.join(STORE, EXE), "--root", ROOT, "--quick"] + options + (["--slow"] if "--slow" in args else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

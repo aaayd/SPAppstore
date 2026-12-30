@@ -119,6 +119,48 @@ def run(certs):
         before = len(arb.asked)
         s, ok = gone(0x44)
         check("app manager: removing is handed over too, and the app is gone at once", ok and s["job"]["live"] and arb.asked[before:] == [(2, "0x00000044", True)], (s["job"], arb.asked[before:]))
+
+        # --- an app that is open: the unit would refuse, as the Download Centre does ---
+        def running(*names):
+            open(os.path.join(root, "running"), "w").write("\n".join(names))
+
+        def used():
+            return [i["id"] for i in state()["installed"] if i.get("inUse")]
+
+        def until(want):
+            end = time.time() + 8
+            while used() != want and time.time() < end:
+                time.sleep(0.2)
+            return used() == want
+        install(0x44)
+        everyone = [i["id"] for i in state()["installed"]]
+        check("in use: none is, at first", used() == [])
+        running("NK.EXE", "HelloService.exe", "Hello.ex")
+        time.sleep(3.5)
+        check("in use: other programs do not count", used() == [], used())
+        running("NK.EXE", "hello.EXE")
+        check("in use: the state says so by itself when an app's screen runs", until(everyone), used())
+        before, was = len(arb.asked), tree_hash(os.path.join(qt, "0x00000044"))
+        r = api("/api/uninstall?id=0x00000044", post=True)
+        check("in use: it is not removed, the unit is not asked, and it says why", not r["ok"] and "app that is open" in r["error"] and len(arb.asked) == before and
+              tree_hash(os.path.join(qt, "0x00000044")) == was and "0x00000044" in [i["id"] for i in state()["installed"]], r)
+        running("NK.EXE")
+        check("in use: that ends by itself, too", until([]), used())
+        running("Hello.exe")
+        r = api("/api/uninstall?id=0x00000044", post=True)
+        check("in use: a removal looks anew, whatever the state said last", not r["ok"] and "app that is open" in r["error"], r)
+        running()
+        arb.act = "refuse"
+        r = api("/api/uninstall?id=0x00000044", post=True)
+        time.sleep(1)
+        running("Hello.exe")
+        s = wait_job()
+        check("in use: opened while the unit was asked: nothing is deleted under it", r["ok"] and "app that is open" in s["job"]["error"] and
+              tree_hash(os.path.join(qt, "0x00000044")) == was and "0x00000044" in [i["id"] for i in s["installed"]], s["job"])
+        running()
+        arb.act = "install"
+        s, ok = gone(0x44)
+        check("in use: closed again, it can be removed", ok and s["job"]["live"], s["job"])
         arb.act = "roll back"
         s, ok = gone(0x42)
         check("app manager: a removal that is rolled back is done the old way", ok and not s["job"]["live"] and s["restartNeeded"], s["job"])

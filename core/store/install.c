@@ -143,7 +143,7 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
    * new one goes over it like an update, without its data. */
   if (other) {
     job_phase(job, "removing", 0);
-    if (arbiter_remove(app->id) == ARB_DONE) { forget(app->id); updating = 0; }
+    if (!in_use(app->id) && arbiter_remove(app->id) == ARB_DONE) { forget(app->id); updating = 0; }     /* one that is open the unit would refuse, after 20 s */
   }
 
   /* 4a. the unit's own app manager does it, and the app is there at once */
@@ -305,6 +305,7 @@ static void uninstall_thread(void *arg)
   job_phase(job, "removing", 0);
   app_root(target, sizeof target, id);
   live = arbiter_remove(id) == ARB_DONE;              /* the unit's app manager first: gone from the menu at once */
+  if (!live && in_use(id)) { job_end(job, IN_USE); return; }       /* it was opened meanwhile: its files are not taken away under it */
   if (!live && pl_rmtree(target)) {
     job_end(job, "Some files could not be removed. If the app is open, restart the unit and try again.");
     return;

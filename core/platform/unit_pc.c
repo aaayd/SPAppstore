@@ -21,6 +21,21 @@ int pl_notify_install(int type, const char *id, const char *path)
   return -1;
 }
 int pl_open_app(const char *id) { return pl_notify_install(3, id, "-"); }     /* 3: this test's number for it */
+/* what runs in the stand-in unit: the lines of its file "running" */
+int pl_programs(pl_program_fn fn, void *ctx)
+{
+  u32 n = 0;
+  char *t = pl_read_all("\\running", &n, 4096), *p = t, *e;
+  while (p && *p) {
+    for (e = p; *e && *e != '\r' && *e != '\n'; e++) {}
+    n = *e != 0;
+    *e = 0;
+    if (*p) fn(ctx, p);
+    p = e + n;
+  }
+  pl_free(t);
+  return 0;
+}
 /* a file "boot": the stand-in was switched on 70 s before this program started, or when the number in it was the PC's */
 u32 pl_uptime(void)
 {

@@ -10,15 +10,16 @@ Rectangle {
     property bool bare: false                      // what is on it is drawn by the one who uses it; the label only names it
     property string iconOff: ""                    // the one while it is not active; without it the same, paler
     property string kind: "filled"                 // filled: the main thing to do; tonal; info: as the banner of an update; text, icon: no background; good; danger; red: removes something
-    property color ink: !active ? M.text3 : kind === "tonal" ? M.onTonal : kind === "info" ? M.onInfoCard : kind === "text" ? M.primary : kind === "icon" ? M.text2
+    property color ink: !active || held ? M.text3 : kind === "tonal" ? M.onTonal : kind === "info" ? M.onInfoCard : kind === "text" ? M.primary : kind === "icon" ? M.text2
                         : kind === "good" ? M.onGood : kind === "danger" ? M.onDanger : kind === "red" ? M.onRed : M.onPrimary
     property real textSize: 26
     property bool active: true
+    property bool held: false                      // not now, for a reason that a tap tells: looks as if not active
     property real reach: 0                         // a touch this far beside it is meant for it too
     signal clicked()
 
     radius: height / 2
-    color: kind === "text" || kind === "icon" ? "transparent" : !active ? "#2b2c2e" : kind === "tonal" ? M.tonal : kind === "info" ? M.infoCard
+    color: kind === "text" || kind === "icon" ? "transparent" : !active || held ? "#2b2c2e" : kind === "tonal" ? M.tonal : kind === "info" ? M.infoCard
            : kind === "good" ? M.good : kind === "danger" ? M.danger : kind === "red" ? M.red : M.primary
     Rectangle {                                    // under the finger
         anchors.fill: parent; radius: parent.radius; color: button.ink
@@ -27,7 +28,7 @@ Rectangle {
     }
     Image { anchors.centerIn: parent; width: Math.round(36 * button.u); height: width; smooth: true; visible: button.icon !== ""
             sourceSize.width: width; sourceSize.height: width       // made smaller once, when it is read: at each drawing it gets pale edges
-            source: !button.active && button.iconOff !== "" ? button.iconOff : button.icon; opacity: button.active || button.iconOff !== "" ? 1 : 0.4 }
+            source: !button.active && button.iconOff !== "" ? button.iconOff : button.icon; opacity: button.active && !button.held || button.iconOff !== "" ? 1 : 0.4 }
     Text {
         visible: button.icon === "" && !button.bare
         anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 24 * button.u); elide: Text.ElideRight
