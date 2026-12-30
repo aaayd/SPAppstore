@@ -19,20 +19,47 @@ void repos_append(const char *url)
   g_edits++;
 }
 
-int store_repo_add(const char *input, char *err, u32 errcap)
+static void drop_listed(st_app *list, u32 *count, u32 idx, int gone);
+
+static int on_default(const st_repo *r)
 {
-  char url[300];
+  char branch[200];
+  branch_of(r, branch, sizeof branch);
+  return branch[0] && st_eq(branch, r->default_branch[0] ? r->default_branch : "master");
+}
+
+int store_repo_add(const char *input, u32 instead, char *err, u32 errcap)
+{
+  char url[300], name[200], is[200];
   u32 i;
+  int any;                                            /* no branch was typed: it is the one that is listed on its default branch, whatever that is called */
   while (*input == ' ') input++;
   expand_repo(input, url, sizeof url);
   if (!http_url_ok(url)) { st_copy(err, errcap, "Enter a GitHub repository as user/repo, or a web address. Only https is allowed."); return -1; }
+  any = !st_find(input, "@") && !st_find(input, "/tree/") && !st_find(input, "/blob/") && !st_find(input, "githubusercontent") && github_name(url, name, sizeof name);
   pl_lock();
+  if (instead != ST_REPO_SELF && instead >= g_st.nrepos) { pl_unlock(); st_copy(err, errcap, "That repository is no longer in the list."); return -1; }
   for (i = 0; i < g_st.nrepos; i++) {
-    if (st_ieq(g_st.repos[i].url, url)) { pl_unlock(); st_copy(err, errcap, "That repository is already in the list."); return -1; }
+    if (i == instead) continue;
+    if (st_ieq(g_st.repos[i].url, url) || (any && github_name(g_st.repos[i].url, is, sizeof is) && st_ieq(name, is) && on_default(&g_st.repos[i]))) { pl_unlock(); st_copy(err, errcap, "That repository is already in the list."); return -1; }
   }
-  if (g_st.nrepos >= ST_MAX_REPOS) { pl_unlock(); st_copy(err, errcap, "The repository list is full."); return -1; }
+  if (instead == ST_REPO_SELF && g_st.nrepos >= ST_MAX_REPOS) { pl_unlock(); st_copy(err, errcap, "The repository list is full."); return -1; }
   if (job_busy()) { pl_unlock(); st_copy(err, errcap, "Wait for the current job to finish."); return -1; }
-  repos_append(url);
+  if (instead == ST_REPO_SELF) repos_append(url);
+  else {
+    st_repo *r = &g_st.repos[instead];
+    char was[300];
+    int off = r->off;
+    st_copy(was, sizeof was, r->url);
+    memset(r, 0, sizeof *r);
+    st_copy(r->url, sizeof r->url, url);
+    r->off = off;
+    drop_listed(g_st.apps, &g_st.napps, instead, 0);
+    drop_listed(g_st.old, &g_st.nold, instead, 0);
+    g_edits++;
+    auto_removed(was);
+    pl_log("repository %s: replaced", was);
+  }
   save_repos();
   auto_chosen(url);
   pl_unlock();

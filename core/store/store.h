@@ -111,7 +111,7 @@ typedef struct {
 extern st_state g_st;
 
 void store_init(void);
-int store_repo_add(const char *url, char *err, u32 errcap);
+int store_repo_add(const char *url, u32 instead, char *err, u32 errcap);     /* instead: it takes the place of this one, and is off if that was; ST_REPO_SELF: it is one more */
 int store_repo_remove(u32 idx);
 const char *store_repo_switch(u32 idx, int on);                /* on or off; 0, or why not */
 const char *store_repo_branch(u32 idx, const char *branch);     /* look at another branch; 0, or why not */

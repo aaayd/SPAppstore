@@ -571,15 +571,14 @@ Rectangle {
     }
 
     // Adds a repository and reads it straight away. "replaces" is the index of the
-    // entry this address corrects (-1 for a new one): it goes once the new one is in.
+    // entry this address corrects (-1 for a new one): the new one takes its place.
     function addRepo(address, replaces) {
         notice = ""
         if (replaces >= 0 && repos[replaces] && (repos[replaces].url === address || repoText(repos[replaces]) === address)) return
-        request("POST", "/api/repo/add?url=" + encodeURIComponent(address), function (r) {
+        request("POST", "/api/repo/add?url=" + encodeURIComponent(address) + (replaces >= 0 ? "&instead=" + replaces : ""), function (r) {
             if (!r) { notice = "The Store service did not answer."; return }
             if (!r.ok) { keyboard.refuse(r.error); return }
-            if (replaces >= 0) request("POST", "/api/repo/remove?index=" + replaces, function (x) { act("/api/refresh") })
-            else act("/api/refresh")
+            act("/api/refresh")
         })
     }
 

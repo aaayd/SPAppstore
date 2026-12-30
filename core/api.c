@@ -11,7 +11,7 @@
  *   POST /api/cache/clear                forgets all that can be read again, and deletes the logs in the shared folder
  *   GET  /api/discover/apps?full=user/repo  the apps of a repository that Discover found
  *   POST /api/refresh                    reload every repository index
- *   POST /api/repo/add?url=...           add a repository
+ *   POST /api/repo/add?url=...           add a repository; &instead=N: in the place of this one
  *   POST /api/repo/remove?index=N        remove one
  *   POST /api/repo/switch?index=N&on=1|0 use a repository, or keep it in the list without reading it
  *   POST /api/repo/branch?index=N&name=B look at another branch of a GitHub repository
@@ -221,7 +221,7 @@ static void handle(int s)
   else if (st_eq(path, "/api/discover")) result(&out, discover_look(query(q, "again", arg, sizeof arg) && st_eq(arg, "1")));
   else if (st_eq(path, "/api/repo/add")) {
     if (!query(q, "url", arg, sizeof arg)) result(&out, "No address given.");
-    else result(&out, store_repo_add(arg, err, sizeof err) ? err : 0);
+    else result(&out, store_repo_add(arg, query(q, "instead", err, sizeof err) && st_parse_u32(err, &v) ? v : ST_REPO_SELF, err, sizeof err) ? err : 0);
   } else if (st_eq(path, "/api/repo/remove")) {
     if (!query(q, "index", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "No repository given.");
     else result(&out, store_repo_remove(v) ? "That repository cannot be removed right now." : 0);
