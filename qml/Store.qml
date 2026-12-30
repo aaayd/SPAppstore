@@ -20,16 +20,15 @@ Rectangle {
     // Every opening of the app reads the repositories and looks for a newer Store. The unit often only hides
     // the app and shows the same screen again, and the service runs on, so neither one starting is enough.
     property bool onScreen: true
-    RefreshState { id: refresh }                  // which one runs, and which is done as soon as the service is free
+    RefreshState { id: refresh; active: root.onScreen && !(root.st && root.st.job.running); onDue: root.poll() }       // which one runs, which is to come, and when to try again
     property double lookedAt: 0
-    property int lookTries: 0                     // the phone's connection may come up later than the app
+    property alias lookTries: refresh.tries       // the phone's connection may come up later than the app
     onOnScreenChanged: {
         release()
         if (!onScreen) return
         if (Date.now() - lookedAt > 60000) { lookTries = 0; refresh.want("auto") }
         poll()                                    // out of sight it is seldom done
     }
-    Timer { id: lookAgain; interval: 20000; onTriggered: refresh.want("auto") }
     signal fullScreenAsked()
     function openPage(id, name) { appPage.open(id, name, null, null) }        // all there is to know of an app (AppPage.qml)
     property string flying: appPage.visible && appPage.flies ? "" + appPage.appId : ""      // the app whose picture is on its way: not on its card, too
@@ -192,11 +191,7 @@ Rectangle {
         } else if (seenJob) {
             seenJob = false
             removing = ""
-            if (s.job.kind === "refresh") {
-                lookAsked = refresh.next === "full"
-                if (!lookFailed(s)) lookTries = 0
-                else if (lookTries > 0 && lookTries < 6) lookAgain.restart()
-            } else if (lookTries > 0 && lookTries < 6) lookAgain.restart()      // it may have taken the place of a look
+            if (s.job.kind === "refresh") lookAsked = refresh.next === "full"
             var said = s.job.error !== "" ? s.job.error
                      : s.job.kind === "install" ? s.job.app + (s.job.live ? " is installed and ready. No restart is needed."
                                                                          : " is installed. It appears after the next restart of the unit.") + keptText(s)
@@ -224,13 +219,12 @@ Rectangle {
         }
         seenVersion = s.version
         if (first && s.apps.length === 0) refresh.want("auto")
-        if (!s.job.running) refresh.ended()
+        if (!s.job.running) refresh.ended(s.job.kind === "refresh", lookFailed(s))
         if (refresh.next !== "none" && onScreen && !s.job.running) {
             var kind = refresh.take()
             if (s.repos.length > 0 || (s.update && s.update.source)) {
                 lookedAt = Date.now()
-                if (kind === "auto") lookTries++
-                request("POST", kind === "full" ? "/api/refresh" : "/api/refresh?auto=1", function (r) { if (r && r.ok) { seenJob = true; refresh.started(kind) } poll() })
+                request("POST", kind === "full" ? "/api/refresh" : "/api/refresh?auto=1", function (r) { if (r && r.ok) { seenJob = true; refresh.started(kind) } else refresh.refused(); poll() })
             }
         }
         offerShare()

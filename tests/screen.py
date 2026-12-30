@@ -21,8 +21,9 @@ import zlib
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QObject, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QWheelEvent  # noqa: E402
+from PySide6.QtQml import QQmlProperty  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 import shiboken6  # noqa: E402
@@ -99,6 +100,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc.update(kind="update", until=time.time() + 60)
         if self.path.startswith("/api/refresh"):
             svc["looks"] += 1
+            if "read" in svc:                       # as the service: that the connection is back shows only when it reads again
+                svc["read"] = svc["offline"]
             svc.update(kind="refresh", until=time.time() + svc.get("long", 0.4))
         if self.path == "/api/leave":
             svc.update(kind="leave", phase="removing", until=time.time() + 60)
@@ -165,7 +168,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["gets"] = svc.get("gets", []) + [self.path]
             self.answer({"apps": [{"id": "0x%08X" % (0x70 + i), "name": n, "supported": not i, "summary": s} for i, (n, s) in enumerate((("Weather", "The weather where you are, told in a sentence that needs more than one line on this screen."), ("Radio", "Plays <b>radio</b>."), ("Bare", "")))]})
             return
-        bad = svc["offline"]
+        bad = svc.get("read", svc["offline"])
         self.answer({
             "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": True,
             "job": {"running": time.time() < svc["until"], "live": False, "done": svc.get("job-done", 0), "total": svc.get("job-total", 0), "kind": svc["kind"], "phase": svc.get("phase", "x"), **({"cancel": svc["cancel"]} if "cancel" in svc else {}), "app": svc.get("job-app", "A"), "error": svc.get("job-error", "") if time.time() >= svc["until"] else ""},
@@ -504,7 +507,7 @@ def main():
 
     # ---- without a connection it tries again by itself
     def retry_checks():
-        svc["offline"] = True
+        svc.update(offline=True, read=False)
         n = looks()
         plane.setProperty("layoutState", 2)
         store.setProperty("lookedAt", 0)
@@ -517,6 +520,31 @@ def main():
         svc["offline"] = False
         wait(22)
         check("connection back: found", looks() == n + 3 and store.property("lookTries") == 0, looks())
+        # the car's connection can take more than five minutes: it must not give up before that (the timer is made faster here)
+        again = [t for t in store.findChildren(QObject) if t.property("interval") == 20000][0]
+        card = lambda: any("Cannot reach" in x for x in texts(plane))
+        QQmlProperty(again, "interval").write(300)
+        svc["offline"] = True
+        store.setProperty("lookTries", 1)
+        QMetaObject.invokeMethod(store, "look")
+        wait(14)
+        check("offline for long: it goes on trying", store.property("lookTries") > 7 and card(), store.property("lookTries"))
+        svc["offline"] = False
+        wait(4)
+        check("connection back after long: the message goes by itself", not card() and store.property("lookTries") == 0, texts(plane))
+        n = looks()
+        wait(3)
+        check("and then it is quiet", looks() == n, looks() - n)
+        svc["offline"] = True
+        QMetaObject.invokeMethod(store, "look")
+        wait(2)
+        check("a Refresh of the user's without a connection says so", card(), texts(plane))
+        svc["offline"] = False
+        wait(4)
+        check("and that message goes by itself, too", not card(), texts(plane))
+        QQmlProperty(again, "interval").write(20000)
+        n = looks() - 3                           # what follows counts from here
+        del svc["read"]
         svc["version"] = "2"
         wait(3)
         check("a new service version is asked to look", looks() == n + 4, looks())
