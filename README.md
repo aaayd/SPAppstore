@@ -47,7 +47,7 @@ With Python and a copy of this project, `python tools/usb-stick.py <stick> <file
 |---|---|
 | Homebrew shows only a circle, or the car goes back to another page | The installation was interrupted. Put only `Homebrew_v<version>_update.vbf` of the [latest release](../../releases/latest) on the stick and do steps 3 to 8 again. **Do not uninstall Homebrew.** This has helped two owners |
 | The icon is not there | Look through the whole list of apps, wait ten minutes, and move one of the icons. For one owner it came after installing one of Volvo's own apps. **Do not uninstall Homebrew because of it** |
-| *"Already installed"* or *"a newer version is installed"* | A hidden `._` file on the stick, or it is the version the car was given last: it does not take that a second time, also after Homebrew was uninstalled |
+| *"Already installed"* or *"a newer version is installed"* | A hidden `._` file on the stick, or it is the version the car was given last: it does not take that a second time, also after Homebrew was uninstalled. Up to 1.7.0 this is also so when the `_update.vbf` of that version was put in by mistake: take the full file of a newer version |
 | Homebrew was uninstalled, or does not open any more | [Getting Homebrew back](docs/car-install.md#getting-homebrew-back) |
 | An update does not work | Open Homebrew three times and leave it open for two minutes each time: it goes back to the version before by itself |
 | The unit keeps restarting | [A unit that keeps restarting](docs/car-install.md#a-unit-that-keeps-restarting) |

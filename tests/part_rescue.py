@@ -1,6 +1,7 @@
 """Homebrew_rescue.vbf, for a unit that restarts again and again: its version letters and what is in it. And the USB stick: does
 tools/usb-stick.py find what the car would stumble over."""
 import contextlib
+import glob
 import importlib.util
 import io
 
@@ -99,6 +100,10 @@ def run(certs):
     check("rescue: from build TWO on each takes two, that of the rescue file later than Homebrew's, and the next build's later still",
           given == sorted(set(given)) and [out["letters"], out["rescue"]] == given[2 * (n - ci.TWO):][:2], (out, given[:6]))
     check("rescue: none of them is reserved for another file", not set(given) & set(ci.RESERVED), sorted(set(given) & set(ci.RESERVED)))
+    check("rescue: the update file has letters before Homebrew's own, so that the car still takes the full file after it", out["update"] < out["letters"] < out["rescue"], out)
+    after = printed(n + 1)
+    check("rescue: and later ones than Homebrew had in the build before, without using up any: those of that build's rescue file",
+          out["letters"] < after["update"] == out["rescue"] < after["letters"], (out, after))
     check("rescue: the builds before keep what they had", [ci.letters(b) for b in (1, 6, 7, 28, 30, 31)] == ["BN", "BS", "BU", "DD", "DF", "DG"] and ci.letters(31, 1) == "BT")
     try:
         said = ci.letters(1000, 1)
@@ -106,7 +111,16 @@ def run(certs):
         said = str(e)
     check("rescue: when no letters are left it stops and says so", "used up" in said, said)
 
-    build.OUT = WORK
+    build.OUT, real = WORK, build.package
+    build.package = lambda: store_package(os.path.join(WORK, "store"), __file__, store_version(), b"x", certs)
+    build.car(out["letters"], "update", out["update"])
+    build.package = real
+    made = glob.glob(os.path.join(WORK, "car", "*.vbf"))
+    told = subprocess.check_output([sys.executable, os.path.join(APP, "tools", "deploy-vbf.py"), "info", made[0]], text=True)
+    check("rescue: the update file is built with its letters, and its programs name Homebrew's", len(made) == 1 and made[0].endswith("_update.vbf")
+          and re.search(r'sw_version\W+%s\b' % out["update"], told) is not None and build.BUILD == out["letters"], (made, told[:600], build.BUILD))
+    with open(os.path.join(APP, ".github", "workflows", "build.yml"), encoding="utf-8") as f:
+        check("rescue: the automatic build does so", 'python build.py car "$LETTERS" update "$UPDATE"' in f.read())
     build.rescue(out["rescue"])
     unit = os.path.join(WORK, "unit")
     told = subprocess.check_output([sys.executable, os.path.join(APP, "tools", "deploy-vbf.py"), "unpack", os.path.join(WORK, "rescue", "Homebrew_rescue.vbf"), unit], text=True)
