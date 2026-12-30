@@ -169,6 +169,22 @@ installed"* message. So:
 If the car ever says *"a newer version is installed"*, you reused letters. Pick
 higher ones and rebuild.
 
+## Gracenote database error
+
+Some units say *"Gracenote database error. Reinstall the database or contact a Volvo dealer"* after an installation from a USB stick, mostly when
+music plays over Bluetooth. Owners of an IHU 3.0, a 3.1 and of cars from 2019 reported it (#17, #64), also with other apps that came in this way.
+
+**Why, most likely:** the VBF has the part number of Volvo's music database, `31667039`, as the unit takes no other file from a stick so easily. The
+unit then notes our version letters for a database that has not changed, and the two no longer agree. That is what
+[another developer](https://github.com/x119/OpenIHU/issues/9) found. It is not proven: the installation could also harm the database itself.
+
+**What helps:** Volvo's own file, `31667039` version `AA`, from its [support page](https://www.volvocars.com/uk/support/downloads/gracenote/). It is
+2 GB, and the unit takes it although its letters are lower. It removed the message in several cars. Whether Homebrew stays in the car then has not been
+reported; there is no known reason why it should not. Do not uninstall it first.
+
+**Afterwards** update Homebrew and the apps inside Homebrew: that does not touch this part. Each installation from a stick that the car itself offers
+as a *Gracenote* update can bring the message back.
+
 ## Hidden `._` file that fails the install with "Newer version has been installed" error
 
 A **macOS** quirk, and a second cause of the *"a newer version is installed"*

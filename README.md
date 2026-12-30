@@ -54,6 +54,7 @@ With Python and a copy of this project, `python tools/usb-stick.py <stick> <file
 | Homebrew shows only a circle, or the car goes back to another page | The installation was interrupted. Put only `Homebrew_v<version>_update.vbf` of the [latest release](../../releases/latest) on the stick and do steps 3 to 8 again. **Do not uninstall Homebrew.** This has helped two owners |
 | The icon is not there | Look through the whole list of apps, wait ten minutes, and move one of the icons. For one owner it came after installing one of Volvo's own apps. **Do not uninstall Homebrew because of it** |
 | *"Already installed"* or *"a newer version is installed"* | A hidden `._` file on the stick, which a Mac makes (step 2 above), or it is the version the car was given last: it does not take that a second time, also after Homebrew was uninstalled |
+| *"Gracenote database error"* while music plays | The car takes Homebrew's file for a new music database. Volvo's own [Gracenote file](https://www.volvocars.com/uk/support/downloads/gracenote/) (2 GB) puts it right. [More about it](docs/car-install.md#gracenote-database-error) |
 | Homebrew was uninstalled, or does not open any more | [Getting Homebrew back](docs/car-install.md#getting-homebrew-back) |
 | An update does not work | Open Homebrew three times and leave it open for two minutes each time: it goes back to the version before by itself |
 | The unit keeps restarting | [A unit that keeps restarting](docs/car-install.md#a-unit-that-keeps-restarting) |
