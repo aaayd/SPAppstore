@@ -50,7 +50,7 @@ Rectangle {
                 name: sources.mixed ? modelData.name : source
                 about: sources.mixed ? source : store.repos[modelData.repo] ? store.repos[modelData.repo].name : ""
                 note: modelData.supported === false ? "not for this IHU" : modelData.version
-                active: modelData.supported !== false && (modelData.state === "conflict" ? !store.busy : store.free)
+                active: modelData.supported !== false && (modelData.state === "conflict" || modelData.state === "lost" ? !store.busy : store.free)
                 onClicked: { sources.visible = false; if (!current || modelData.state === "update") store.install(modelData) }
             }
         }

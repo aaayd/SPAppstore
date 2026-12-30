@@ -92,7 +92,7 @@ void store_state_json(st_buf *b)
     if (a->id == ST_STORE_ID) state = "self";
     else if (other) state = "conflict";                /* another app has its ID */
     else if (s) state = (a->version_code > s->version_code) ? "update" : "installed";
-    else if (pl_exists(root)) state = "foreign";
+    else state = unrecorded(a);                        /* on the unit all the same? */
     sb_fmt(b, "%s{\"repo\":%u,\"id\":\"0x%08X\",\"size\":%u,\"versionCode\":%u,\"state\":\"%s\",\"name\":",
            i ? "," : "", a->repo, a->id, a->size, a->version_code, state);
     sb_json(b, a->name);
@@ -102,7 +102,7 @@ void store_state_json(st_buf *b)
     ihu_text(a->ihu, label, sizeof label);
     sb_fmt(b, ",\"supported\":%s,\"madeFor\":%s,\"ihu\":\"%s\"", ihu_ok(a) ? "true" : "false", ihu_made_for(a) ? "true" : "false", a->ihu == IHU_ALL ? "" : label);
     sb_fmt(b, ",\"page\":%s", a->page[0] || a->changes[0] ? "true" : "false");       /* it has one from its author */
-    sb_str(b, ",\"installedVersion\":"); sb_json(b, s ? s->version : "");
+    sb_str(b, ",\"installedVersion\":"); sb_json(b, s ? s->version : st_eq(state, "lost") ? a->lost : "");
     sb_str(b, ",\"conflict\":"); sb_json(b, other ? other->name : "");
     versions_json(b, "versions", a->repo, a->id);
     if (g_st.details) {

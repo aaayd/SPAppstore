@@ -110,7 +110,7 @@ Rectangle {
             var was = store.installedItem(appId), now = was ? store.listedAs(was) : null
             for (i = 0; now && i < store.offers.length; i++) if (store.offers[i].app === now) offer = store.offers[i]
         }
-        item = app && (app.state === "conflict" || app.state === "foreign") ? null : store.installedItem(appId)
+        item = app && (app.state === "conflict" || app.state === "foreign" || app.state === "lost") ? null : store.installedItem(appId)
     }
 
     function read() {
@@ -276,7 +276,7 @@ Rectangle {
                         // nothing to install: Uninstall and Versions get the room, and say so in words
                         property bool words: !page.cheers && !!page.item && !!page.app && page.app.state === "installed" && !page.queued || !!page.item && !page.app
                         property real half: (width - spacing) / 2
-                        property bool can: !!page.app && !page.unsupported && (page.app.state === "available" || page.app.state === "update" || page.app.state === "conflict")
+                        property bool can: !!page.app && !page.unsupported && (page.app.state === "available" || page.app.state === "update" || page.app.state === "conflict" || page.app.state === "lost")
                         property real rest: (versionsButton.visible ? 84 * u : 0) + (removeButton.visible || leaving.visible ? 84 * u : 0) + 2 * u
                         width: parent.width; height: 72 * u; spacing: 12 * u
                         StoreButton {
@@ -287,7 +287,7 @@ Rectangle {
                             kind: page.update ? "good" : "filled"
                             label: !page.app ? "Not in any repository" : page.app.state === "installed" ? "Installed" : page.app.state === "self" ? "This is Homebrew itself" : page.app.state === "foreign" ? "On the unit already"
                                    : page.unsupported ? "Not for this IHU" : page.update ? "Update" : "Install"
-                            active: buttons.can && (page.app.state === "conflict" ? !store.busy : store.free)
+                            active: buttons.can && (page.app.state === "conflict" || page.app.state === "lost" ? !store.busy : store.free)
                             onClicked: if (store.hasToChoose(page.offer)) page.sourcesAsked(page.offer); else store.install(page.app)
                         }
                         Bin { visible: page.drops; clock: store.landing; t: page.gone; width: buttons.width - buttons.rest; height: 72 * u }
@@ -333,6 +333,7 @@ Rectangle {
                         visible: text !== ""
                         width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: M.onWarnCard; font.pixelSize: 23 * u
                         text: tr(!page.app ? "" : page.app.state === "conflict" ? "Conflicts with " + page.app.conflict + ", which is installed: both have the same ID."
+                              : page.app.state === "lost" && !page.unsupported ? "Already on the unit, but Homebrew has no record of it. Install it again to get updates."
                               : page.app.state === "foreign" ? "It was not installed by the Store, which leaves it alone."
                               : page.unsupported ? (page.app.ihu ? "It is made for IHU " + page.app.ihu + "." : "Your IHU's version could not be read.") : "")
                     }

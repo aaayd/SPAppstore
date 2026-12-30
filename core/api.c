@@ -16,7 +16,8 @@
  *   POST /api/repo/switch?index=N&on=1|0 use a repository, or keep it in the list without reading it
  *   POST /api/repo/branch?index=N&name=B look at another branch of a GitHub repository
  *   POST /api/install?repo=N&id=0x...    install or update an app; &version=V: the older version with this number;
- *                                        &replace=1: also in the place of another app that has its ID
+ *                                        &replace=1: also in the place of another app that has its ID, or over the same app
+ *                                        that is on the unit without a record ("lost" in the state)
  *   POST /api/queue?apps=N:0x...,N:0x... install or update these (repository and app) one after the other: "queue" in the state.
  *                                        While that goes on it adds to them
  *   POST /api/queue/stop                 not those that still wait

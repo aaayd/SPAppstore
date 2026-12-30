@@ -173,7 +173,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             "storeId": "0x000000C1", "queue": svc.get("queue", []), "usb": {"stick": svc.get("plugged", False), "looking": False, "look": svc.get("look", 0), "more": 0, "dir": svc.get("dir", ""), "folders": svc.get("folders", []), "files": svc.get("files", [])}, "discover": svc["discover"],
             "repos": [{"index": 0, "on": svc.get("on", True), "apps": 1, "loaded": not bad, "url": "u", "label": "a/b", "name": "n", "branch": svc["branch"], "defaultBranch": "main", "noBranches": False, "branches": svc.get("branches", ["main"]), "error": "Cannot reach x" if bad else ""}] if svc["repos"] is True else svc["repos"] or [],
             "apps": svc["apps"] if svc.get("apps") is not None else [{"repo": 0, "id": "0x%x" % (i + 1), "size": 1, "versionCode": 1, "state": svc.get("state", "available"), "name": "A", "version": "1", "summary": "", "author": "",
-                      "installedVersion": "", "conflict": "B" if svc.get("state") == "conflict" else "", "supported": True, "madeFor": not svc["any"], "ihu": "", "icon": svc.get("icon", ""), "versions": svc.get("versions", [])} for i in range(svc.get("many", 1))],
+                      "installedVersion": "0.9" if svc.get("state") == "lost" else "", "conflict": "B" if svc.get("state") == "conflict" else "", "supported": True, "madeFor": not svc["any"], "ihu": "", "icon": svc.get("icon", ""), "versions": svc.get("versions", [])} for i in range(svc.get("many", 1))],
             "installed": [{"id": "0x1", "name": "A", "version": "1", "versionCode": 1, "icon": svc.get("icon", ""), "repo": "u", "repoLabel": "a/b", "previous": svc.get("kept")}] if svc["installed"] is True else svc["installed"] or []})
 
 
@@ -419,6 +419,20 @@ def main():
         tap("Install")
         check("USB: another app with the same ID gets a warning and a red button", "This conflicts with an installed app" in texts(plane) and there("Replace"), texts(plane))
         tap("Cancel")
+        svc["files"] = [usb_file(7, "lost", installedVersion="2.0")]
+        wait(2)
+        check("USB: an app whose record is gone says so, and can be installed", any("no record of it" in t for t in texts(plane)) and there("Install"), texts(plane))
+        n = len(svc["posts"])
+        tap("Install")
+        check("USB: it asks whether to take it over", "Take over App 7?" in texts(plane) and any(t.startswith("file7.vbf") and "App 7 2.0 is on the unit already" in t and "came with the car" in t for t in texts(plane)) and
+              not [p for p in svc["posts"][n:] if "install" in p], texts(plane))
+        picture("usb-lost")
+        tap("Yes")
+        wait(1)
+        check("USB: and a yes says so to the service", "/api/usb/install?look=%d&n=7&replace=1" % svc["look"] in svc["posts"][n:], svc["posts"][n:])
+        for d in store.childItems():
+            if d.property("result") is not None:
+                d.setProperty("visible", False)
         [c for c in store.childItems() if c.property("filesKey") is not None][0].setProperty("visible", False)
 
         # ---- the version that was kept
@@ -2020,6 +2034,34 @@ def main():
         check("Replace says so to the service", "/api/install?repo=0&id=0x1&replace=1" in svc["posts"][n:], svc["posts"][n:])
         wait(2)
         [c for c in store.childItems() if c.property("selfUpdate") is not None][0].setProperty("visible", False)
+        had, asks = svc["installed"], svc.get("ask-install", True)
+        svc.update(state="lost", installed=False)               # its record went with an earlier Homebrew
+        svc["ask-install"] = False
+        wait(2)
+        b = buttons(plane, "Install")
+        check("one that is on the unit without a record can be installed, and says why", len(b) == 1 and b[0].property("active") and any("Homebrew has no record of it" in t for t in texts(plane)), texts(plane))
+        picture("app-lost")
+        n = len(svc["posts"])
+        tap("Install")
+        t = texts(plane)
+        check("it asks before it takes it over, even where nothing else is asked", "Take over A?" in t and any("A 0.9 is on the unit already" in x and "version 1 takes its place and the saved data stays" in x and
+              "came with the car" in x for x in t) and not any("install" in p or "queue" in p for p in svc["posts"][n:]), (t, svc["posts"][n:]))
+        picture("app-lost-ask")
+        tap("Cancel")
+        tap("Details of A")
+        wait(1)
+        check("its page says so too", any("Homebrew has no record of it" in x for x in texts(plane)) and "Yes, but there is no record of it" in texts(plane), texts(plane))
+        picture("app-lost-page")
+        tap("Close")
+        wait(1)
+        check("and Cancel leaves it as it is", not any("install" in p or "queue" in p for p in svc["posts"][n:]), svc["posts"][n:])
+        tap("Install")
+        tap("Yes")
+        check("a yes says so to the service", "/api/install?repo=0&id=0x1&replace=1" in svc["posts"][n:], svc["posts"][n:])
+        wait(2)
+        [c for c in store.childItems() if c.property("selfUpdate") is not None][0].setProperty("visible", False)
+        svc.update(installed=had)
+        svc["ask-install"] = asks
         svc.update(state="available", newest=False)
         tap("Repositories")
         wait(2)
@@ -2861,11 +2903,23 @@ def main():
         store.setProperty("spoken", ["pl_PL"])
         svc.update(languages=[{"id": i, "name": i} for i in ids[:-1]], details=True, auto="0x1", restart=True, plugged=True, installed=[have(1), have(2), have(3)],
                    apps=[app(1, "update"), app(2, "update"), app(3, "update", madeFor=False), app(4, "available")],
-                   files=[usb_file(n, state) for n, state in enumerate(("conflict", "update", "older", "installed", "foreign"))],
+                   files=[usb_file(n, state) for n, state in enumerate(("conflict", "update", "older", "installed", "foreign", "lost"))],
                    telemetry={"preview": False, "asked": True, "on": False, "state": "", "before": True, "again": True, "report": ""})
         svc["finds"] = {"looking": False, "checked": 2, "total": 2, "skipped": 0, "error": "", "found": [{"full": n + "/apps", "name": n, "apps": 2, "names": "A, B", "added": n == "bob"} for n in ("ann", "bob")]}
         wait(2.5)
         look("apps")
+        listed, svc["apps"] = svc["apps"], [app(5, "lost")]
+        wait(2.5)
+        look("apps")
+        tap("Install")
+        look("take over")
+        tap("Cancel")
+        tap("Details of App 5")
+        wait(0.6)
+        look("lost")
+        tap("Close")
+        svc["apps"] = listed
+        wait(2.5)
         tap("Details of App 1")
         wait(0.6)
         look("app")

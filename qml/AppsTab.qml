@@ -28,7 +28,7 @@ Item {
     property int hiddenApps: pick(query, store.offers, false).length - shown.length     // how many the filter leaves out
 
     // The filter leaves out what cannot be installed on this unit. What is installed already always stays.
-    function usable(app) { return app.supported !== false || app.state === "self" || app.state === "installed" || app.state === "update" }
+    function usable(app) { return app.supported !== false || app.state === "self" || app.state === "installed" || app.state === "update" || app.state === "lost" }
     // Updates come first, then what can be installed, then what this unit cannot use, and what is installed last.
     // In each of these they stay in the order of the repositories.
     function group(app) {
@@ -87,6 +87,7 @@ Item {
             // made for other IHU versions than this one: listed, but greyed out and not installable
             property bool unsupported: app.supported === false && app.state !== "self"
             property bool conflict: app.state === "conflict"         // another app with the same ID is installed
+            property bool lost: app.state === "lost"                 // it is on the unit, but there is no record of it
             property var queued: store.queuedAs(app)                 // its place among those being installed one after the other, or null
             property bool several: appRow.one.same.length > 1 && app.state !== "self" && app.state !== "foreign"
             property var item: app.state === "installed" ? store.installedItem(app.id) : null
@@ -139,6 +140,7 @@ Item {
                        text: appRow.unsupported ? tr(store.st && store.st.ihu ? "Your IHU is not supported for this application"
                                                                           : "Your IHU's version could not be read, so this cannot be installed")
                              : app.state === "foreign" ? tr("Already on the unit, not installed by the Store. The Store leaves it alone.")
+                             : appRow.lost ? tr("Already on the unit, but Homebrew has no record of it.")
                              : app.state === "self" ? tr("This is the Store itself.")
                              : appRow.conflict ? tr("Conflicts with " + app.conflict + ", which is installed: both have the same ID.")
                              : app.summary
@@ -161,7 +163,7 @@ Item {
             MouseArea { objectName: "guard"; anchors.right: parent.right; width: options.side + 54 * u + appRow.unfolded; height: parent.height }
             StoreButton {
                 reach: 22 * u
-                property bool canInstall: !appRow.unsupported && (app.state === "available" || app.state === "update" || appRow.conflict)
+                property bool canInstall: !appRow.unsupported && (app.state === "available" || app.state === "update" || appRow.conflict || appRow.lost)
                 u: store.u
                 anchors.right: parent.right; anchors.rightMargin: Math.round(20 * u); y: appRow.signY
                 // a sign instead of a word leaves the room to the name; the words are in the question that follows, or in the card
@@ -172,8 +174,8 @@ Item {
                 kind: app.state === "update" ? "good" : "info"
                 visible: !appRow.queued && appRow.item === null && (appRow.gone < 0 || appRow.gone >= 850); opacity: appRow.gone < 0 ? 1 : store.landing.part(appRow.gone, 900, 200)
                 label: appRow.unsupported ? "Not supported"
-                       : app.state === "available" || appRow.conflict ? "Install" : app.state === "update" ? "Update" : "Not available"
-                active: canInstall && (appRow.conflict ? !store.busy : store.free)
+                       : app.state === "available" || appRow.conflict || appRow.lost ? "Install" : app.state === "update" ? "Update" : "Not available"
+                active: canInstall && (appRow.conflict || appRow.lost ? !store.busy : store.free)
                 onClicked: if (store.hasToChoose(appRow.one)) appsTab.sourcesAsked(appRow.one); else store.install(app)
             }
             Item {                                // it is here already: the dots turn into a cross, and Versions and Uninstall come out from under them

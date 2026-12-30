@@ -43,6 +43,7 @@ typedef struct {
   int has_icon;               /* a picture of it is there (icons.c) */
   char page[ST_PAGE_PATH], changes[ST_PAGE_PATH];      /* the Markdown files the index names, from there; or "" (page.c) */
   u32 ihu;                    /* IHU_* bits of the unit versions it is made for; IHU_ALL when the index names none */
+  int lost_looked; char lost[32];     /* what lies unrecorded in its folder: 1 this app, in version "lost"; 2 something else; 0 not looked yet */
 } st_app;
 #define IHU_30 1u
 #define IHU_31 2u

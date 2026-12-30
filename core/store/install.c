@@ -5,7 +5,10 @@
  *     files, and only for a PackageID that is free or that the Store itself
  *     installed earlier (recorded in installed.json);
  *   - anything else on the unit, including factory apps and apps put there by
- *     other tools, is never replaced or removed;
+ *     other tools, is never replaced or removed. The one exception is the very app
+ *     that is to be installed (same ID, name and program), of which only the record is
+ *     gone, as an earlier Homebrew was removed: it is taken over when the user said so,
+ *     like an update, and its data stays;
  *   - another app that the Store installed under the same PackageID is replaced only
  *     when the user said so, and then nothing of it stays.
  * A package can also be a VBF on a USB stick (usb.c). Then the version it takes the place of is kept, and can be
@@ -93,13 +96,16 @@ static void forget(u32 id)
   pl_unlock();
 }
 
+#define NOT_OURS "An app with this ID is already on the unit and was not installed by the Store. It is left alone."
+
 static const char *do_install(u32 job, const st_app *app, const char *repo_url, char *err, u32 errcap)
 {
   char stage_app[320], aside[300], old[320], target[300], path[600], rel[300], tmp[300];
   const char *why;
+  st_manifest there;
   pkg_info info;
   st_inst *rec;
-  int updating, other = 0, live = 0, keep;            /* other: another app has the ID now, and makes room; keep: it can be gone back to */
+  int updating, other = 0, lost = 0, live = 0, keep;  /* other: another app has the ID now, and makes room; lost: this one is there without a record; keep: it can be gone back to */
   st_inst was;
 
   if (app->id == ST_STORE_ID) return "The Store cannot replace itself. It is updated from its own update source.";
@@ -107,8 +113,11 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
                                     : "The version of this IHU could not be read, and this application is only for some versions. Nothing was installed.";
   app_root(target, sizeof target, app->id);
   updating = store_installed(app->id) != 0;
-  if (pl_exists(target) && !updating)
-    return "An app with this ID is already on the unit and was not installed by the Store. It is left alone.";
+  if (pl_exists(target) && !updating) {
+    lost = store_lost(app, &there);
+    if (!lost) return NOT_OURS;
+    if (!g_arg.replace) return "This app is already on the unit, but Homebrew has no record of it. Nothing was installed.";
+  }
 
   pl_lock();
   rec = store_conflict(app, repo_url);
@@ -124,13 +133,18 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
 
   why = get_package(job, app, &info, err, errcap);
   if (why) return why;
+  if (lost) {
+    if (!st_ieq(info.view, there.view)) { pl_log("0x%08X on the unit runs %s, the package %s: another app", app->id, there.view, info.view); return NOT_OURS; }
+    pl_log("0x%08X %s is on the unit without a record: the user wants it taken over", app->id, app->name);
+    updating = 1;
+  }
   data_path(tmp, sizeof tmp, "tmp");
   memset(&was, 0, sizeof was);
   pl_lock();
   rec = store_installed(app->id);
   if (rec) was = *rec;
   pl_unlock();
-  keep = (g_arg.from == FROM_USB || background_working()) && updating && !other;
+  keep = (g_arg.from == FROM_USB || background_working()) && updating && !other && !lost;
   if (keep) {
     job_phase(job, "keeping", 0);
     if (previous_pack(app->id)) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";

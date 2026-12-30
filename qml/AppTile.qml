@@ -18,13 +18,14 @@ Item {
 
     property bool unsupported: app.supported === false && app.state !== "self"
     property bool conflict: app.state === "conflict"
+    property bool lost: app.state === "lost"      // it is on the unit, but there is no record of it
     property bool newer: app.state === "update" && !unsupported
-    property bool canInstall: !unsupported && (app.state === "available" || app.state === "update" || conflict)
+    property bool canInstall: !unsupported && (app.state === "available" || app.state === "update" || conflict || lost)
     property var queued: store.queuedAs(app)
     property bool coming: !!queued
     property real since: store.landing.since(app.id)       // it has just been installed: how long ago, or -1
     property real gone: app.state === "installed" ? -1 : store.landing.gone(app.id)      // the same for one that has just been removed
-    property bool here: app.state === "installed" || app.state === "update" || app.state === "self" || app.state === "foreign"
+    property bool here: app.state === "installed" || app.state === "update" || app.state === "self" || app.state === "foreign" || lost
     // What comes right after the long touch is still meant for that: only then can it be called off
     property bool settled: false
     property bool stops: settled && store.mayCancel(queued)
@@ -32,7 +33,7 @@ Item {
     Timer { id: settle; interval: 900; onTriggered: tile.settled = tile.coming }
 
     // ---- the long touch. Not MouseArea's own: that takes 0.8 seconds, and shows nothing of it
-    property bool may: canInstall && !coming && (conflict ? !store.busy : store.free)
+    property bool may: canInstall && !coming && (conflict || lost ? !store.busy : store.free)
     property bool fired: false                    // this touch has done it already
     property bool charging: touch.pressed && may && !fired
     property real charge: 0
