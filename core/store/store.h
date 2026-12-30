@@ -189,6 +189,7 @@ u8 *usb_icon(u32 look, u32 k, u32 *n);
 const char *notify_set(const char *what, int on);     /* "all", "updating", "ready", "apps" or "repos"; 0, or why not */
 const char *notify_duration(u32 step);                /* how long one stays: 0 (short) to 3 (extra long). Shows one, to try it */
 void notify_settle(void);                             /* before this service or the unit is ended: that is no crash */
+void notify_go_on(void);                              /* it was not ended after all */
 int notify_search(void);                              /* lets Discover search if it has not done so today and that is wanted; 1: it does */
 
 /* ---- repositories others have published (discover.c) -------------------------- */

@@ -118,7 +118,7 @@ static void reboot_thread(void *arg)
   (void)arg;
   pl_sleep(1000);                                     /* time for the answer to reach the screen */
   notify_settle();
-  pl_reboot();
+  if (pl_reboot()) notify_go_on();
 }
 
 /* 0, or why not */

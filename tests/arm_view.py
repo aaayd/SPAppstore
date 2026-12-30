@@ -9,11 +9,13 @@ The last checks plant faults into small programs, to see that the emulator does 
 import contextlib
 import io
 import os
+import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.request
 
 import arm_unit
@@ -79,11 +81,11 @@ def screen(ihu, folder):
     u.emit(v, "notifySwitchImageOperationOnTile(bool)")
     check("IHU %s: the button for full screen asks the unit for it" % ihu, any(t.startswith("requestFullScreenView") for t in v.qt["told"]), v.qt["told"])
     # the service's notifications, through both programs to the unit
-    def post(path):
+    def post(path, method="POST"):
         got = []
         def go():
             try:
-                got.append(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:%d%s" % (ports[0], path), data=b"", method="POST"), timeout=20).read().decode())
+                got.append(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:%d%s" % (ports[0], path), data=b"" if method == "POST" else None, method=method), timeout=20).read().decode())
             except OSError as e:
                 got.append(str(e))
         threading.Thread(target=go, daemon=True).start()
@@ -120,6 +122,29 @@ def screen(ihu, folder):
         m = u.measure(p)
         check("IHU %s: %s uses little of its stack (%d of %d kB) and memory (%d kB)" % (ihu, p.name, max(m["stacks"].values()) >> 10, m["stack"] >> 10, m["memory"] >> 10),
               max(m["stacks"].values()) < m["stack"] // 4 and m["memory"] < 12 << 20, m)
+
+    # a new version hands itself over to the unit, which ends it: a notification that is given then would leave the safety mark behind
+    u = unit(ihu, folder)
+    staged = u.file("\\HDD3\\Qt\\0x000000C1\\data\\update\\app")
+    os.makedirs(staged)
+    shutil.copy(os.path.join(HERE, "build", "pkg", "ManifestFile.ini"), staged)
+    open(os.path.join(staged, "new.txt"), "w").write("a file that the unit has not put into place")
+    open(os.path.join(os.path.dirname(staged), "ready"), "w").close()
+    v = u.open_store()
+    told, mark = v.qt["notices"], u.file("\\HDD3\\Qt\\0x000000C1\\data\\notify-step")
+    phase = lambda: '"phase":"handing over"' in post("/api/state", "GET")
+    u.run(20, until=lambda: told and not os.path.exists(mark))
+    end = time.monotonic() + 20
+    seen = phase()
+    while time.monotonic() < end and not seen:
+        u.run(0.2)
+        seen = phase()
+    n = len(told)
+    post("/api/notify?what=all&on=1")
+    u.run(1.5)
+    check("IHU %s: while Homebrew is handed over the unit is given no notification, and there is no safety mark" % ihu, seen and len(told) == n == 1 and not os.path.exists(mark) and not says(u, "arbiter: NotifyInstall"), (seen, told, u.log[-6:]))
+    u.run(20, until=lambda: len(told) > n)
+    check("IHU %s: the unit did not take it, and the notification comes after all" % ihu, len(told) == n + 1 and told[-1]["title"] == "Notifications are on" and says(u, "arbiter: NotifyInstall"), (told, u.log[-6:]))
 
     # what can be missing
     u = unit(ihu, folder, no_qml=True)

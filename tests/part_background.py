@@ -289,14 +289,17 @@ def stick(x):
     ready()
     keep = os.path.join(root, "HDD3", "homebrew", "Store", "keep")
     text = "251000 %d homebrew\nUpdating Homebrew"
+    api("/api/notify?what=all&on=1", post=True)            # the recovery stick has switched them off
     stop()
     os.makedirs(keep, exist_ok=True)
     for f in (step, os.path.join(keep, "background-step")):
         open(f, "w").write(text % (store_version() - 1))
     open(os.path.join(keep, "kept-setting"), "w").write("x")
+    open(os.path.join(keep, "notify-step"), "w").write("1")
     start(False)
     time.sleep(1)
     check("the settings that were kept come back after an update, but not the mark", os.path.exists(os.path.join(data, "kept-setting")) and not (os.path.exists(step) and "homebrew" in open(step).read()))
+    check("nor the mark of a notification: they stay on", api("/api/state")["notify"]["all"] is True and not os.path.exists(os.path.join(data, "notify-step")), api("/api/state")["notify"])
     until(lambda s: not s["background"]["running"] and not os.path.exists(step))
     b = start()
     check("so the next start of the car does not take the update for a crash", b["state"] == "on" and b["off"] == "" and boots(), b)

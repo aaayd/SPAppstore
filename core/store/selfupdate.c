@@ -85,6 +85,7 @@ static void selfupdate_thread(void *arg)
     g_st.relaunch = 1;
     pl_unlock();
   }
+  if (res) notify_go_on();
   if (!from) net_end();
   job_end(job, res);
   if (!res) { pl_sleep(1500); g_st.quit = 1; }        /* time for the screen to read the result */
@@ -109,6 +110,7 @@ static void finish_thread(void *arg)
   pl_sleep(2500);
   data_path(staged, sizeof staged, "update\\app");    /* there while a file in use waits; else all is in place */
   rc = arbiter_install_self(staged, ST_VERSION_CODE);
+  notify_go_on();
   job_end(job, rc == ARB_STUCK ? "The unit started the update and has not finished. Restart the unit." : 0);
 }
 

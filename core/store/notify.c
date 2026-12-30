@@ -46,7 +46,7 @@ static int g_changed;
  * switches all of them off, as the unit went down with one. So they are when the view ends twice while it hands one over. And
  * with the recovery stick plugged in nothing is told and nothing searched for; it leaves them switched off. */
 #define MARK_MS (g_st.quick ? 100u : 2000u)
-static volatile int g_marked;
+static volatile int g_marked, g_held;                 /* held: this service is about to be replaced, so the unit is given none */
 #ifdef ST_IHU
 static int g_strikes;
 #endif
@@ -64,7 +64,9 @@ static int mark(int on)
   return 0;
 }
 
-void notify_settle(void) { u32 i; for (i = 0; g_marked && i < 200; i++) pl_sleep(50); }
+/* from here on none is handed over, until notify_go_on; what was under way is waited for */
+void notify_settle(void) { u32 i; pl_lock(); g_held = 1; pl_unlock(); for (i = 0; g_marked && i < 200; i++) pl_sleep(50); }
+void notify_go_on(void) { g_held = 0; }
 
 /* ---- handing over --------------------------------------------------------------------------- */
 
@@ -153,7 +155,12 @@ static void notes_thread(void *arg)
       pl_unlock();
       return;
     }
-    if (ok && show && mark(1)) { pl_log("notifications: the safety mark could not be written, nothing is shown"); pl_lock(); g_notes[best].put = 0; pl_unlock(); continue; }
+    if (ok) {
+      int held;
+      pl_lock(); held = g_held; if (!held && show) g_marked = 1; pl_unlock();
+      if (held) { pl_sleep(200); continue; }
+    }
+    if (ok && show && mark(1)) { g_marked = 0; pl_log("notifications: the safety mark could not be written, nothing is shown"); pl_lock(); g_notes[best].put = 0; pl_unlock(); continue; }
     if (ok) {
       ok = deliver(best, show, &n);
       if (show) { if (ok) pl_sleep(MARK_MS); mark(0); }
