@@ -320,5 +320,5 @@ look:
     job_phase(job, "checking the programs", 0);
     return cpu_check(stage_app, info->view, err, errcap);
   }
-  return service_check(stage_app, err, errcap);       /* by hand, what ends when it is opened may be tried; what ends at every start may not */
+  return 0;
 }

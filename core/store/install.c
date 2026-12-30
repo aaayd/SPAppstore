@@ -125,6 +125,9 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   why = get_package(job, app, &info, err, errcap);
   if (why) return why;
   data_path(tmp, sizeof tmp, "tmp");
+  st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", tmp);
+  why = service_check(stage_app, err, errcap);        /* by hand, what ends when it is opened may be tried; what ends at every start may not */
+  if (why) return why;
   memset(&was, 0, sizeof was);
   pl_lock();
   rec = store_installed(app->id);
@@ -135,7 +138,6 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
     job_phase(job, "keeping", 0);
     if (previous_pack(app->id)) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
   }
-  st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", tmp);
   st_fmt(aside, sizeof aside, "%s\\" OLD_DIR, tmp, app->id, other ? "-other" : "");
   st_copy(old, sizeof old, aside);
 

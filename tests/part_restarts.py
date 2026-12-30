@@ -103,3 +103,27 @@ def run(certs):
     shutil.rmtree(os.path.join(root, "HDD3", "Qt", "0x%08X" % FAST))      # the emulated processor is not asked about that one
     n = switched_on(root)
     check("and the unit stays on", n == 0 and len(list(services(root))) == (1 if old else 2), n)
+
+    # ---- the test run for updates in the background tries one app. That this one is not for the unit says nothing about updates
+    for i in (GOOD, SCREEN, FAST):
+        subprocess.check_call(REPO_TOOL + ["remove", repo, "0x%x" % i], **QUIET)
+    root, app = make_unit("unit2", certs)
+    if UNIT:
+        shutil.copy(os.path.join(APP, "build", "pkg", "ManifestFile.ini"), app)
+    else:
+        shutil.copytree(store_package(os.path.join(WORK, "store"), SVC, store_version(), b"x", certs), app, dirs_exist_ok=True)
+    svc = start_service(root)
+    try:
+        state()
+        add_repo("https://localhost:%d/spappstore.json" % WEB_PORT)
+        job("/api/refresh")
+        api("/api/allow?on=1", post=True)
+        api("/api/background?on=1", post=True)
+        end = time.time() + 60
+        while time.time() < end and (state()["background"]["state"] == "first" or state()["background"]["running"]):
+            time.sleep(0.1)
+        s = state()
+        check("an app that the processor cannot run does not end the test run for updates in the background", [int(a["id"], 16) for a in s["apps"]] == [BAD] and s["background"]["state"] == "second" and not s["background"]["off"],
+              (s["apps"], s["background"]))
+    finally:
+        svc.terminate(); svc.wait()
