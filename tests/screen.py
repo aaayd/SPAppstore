@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -188,6 +189,11 @@ def check(name, ok, detail=""):
     print("%s  %s%s" % ("ok  " if ok else "FAIL", name, "" if ok else "  -> %s" % (detail,)))
 
 
+def all_texts(item):
+    """every item with a text that is drawn, from the top down"""
+    return [i for c in item.childItems() for i in ([c] if c.property("text") else []) + all_texts(c)]
+
+
 def main():
     try:
         http.server.ThreadingHTTPServer.allow_reuse_address = False      # Windows would let two runs share the port
@@ -203,6 +209,49 @@ def main():
            for n, line in enumerate(open(os.path.join(os.path.dirname(QML), f), encoding="utf-8"), 1) if lacking.search(line.split("//")[0])]
     check("the screen uses nothing that the unit's Qt lacks", not bad, bad)
     warnings = []
+    plain = QQuickView()                                    # the page inside the program, for when these files are missing
+    plain.engine().warnings.connect(lambda w: warnings.extend(x.toString() for x in w))
+    sys.path.insert(0, os.path.dirname(os.path.dirname(QML)))
+    import build
+    text, page = build.unfinished_text(), os.path.join(tempfile.mkdtemp(), "unfinished.qml")
+    with open(page, "w", encoding="ascii") as f:
+        f.write(text)
+    plain.setSource(QUrl.fromLocalFile(page))
+    root, langs, bad = plain.rootObject(), [f[:-5] for f in sorted(os.listdir(os.path.join(os.path.dirname(QML), "lang")))], []
+    if root:
+        for k, v in (("safeX", 8), ("safeY", 320), ("safeWidth", 748), ("safeHeight", 576)):
+            root.setProperty(k, v)
+        if any("110" in i.property("text") for i in all_texts(root)):
+            bad.append("files are counted before main.cpp says so")
+        root.setProperty("total", 118); root.setProperty("there", 110)
+        plain.show()
+        titles = set()
+        for lang in [""] + langs:
+            root.setProperty("language", lang)
+            wait(0.1)
+            drawn = all_texts(root)
+            titles.add(drawn[0].property("text"))
+            said = " ".join(i.property("text") for i in drawn)
+            page_height, area = root.findChild(QQuickItem, "page").height(), root.findChild(QQuickItem, "page").parentItem().parentItem()
+            for wrong, what in (("%" in said or "Homebrew_v%s_update.vbf" % build.version()[0] not in said, "a placeholder is left"), ("110" not in said or "118" not in said, "how far it is"), (any(i.property("contentWidth") > i.width() + 1 for i in drawn), "a text is too wide"),
+                                (not 300 < page_height < 3 * 576, "%d high" % page_height), (area.property("contentHeight") < page_height + 40, "its end cannot be scrolled to")):
+                if wrong:
+                    bad.append((lang, what))
+            if len(sys.argv) > 1:
+                plain.grabWindow().save(os.path.join(sys.argv[1], "unfinished-%s.png" % (lang or "en")))
+        if len(titles) != 1 + len(langs):
+            bad.append("%d titles" % len(titles))
+        for spoken, want in ((["de_CH"], "de"), (["zh-TW"], "zh-Hant"), (["zh_CN"], "zh-Hans"), (["en_GB", "de"], ""), (["xx"], ""), ([], "")):
+            fresh = QQuickView()
+            with open(page, "w", encoding="ascii") as f:
+                f.write(re.sub(r"property var spoken: .*", "property var spoken: %s" % json.dumps(spoken), text))
+            fresh.engine().clearComponentCache()
+            fresh.setSource(QUrl.fromLocalFile(page))
+            if fresh.rootObject().property("language") != want:
+                bad.append((spoken, fresh.rootObject().property("language")))
+    check("the page for an unfinished installation can be drawn, in each language, and picks that of the unit", root is not None and not plain.errors() and not warnings and
+          not lacking.search(text) and not bad, [e.toString() for e in plain.errors()] + warnings + bad)
+    plain.hide()
     view = QQuickView()
     view.engine().warnings.connect(lambda w: warnings.extend(x.toString() for x in w))
     view.setSource(QUrl.fromLocalFile(QML))

@@ -13,6 +13,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import re
 import threading
 import urllib.request
 
@@ -128,6 +129,33 @@ def screen(ihu, folder):
     u.run(20, until=lambda: main.inside == "exec")
     check("IHU %s: a main.qml that Qt refuses: the plain screen instead" % ihu, main.inside == "exec" and v.qt["sources"][-1].endswith("Rescue.qml"), v.qt["sources"])
     u.run(1)
+    real, gone = arm_unit.real_path, []
+    arm_unit.real_path = lambda p, a: "nowhere" if p.wstr(a).endswith(tuple(gone)) else real(p, a)
+    try:
+        for gone[:], no_qml, what in ((["\\qml\\main.qml"], False, "its main.qml"), (["\\qml\\Rescue.qml"], True, "other files of the screen, and the plain one")):
+            u = unit(ihu, folder, no_qml=no_qml)
+            v = u.open_store()
+            main = v.threads[0]
+            u.run(20, until=lambda: main.inside == "exec" and says(u, "listening on"))
+            page = u.file("\\HDD3\\Qt\\0x000000C1\\data\\unfinished.qml")
+            text = open(page).read() if os.path.isfile(page) else ""
+            check("IHU %s: without %s it says how to finish the installation, and the service runs" % (ihu, what), main.inside == "exec" and "show" in v.qt["told"] and
+                  v.qt["sources"][-1].endswith("\\data\\unfinished.qml") and "_update.vbf" in text and "$" not in text and text.endswith("}\n") and says(u, "listening on"), (v.qt["sources"], u.log[-4:]))
+            u.run(1)
+            counted = [l for l in map(str, u.log) if "files of the screen are there" in l]
+            said = re.search(r"(\d+) of (\d+) files", counted[-1]) if counted else None
+            check("IHU %s: and how many of them are there" % ihu, said and int(said.group(1)) == int(said.group(2)) - 1 and {"there", "total"} <= set(v.qt["props"]), (counted, sorted(v.qt["props"])))
+            before = len(v.qt["sources"])
+            u.run(5)
+            check("IHU %s: it stays as long as one is missing" % ihu, len(v.qt["sources"]) == before, v.qt["sources"])
+            was, gone[:] = list(gone), []                                  # the unit writes it now
+            u.run(9, until=lambda: says(u, "are there now"))
+            u.run(1)
+            opened = v.qt["sources"][-1].endswith("\\main.qml")
+            check("IHU %s: when the last is there %s" % (ihu, "it waits for a new start, as Qt knows that main.qml failed" if no_qml else "Homebrew opens by itself, and is told its place"),
+                  says(u, "are there now") and opened != no_qml and (no_qml or "safeWidth" in v.qt["props"]), (v.qt["sources"], u.log[-4:]))
+    finally:
+        arm_unit.real_path = real
     for missing in ("iviextension.dll", "qtvictoriaif.dll", "qt5network.dll", "?networkAccessManager@QQmlEngine@@QBAPAVQNetworkAccessManager@@XZ"):
         u = unit(ihu, folder)
         had = missing in u.dlls | u.known

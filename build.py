@@ -17,6 +17,7 @@ Needs only Python and `pip install ziglang` (zig is used as the C/C++ compiler,
 linker and archiver, so no clang, make or Visual Studio is needed). BearSSL is
 fetched into third_party/ on the first run."""
 import glob
+import json
 import os
 import re
 import shutil
@@ -122,6 +123,31 @@ def build_tag(out):
     return path
 
 
+def unfinished_text():
+    """view/unfinished.qml, the page that is shown when files of the screen are missing, with the version and with what qml/lang has
+    of its texts: those files may be missing too"""
+    with open(os.path.join(HERE, "view", "unfinished.qml"), encoding="ascii") as f:
+        page = f.read()
+    words = {}
+    for path in sorted(glob.glob(os.path.join(HERE, "qml", "lang", "*.json"))):
+        with open(path, encoding="utf-8") as f:
+            words[os.path.basename(path)[:-5]] = {k: v for k, v in json.load(f)["words"].items() if '"%s"' % k in page}
+    return page.replace("$VERSION", version()[0]).replace("property var words: ({})", "property var words: (%s)" % json.dumps(words))
+
+
+def unfinished_page(out):
+    """the same as a header; only touched when it changes"""
+    path = os.path.join(out, "unfinished.h")
+    files = sorted((os.path.relpath(os.path.join(r, f), HERE).replace("/", "\\"), os.path.getsize(os.path.join(r, f))) for r, _, fs in os.walk(os.path.join(HERE, "qml")) for f in fs if not f.startswith("."))
+    text = "/* the files of the screen, from the app's folder on, and their sizes */\nstatic const struct { const wchar_t *name; unsigned size; } SCREEN_FILES[] = {\n%s\n};\n" % ",\n".join(
+        '  {L"%s", %d}' % (f.replace("\\", "\\\\"), size) for f, size in files)
+    text += "static const char UNFINISHED[] =\n%s;\n" % "\n".join('  "%s\\n"' % l.replace("\\", "\\\\").replace('"', '\\"') for l in unfinished_text().splitlines())
+    os.makedirs(out, exist_ok=True)
+    if not os.path.isfile(path) or open(path).read() != text:
+        open(path, "w").write(text)
+    return path
+
+
 def telemetry_url(out):
     """a header with where the hardware report goes (core/store/telemetry.c), from the environment: TELEMETRY_URL. It is in every
     copy of the program, so it is no secret, but it is not in the source: other people's builds send nothing. Empty: no telemetry;
@@ -152,7 +178,7 @@ def ihu_tools(out):
 def ihu():
     br = bearssl()
     out = os.path.join(OUT, "ihu")
-    tag, report = build_tag(out), telemetry_url(out)
+    tag, report, page = build_tag(out), telemetry_url(out), unfinished_page(out)
     tc = ihu_tools(out)
 
     # service: C core + BearSSL, no C library
@@ -170,8 +196,8 @@ def ihu():
     svc = tc.link("SPAppstoreService.exe", objs + br_objs, ["coredll", "ws2", "qtcore"])
 
     # view: the QML host, C++ against the unit's own Qt
-    vobjs = compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-include", tag, "-I", os.path.join(HERE, "view")] + version_flags(*version()),
-                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, CONF, APPLOG] + TOOLS)
+    vobjs = compile_all(tc.cxx, tc.cflags + tc.cxxflags + ["-Wall", "-include", tag, "-I", os.path.join(HERE, "view"), "-I", out] + version_flags(*version()),
+                        VIEW, os.path.join(out, "view"), "the IHU (view)", [tag, page, CONF, APPLOG] + TOOLS)
     view = tc.link("SPAppstore.exe", vobjs, ["coredll", "qt"])
     return svc, view
 

@@ -144,6 +144,7 @@ public:
   void start()
   {
     loaded = true;
+    memset(&last, 0, sizeof last);                   /* this QML was not told its place yet */
     if (!sysui) { render(true); return; }              /* no way to ask the unit: just show it */
     applyLayout();
     watch();
