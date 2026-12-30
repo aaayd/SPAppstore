@@ -23,9 +23,9 @@ def permit(certs, repo):
             r0 = refresh()
             out = view.communicate(timeout=30)[0]
             calls = [l for l in out.splitlines() if not l.startswith("#")]
-            half = len(calls) // 2
-            if half and calls[:half] == calls[half:]:       # a second connection, for the app's picture: the same calls again
-                calls = calls[:half]
+            one = calls.index("off") + 1 if "off" in calls else len(calls)
+            if calls == calls[:one] * (len(calls) // max(one, 1)):      # further connections, as for the app's picture: the same calls again, each time all of them
+                calls = calls[:one]
             check("network permit (%s): the framework gets the expected calls, in order, and the host is given back" % mode,
                   calls == ["on 1 100", "connect https://localhost:443/ 1 0 0", "control 0", "control 1", "off"], calls)
             said = svc_log()[at:]
