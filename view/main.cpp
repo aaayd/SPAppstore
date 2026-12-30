@@ -23,6 +23,7 @@ static void on_qt_message(QtMsgType type, const QMessageLogContext &, const QStr
 
 /* An update of Homebrew is on trial until its screen has come up (core/store/previous.c). Until then this counts how
  * often it was opened: one byte each. The service goes back to the version before when that never helps. */
+static int g_opens;
 static void count_opening()
 {
   wchar_t path[320];
@@ -32,10 +33,47 @@ static void count_opening()
   wsprintfW(path, L"%sdata\\trial-opens", g_base);
   HANDLE h = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
   if (h == INVALID_HANDLE_VALUE) return;
-  SetFilePointer(h, 0, 0, FILE_END);
+  g_opens = (int)SetFilePointer(h, 0, 0, FILE_END) + 1;
   WriteFile(h, "1", 1, &put, 0);
   CloseHandle(h);
   ihu_log(L"[store] this version is on trial; opened once more");
+}
+
+void service_start()
+{
+  wchar_t path[320];
+  wsprintfW(path, L"%sapp\\SPAppstoreService.exe", g_base);
+  bool started = ihu_spawn(path, 0);
+  ihu_log(L"[store] service start: %d", (int)started);
+  if (started) return;
+  /* the power may have gone while an update put it into place: the staged one does that when it is started */
+  wsprintfW(path, L"%sdata\\update\\ready", g_base);
+  if (!ihu_file_exists(path)) return;
+  wsprintfW(path, L"%sdata\\update\\app\\SPAppstoreService.exe", g_base);
+  ihu_log(L"[store] the staged service puts itself into place: %d", (int)ihu_spawn(path, 0));
+}
+
+/* A new version whose service does not run cannot be told to go back, nor do so by itself. The service of the version before is
+ * kept for that (core/store/previous.c): started from its folder, it puts its own version back. That is done at the third
+ * opening, when four looks in a row have found no service; one that runs has the mutex of pl_single_instance (core/platform/system.c). */
+void trial_look()
+{
+  static const wchar_t KEPT[] = L"\\HDD3\\homebrew\\Store\\previous\\";
+  static int gone;
+  wchar_t path[320];
+  if (g_opens < 3) return;                                 /* OPENS_MAX there */
+  HANDLE h = CreateMutexW(0, FALSE, L"SPAppstoreService");
+  bool runs = h && GetLastError() == 183;                  /* ERROR_ALREADY_EXISTS */
+  if (h) CloseHandle(h);
+  gone = runs ? 0 : gone + 1;
+  if (gone < 4) return;
+  g_opens = 0;                                             /* once for each opening */
+  wsprintfW(path, L"%sdata\\trial", g_base);
+  if (!ihu_file_exists(path)) return;                      /* its screen has come up in the meantime */
+  wsprintfW(path, L"%s0x000000C1.json", KEPT);              /* without it what is there is not whole */
+  if (!ihu_file_exists(path)) { ihu_log(L"[store] the service does not run, and no version before is kept"); return; }
+  wsprintfW(path, L"%sSPAppstoreService.exe", KEPT);
+  ihu_log(L"[store] the service does not run: going back to the version before: %d", (int)ihu_spawn(path, 0));
 }
 
 extern "C" int ihu_main(void)

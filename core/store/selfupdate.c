@@ -23,7 +23,7 @@ static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errc
   if (why) return why;
   data_path(path, sizeof path, "tmp");
   st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", path);
-  if (g_from ? info.version_code == ST_VERSION_CODE : g_version ? info.version_code != g_version : info.version_code <= ST_VERSION_CODE)
+  if (g_from ? info.version_code == ST_VERSION_CODE && !g_st.back : g_version ? info.version_code != g_version : info.version_code <= ST_VERSION_CODE)
     return g_from ? "This is the version that is installed already. Nothing was changed." : g_version ? "The package is not the version the repository lists. Nothing was changed." : "That is not a newer version of the Store. Nothing was changed.";
   st_fmt(path, sizeof path, "%s\\" ST_SVC_EXE, stage_app);
   if (!pl_exists(path)) return "The update does not contain the Store's service. Nothing was changed.";
@@ -31,14 +31,13 @@ static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errc
   if (!pl_exists(path)) return "The update does not contain the Store's screen. Nothing was changed.";
   if (g_from != FROM_KEPT) {                          /* the installed one can be gone back to */
     job_phase(job, "keeping", 0);
-    if (!previous_pack(ST_STORE_ID)) previous_commit(ST_STORE_ID, "Homebrew", ST_VERSION, ST_VERSION_CODE, "");
-    else if (g_from) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
+    if (previous_pack(ST_STORE_ID) || previous_commit(ST_STORE_ID, "Homebrew", ST_VERSION, ST_VERSION_CODE, "")) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
   }
   job_phase(job, "installing", 0);
   st_fmt(path, sizeof path, "%s\\app", dir);
   if (pl_mkdirs(dir) || pl_rename(stage_app, path)) { pl_rmtree(dir); return "The update could not be stored. Nothing was changed."; }
   st_fmt(path, sizeof path, "%s\\older", dir);          /* lets update.c and the screen's program put an older one in place */
-  if ((g_version || info.version_code < ST_VERSION_CODE) && pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The version could not be stored. Nothing was changed."; }
+  if ((g_version || g_st.back || info.version_code < ST_VERSION_CODE) && pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The version could not be stored. Nothing was changed."; }
   st_fmt(path, sizeof path, "%s\\ready", dir);          /* written last: only a complete, checked update is ever used */
   if (pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The update could not be stored. Nothing was changed."; }
   boot_sync();

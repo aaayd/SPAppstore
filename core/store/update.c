@@ -46,6 +46,30 @@ static int same_file(const char *a, const char *b)
   return ha[0] && st_eq(ha, hb);
 }
 
+/* The unit does not know an app without its manifest, so that one is never away, not even for a moment: it is written over in
+ * place. Nothing here can make a file shorter; a new one that is gets blank lines at its end first, the staged one too, so that
+ * the two are the same after it. -1: it has to go the other way */
+static int replace_manifest(const char *src, const char *dst)
+{
+  u32 n = 0, was, o, w;
+  pl_file f = pl_open(dst, 0);
+  u8 *b, *raw;
+  int rc = -1;
+  if (!f) return -1;
+  was = pl_size(f);
+  pl_close(f);
+  raw = was <= 65536 ? pl_read_all(src, &n, 65536) : 0;
+  b = raw && n > 2 ? pl_alloc((n > was ? n : was) + 2) : 0;
+  if (b) {
+    memcpy(b, raw, n);
+    w = b[0] == 0xFF && b[1] == 0xFE ? 2 : 1;         /* UTF-16 or plain text */
+    for (o = n; o < was; o += w) { b[o] = '\n'; if (w == 2) b[o + 1] = 0; }
+    rc = (o > n && pl_overwrite(src, b, o)) || pl_overwrite(dst, b, o) ? -1 : 0;
+  }
+  pl_free(raw); pl_free(b);
+  return rc;
+}
+
 /* dst becomes a copy of src; on failure dst is as it was */
 static int replace_file(const char *src, const char *dst)
 {
@@ -82,7 +106,8 @@ static void apply_one(void *vctx, const char *name, int isdir)
     } else c->t->waiting++;
   } else if (!same_file(s, d)) {
     int self = c->depth == 0 && st_ieq(name, ST_SVC_EXE);
-    if (replace_file(s, d) == 0) {
+    int whole = c->depth == 0 && st_ieq(name, "ManifestFile.ini") && replace_manifest(s, d) == 0;
+    if (whole || replace_file(s, d) == 0) {
       c->t->applied++;
       if (self) c->t->self_replaced = 1;
       pl_log("update: %s replaced", d);
@@ -127,7 +152,8 @@ void update_relaunch(void)
 {
   char exe[300];
   st_fmt(exe, sizeof exe, "%s\\%s", g_st.app_dir, ST_SVC_EXE);
-  relaunch(exe, 0);
+  if (g_st.back) upath(exe, sizeof exe, "app\\" ST_SVC_EXE);     /* the installed one does not run: the staged one puts itself in its place */
+  relaunch(exe, g_st.back);
 }
 
 static void finished(void)
@@ -179,6 +205,13 @@ int update_on_start(void)
     pl_delete(marker);
     pl_rmtree(dir);
     return 0;
+  }
+
+  /* It did not come through the Store, but from the unit's own software download (the _update.vbf): then nobody has kept this version yet */
+  data_path(dir, sizeof dir, "trial");
+  if (!n && !older && staged > ST_VERSION_CODE && !pl_exists(dir)) {
+    if (previous_pack(ST_STORE_ID) || previous_commit(ST_STORE_ID, "Homebrew", ST_VERSION, ST_VERSION_CODE, "")) pl_log("update: it goes in without a way back");
+    else trial_begin(staged);
   }
 
   boot_sync();

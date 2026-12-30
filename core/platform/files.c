@@ -197,7 +197,7 @@ int pl_copy(const char *from, const char *to)
   if (b && buf) {
     rc = 0;
     while ((n = pl_read(a, buf, 16384)) > 0) if (pl_write(b, buf, (u32)n)) { rc = -1; break; }
-    if (n < 0) rc = -1;
+    if (n < 0 || !FlushFileBuffers((HANDLE)b)) rc = -1;     /* what it takes the place of may be deleted next, and then the power goes */
   }
   pl_free(buf);
   pl_close(a); pl_close(b);

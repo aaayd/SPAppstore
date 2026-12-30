@@ -100,6 +100,7 @@ typedef struct {
   int updated;                        /* this start is the first one of a newer version */
   int update_finish;                  /* it went in the old way: the unit is asked to take it over (selfupdate.c) */
   int unit_started;                   /* the unit started this service, and can close it */
+  int back;                           /* this is the kept service of the version before, started because the new one does not run (previous.c) */
   int quit, relaunch;                 /* end the API loop; then start the service again */
   int any_cpu;                        /* tests only: programs are not checked */
   int quick;                          /* tests only: updates in the background wait seconds, not minutes */
