@@ -71,6 +71,7 @@ jobs:
           # the unit's programs, on the processors of the IHU 3.0 and 3.2: what both units have, and that the emulator finds faults
           python tests/emulate.py
           python tests/names.py
+          python tests/start_guard.py
           node tests/markdown.js
           python tests/arm_view.py faults
           # The update for cars: the package and the index, which goes on from the last one of the same kind and so lists

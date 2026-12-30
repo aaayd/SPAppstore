@@ -275,6 +275,10 @@ python tools/repo-tool.py remove myrepo "My app" --version 1.1.0                
 * They are offered the newest version as an update again.
 * The Store reads 12 older versions of an app, and 160 in all. Stores older than 0.1.16 do not show them.
 
+## Apps with a service
+
+What the unit starts by itself can make it restart again and again. [start-guard.md](start-guard.md) has a small file that prevents that, for any app.
+
 ## Apps for some IHU versions only
 
 ```sh
