@@ -141,6 +141,7 @@ def screen(ihu, folder):
     os.rename(u.file("\\taken out"), stick)
     u.run(25, until=copied)
     check("IHU %s: plugged in anew they are" % ihu, copied() and not os.path.exists(saved), u.log[-3:])
+    u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)          # it still has the file open, and Windows then does not delete it
     shutil.rmtree(stick)
     for i in range(40):
         change(2 + i % 3)
