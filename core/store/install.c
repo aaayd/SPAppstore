@@ -128,6 +128,8 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   st_fmt(stage_app, sizeof stage_app, "%s\\stage\\app", tmp);
   why = service_check(stage_app, err, errcap);        /* by hand, what ends when it is opened may be tried; what ends at every start may not */
   if (why) return why;
+  why = needs_check(stage_app, err, errcap);
+  if (why) return why;
   memset(&was, 0, sizeof was);
   pl_lock();
   rec = store_installed(app->id);

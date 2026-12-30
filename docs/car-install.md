@@ -109,8 +109,18 @@ workshop with VIDA (an IHU software reload).
 file for that app: its manifest without the service. It goes in the same way. Only for an app that is on the unit, and not tried in a car.
 Its author can make it for others.
 
-**What prevents it.** An app installed with Homebrew is refused when a program that the unit starts by itself has an instruction that this
-IHU's processor lacks for certain (`service_check` in `core/store/cpu.c`), also with *Override IHU checks*. A service can end for other reasons that nobody can see beforehand, and an app
+**What prevents it.** Homebrew reads the programs that the unit starts by itself before it installs an app, also with *Override IHU checks*, and
+refuses the app when one of them cannot run here for certain:
+
+* It has an instruction that this IHU's processor lacks (`service_check` in `core/store/cpu.c`).
+* A library that it is linked to is neither next to it in the app nor on the unit, or a function is not in that library (`core/store/needs.c`). Windows CE does not
+  start such a program at all, so nothing in the app itself can help. The libraries that the app brings are read in the same way. None of them is run for that.
+
+What cannot be told goes in, and `store.log` says so in a line that starts with `needs:`: a library in the unit's ROM can be seen but not read, so only
+three of them (`coredll.dll`, `ws2.dll`, `Qt5Core.dll`) are asked for functions, and only by name; and a library counts as missing only on a unit where Homebrew sees all those
+that every unit has. **Whether it sees them in a car is not known yet.** The line *needs: the unit's libraries are in ...* tells. If it does not, no app is refused for a missing library.
+
+A service can end for other reasons that nobody can see beforehand, and an app
 that came to the unit another way is not looked at. `tests/part_restarts.py` switches an emulated unit on again and again with such an app.
 
 **Which rescue file, and what goes in after it.** The unit may refuse one whose letters are not higher than the last ones it took (not

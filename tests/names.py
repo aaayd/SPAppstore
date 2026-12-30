@@ -94,6 +94,8 @@ def too_new(a, b):
 
 
 def programs(dlls):
+    listed = re.search(r"KNOWN\[\] = \{(.*?)\}", open(os.path.join(HERE, "core", "store", "needs.c"), encoding="utf-8").read(), re.S).group(1)
+    check("needs.c knows the same libraries", sorted(re.findall(r'"([^"]+)"', listed)) == sorted(dlls), listed)
     late = {"advapi32.dll"}                                                 # only in the part for the PC
     text = "".join(open(os.path.join(d, f), encoding="utf-8").read() for top in ("core", "view", "ihu") for d, _, fs in os.walk(os.path.join(HERE, top))
                    for f in fs if f.endswith((".c", ".cpp", ".h")) and "openihu" not in d)

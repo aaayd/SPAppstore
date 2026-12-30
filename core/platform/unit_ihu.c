@@ -81,6 +81,49 @@ int pl_programs(pl_program_fn fn, void *ctx)
   return n ? 0 : -1;
 }
 
+/* The service is linked to the libraries that these two ask, so they are loaded already, and LoadLibraryW only counts */
+int pl_library_folder(char *out, u32 cap)
+{
+  wchar_t w[MAX_PATH];
+  HANDLE m = LoadLibraryW(L"Qt5Core.dll");
+  DWORD n = m ? GetModuleFileNameW(m, w, MAX_PATH) : 0;
+  u32 i, last = 0;
+  if (!n || n >= MAX_PATH) return -1;
+  w[n] = 0;
+  if (WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, 0, 0) <= 0) return -1;
+  for (i = 0; out[i]; i++) if (out[i] == '\\') last = i;
+  out[last] = 0;
+  return last ? 0 : -1;
+}
+
+/* First each has to find a function that is there for certain. Longer names than have been looked up on a unit (108) are not
+ * asked for: CE copies them, and may cut them off. Nor are numbers: nobody has seen a unit answer one. */
+int pl_library_has(const char *library, const char *function)
+{
+  wchar_t w[110];
+  HANDLE m;
+  int works;
+  if (st_len(function) > 100 || !wpath(function, w, 110)) return -1;
+  if (st_ieq(library, "coredll.dll")) { m = LoadLibraryW(L"coredll.dll"); works = m && GetProcAddressW(m, L"GetTickCount"); }
+  else if (st_ieq(library, "ws2.dll")) { m = LoadLibraryW(L"ws2.dll"); works = m && GetProcAddressW(m, L"socket"); }
+  else if (st_ieq(library, "qt5core.dll")) { m = LoadLibraryW(L"Qt5Core.dll"); works = m && GetProcAddressW(m, L"?exec@QCoreApplication@@SAHXZ"); }
+  else return -1;
+  return !works ? -1 : GetProcAddressW(m, w) != 0;
+}
+
+/* Only for a library that has been looked for and not found: if it is there after all, it runs in here. AA+ asks a 3.0 for
+ * one that it does not have (libomxr_core.dll) in this way. */
+int pl_library_loads(const char *library)
+{
+  wchar_t w[80];
+  DWORD error;
+  if (!wpath(library, w, 80)) return -1;
+  if (LoadLibraryW(w)) return 1;
+  error = GetLastError();
+  if (error != 126 && error != 2) pl_log("needs: the loader says %u about %s", (u32)error, library);
+  return error == 126 || error == 2 ? 0 : -1;
+}
+
 /* path 0: open the app. RequestActivateQtApplication(NString id, int): QtArbiter keeps the number with the
  * request; what it is for was not found, 0 is sent. */
 static int arbiter_call(int type, const char *id, const char *path)

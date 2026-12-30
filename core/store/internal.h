@@ -100,6 +100,9 @@ int pack_app(const char *zip, const char *base, const char *over);     /* an app
 const char *cpu_check(const char *dir, const char *view, char *err, u32 cap);
 const char *service_check(const char *dir, char *err, u32 cap);        /* the same for what the unit starts by itself, and only for what is certain */
 
+/* needs.c */
+const char *needs_check(const char *dir, char *err, u32 cap);          /* the libraries and functions of what the unit starts by itself: 0, or what is missing for certain */
+
 /* background.c */
 int background_runs(void);                                     /* a round of it goes on: a test, or the updates */
 int background_working(void);                                  /* the job that runs now was begun by it: nobody is watching */

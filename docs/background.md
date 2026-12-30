@@ -80,4 +80,4 @@ To pass: `-mcpu=cortex_a9-neon-d32` in `ihu/toolchain.py`. Next to a plain `-mcp
 | `background-off` | why it was switched off, until it is read |
 | `background-tried`, `background-last` | the versions that were tried, the apps updated the last time |
 
-`store.log` has it all, in lines that start with `background:` and `cpu:`.
+`store.log` has it all, in lines that start with `background:`, `cpu:` and `needs:`.

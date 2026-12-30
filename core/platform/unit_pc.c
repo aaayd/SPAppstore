@@ -36,6 +36,10 @@ int pl_programs(pl_program_fn fn, void *ctx)
   pl_free(t);
   return 0;
 }
+/* the stand-in's libraries are the files in its \\Windows; those of the PC are not asked */
+int pl_library_folder(char *out, u32 cap) { (void)out; (void)cap; return -1; }
+int pl_library_has(const char *library, const char *function) { (void)library; (void)function; return -1; }
+int pl_library_loads(const char *library) { (void)library; return 0; }
 /* a file "boot": the stand-in was switched on 70 s before this program started, or when the number in it was the PC's */
 u32 pl_uptime(void)
 {

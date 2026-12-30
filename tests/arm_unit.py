@@ -13,6 +13,9 @@ show is what ends a program there, and it is strict about it. The program ends w
   an instruction that the processor lacks; memory that is not the program's own; writing past the end of a piece of memory,
   or into one that was given back; giving one back twice; a stack that is used up (it has the size that the program asks for);
   a function called that has no stand-in.
+And a program that is linked to a library or a function that the unit does not have is not started (NotStarted), as Windows CE does it. What this unit has
+is what ihu/on-both-units.txt lists, and what a file "exports" in the folder adds to it in the same way. Libraries in the program's own folder are
+loaded too, but their DllMain is not called.
 Threads take turns in the middle of their work, also between any two calls, in an order that is different each time."""
 import ctypes
 import ctypes.wintypes as wt
@@ -58,6 +61,13 @@ class Crash(Exception):
     pass
 
 
+class NotStarted(Crash):
+    """the unit's loader refuses a program: none of its lines run"""
+    def __init__(self, code, why):
+        super().__init__(why)
+        self.code = code
+
+
 class Wait:
     """what a call gives back that has to wait: try_() is asked until it says something else than None"""
 
@@ -96,14 +106,8 @@ class Process:
         uc.ctl_set_cpu_model(CPUS[unit.ihu])
         uc.reg_write(UC_ARM_REG_C1_C0_2, uc.reg_read(UC_ARM_REG_C1_C0_2) | 0xF << 20)       # the floating-point unit is on
         uc.reg_write(UC_ARM_REG_FPEXC, 0x40000000)
-        exe = open(real.replace("\\", os.sep), "rb").read()
-        pe = struct.unpack_from("<I", exe, 0x3C)[0]
-        opt = pe + 24
-        entry, self.base, size, self.stack, imports = (struct.unpack_from("<I", exe, opt + o)[0] for o in (16, 28, 56, 72, 104))
-        uc.mem_map(self.base, (size + 0xFFF) & ~0xFFF)
-        for i in range(struct.unpack_from("<H", exe, pe + 6)[0]):
-            vs, va, rs, ro = struct.unpack_from("<4I", exe, opt + struct.unpack_from("<H", exe, pe + 20)[0] + 40 * i + 8)
-            uc.mem_write(self.base + va, exe[ro:ro + min(rs, vs)])
+        self.folder, self.own = os.path.dirname(real.replace("\\", os.sep)), {}          # own: the libraries that came with it
+        self.base, entry, self.stack, imports = self.load(real.replace("\\", os.sep))
         uc.mem_map(HEAP, HEAP_SIZE)
         uc.mem_map(STUBS, 0x100000)
         self.names, self.stubs = [], {}
@@ -111,16 +115,61 @@ class Process:
         self.stacks, self.slots, self.mapped, self.threads, self.stack_peak = [], 0, set(), [], {}
         self.handles, self.over, self.sock_error, self.sock_errors, self.statics = {}, False, 0, {}, {}
         self.qt = {"links": {}, "timers": {}, "props": {}, "told": [], "sources": [], "order": [], "tile": None, "notices": [], "access": -1}
-        at = self.base + imports
-        while self.u32(at + 12):
-            ilt, iat, k = self.base + (self.u32(at) or self.u32(at + 16)), self.base + self.u32(at + 16), 0
-            while self.u32(ilt + 4 * k):
-                n = self.cstr(self.base + self.u32(ilt + 4 * k) + 2)
-                self.w32(iat + 4 * k, self.alloc(64) if n.startswith("?staticMetaObject") else self.stub(n))
-                k += 1
-            at += 20
+        self.link(self.name, self.base, imports)
         uc.hook_add(UC_HOOK_CODE, self.called, begin=STUBS, end=STUBS + 0xFFFFF)
         self.threads.append(Thread(self, self.base + entry, (self.base, 0, self.text(cmdline), 5), "main"))
+
+    # ---- the loader
+    def load(self, path):
+        exe = open(path, "rb").read()
+        pe = struct.unpack_from("<I", exe, 0x3C)[0]
+        opt = pe + 24
+        entry, base, size, stack, imports = (struct.unpack_from("<I", exe, opt + o)[0] for o in (16, 28, 56, 72, 104))
+        self.uc.mem_map(base, (size + 0xFFF) & ~0xFFF)                      # nothing is moved: two in one place end in an error
+        self.uc.mem_write(base, exe[:opt + 224])                            # what the file begins with is there too
+        for i in range(struct.unpack_from("<H", exe, pe + 6)[0]):
+            vs, va, rs, ro = struct.unpack_from("<4I", exe, opt + struct.unpack_from("<H", exe, pe + 20)[0] + 40 * i + 8)
+            self.uc.mem_write(base + va, exe[ro:ro + min(rs, vs)])
+        return base, entry, stack, imports
+
+    def link(self, who, base, imports):
+        """fills in where the functions are that a program or library is linked to"""
+        at = base + imports
+        while imports and self.u32(at + 12):
+            ilt, iat, k = base + (self.u32(at) or self.u32(at + 16)), base + self.u32(at + 16), 0
+            dll = self.cstr(base + self.u32(at + 12))
+            has = self.library(who, dll)
+            while self.u32(ilt + 4 * k):
+                v = self.u32(ilt + 4 * k)
+                n = "#%d" % (v & 0xFFFF) if v >> 31 else self.cstr(base + v + 2)
+                if n not in has:
+                    raise NotStarted(127, "%s is not started: %s has no %s" % (who, dll, n))
+                self.w32(iat + 4 * k, has[n] if isinstance(has, dict) else self.alloc(64) if n.startswith("?staticMetaObject") else self.stub(n))
+                k += 1
+            at += 20
+
+    def library(self, who, dll):
+        """what a library has: {function: address} of one in the program's own folder, the names of one of the unit's"""
+        dll += "" if "." in dll else ".dll"
+        path = os.path.join(self.folder, dll)
+        if dll.lower() in self.own:
+            return self.own[dll.lower()]
+        if not os.path.isfile(path):
+            if dll.lower() not in self.unit.dlls:
+                raise NotStarted(126, "%s is not started: there is no %s" % (who, dll))
+            return self.unit.has[dll.lower()]
+        base, _, _, imports = self.load(path)
+        has = self.own[dll.lower()] = {}
+        at = base + self.u32(base + self.u32(base + 0x3C) + 24 + 96)
+        if at != base:
+            first, nf, nn, functions, names, numbers = struct.unpack("<6I", self.uc.mem_read(at + 16, 24))
+            to = [self.u32(base + functions + 4 * i) for i in range(nf)]
+            has.update({"#%d" % (first + i): base + a for i, a in enumerate(to) if a})
+            for i in range(nn):
+                a = to[struct.unpack("<H", self.uc.mem_read(base + numbers + 2 * i, 2))[0]]
+                has.update({self.cstr(base + self.u32(base + names + 4 * i)): base + a} if a else {})
+        self.link(dll, base, imports)
+        return has
 
     # ---- memory
     def u32(self, a):
@@ -275,6 +324,8 @@ def create_file(p, t):
         return p.unit.handle(p, "SYS1") if os.path.isfile(os.path.join(p.unit.root, "board")) else fail(t, 55, INVALID)
     write = p.arg(1) & 0x40000000
     path = p.unit.root + p.wstr(p.arg(0)) if write else real_path(p, p.arg(0))
+    if path.lower().startswith((p.unit.root + "\\Windows\\").lower()) and path.lower().endswith(".dll") and os.path.exists(path.replace("\\", os.sep)) and not os.path.getsize(path.replace("\\", os.sep)):
+        return fail(t, 5, INVALID)                                          # an empty one stands for a library in the ROM: it is seen, and cannot be read
     h = k32.CreateFileW(path, p.arg(1), p.arg(2), None, p.arg(4), p.arg(5), None)
     if h is None or h == wt.HANDLE(-1).value:
         return fail(t, last_error(), INVALID)
@@ -346,8 +397,29 @@ def close(p, t):
 
 
 def module_name(p, t):
-    p.uc.mem_write(p.arg(1), p.path.encode("utf-16le") + b"\0\0")
-    return len(p.path)
+    path = p.path
+    if p.arg(0):                                                            # a library of the unit: its Qt is where the apps' package is, if a test has made that
+        dll = p.unit.loaded.get(p.arg(0))
+        if not dll:
+            return fail(t, 6)
+        path = next((d + dll for d in ("\\SD2\\APL\\", "\\Windows\\") if os.path.isfile(p.unit.file(d + dll))), "\\Windows\\" + dll)
+    if len(path) >= p.arg(2):
+        return fail(t, 122)
+    p.uc.mem_write(p.arg(1), path.encode("utf-16le") + b"\0\0")
+    return len(path)
+
+
+def load_library(p, t):
+    name = p.wstr(p.arg(0))
+    dll = name.lower()
+    if dll not in p.unit.dlls:
+        p.unit.say(p, "the loader was asked for %s: there is none" % name)
+        return fail(t, 126)
+    h = 0x1234 + 4 * sorted(p.unit.dlls).index(dll)
+    p.unit.loaded[h] = dll
+    if dll in p.unit.strange:
+        p.unit.say(p, "THE LOADER RAN %s" % name)
+    return h
 
 
 def create_mutex(p, t):
@@ -404,7 +476,11 @@ def create_process(p, t):
     real = real_path(p, p.arg(0))
     if not os.path.isfile(real.replace("\\", os.sep)):
         return fail(t, 2)
-    q = p.unit.start(path, real, line)
+    try:
+        q = p.unit.start(path, real, line)
+    except NotStarted as e:
+        p.unit.say(p, str(e))
+        return fail(t, e.code)
     p.w32(p.arg(9), p.unit.handle(p, q), p.unit.handle(p, q.threads[0]), 7, 8)
     return 1
 
@@ -477,8 +553,10 @@ def end_process(p, t):
 
 
 def late_function(p, t):
+    if p.arg(1) < 0x10000:
+        raise Crash("a function asked for by its number: nobody has seen what a unit does then")
     name = p.wstr(p.arg(1))
-    return p.stub(name) if name in p.unit.known else fail(t, 127)
+    return p.stub(name) if name in p.unit.known and name in p.unit.has[p.unit.loaded[p.arg(0)]] else fail(t, 127)
 
 
 def device(p, t):
@@ -879,7 +957,7 @@ CALLS = {
     "GetFileAttributesW": lambda p, t: k32.GetFileAttributesW(real_path(p, p.arg(0))), "GetDiskFreeSpaceExW": lambda p, t: [p.w32(p.arg(i), 0, 1) for i in (1, 2, 3)] and 1,
     "CreateMutexW": create_mutex, "ReleaseMutex": release, "WaitForSingleObject": wait_one, "CreateThread": create_thread, "CreateProcessW": create_process, "TerminateProcess": end_process,
     "CreateFileMappingW": mapping, "MapViewOfFile": view, "GetSystemTime": system_time, "MultiByteToWideChar": to_wide, "WideCharToMultiByte": to_utf8, "wsprintfW": printf,
-    "LoadLibraryW": lambda p, t: 0x1234 if p.wstr(p.arg(0)).lower() in p.unit.dlls else fail(t, 126), "GetProcAddressW": late_function, "DeviceIoControl": device, "CeGenRandom": random_bytes, "KernelIoControl": restart,
+    "LoadLibraryW": load_library, "GetProcAddressW": late_function, "DeviceIoControl": device, "CeGenRandom": random_bytes, "KernelIoControl": restart,
     "WSAStartup": nothing, "WSAGetLastError": lambda p, t: p.sock_error, "socket": new_socket, "connect": connect, "bind": bind, "listen": lambda p, t: sock(p, p.arg(0)).listen(p.arg(1)), "accept": accept,
     "send": send, "recv": receive, "closesocket": close_socket, "select": select_, "ioctlsocket": nothing, "getsockopt": sock_option, "gethostbyname": by_name,
     "FwpmEngineOpen0": lambda p, t: p.w32(p.arg(4), 77), "FwpmEngineClose0": nothing, "FwpmSubLayerAdd0": nothing, "FwpmFilterAdd0": nothing,
@@ -902,12 +980,17 @@ class Unit:
         self.processes, self.current, self.objects, self.files, self.named, self.shared = [], None, {}, set(), {}, {}
         self.next, self.calls, self.log, self.registered, self.hosts, self.turns, self.t0 = 0x40000001, 0, [], [], set(), 0, time.monotonic() - 400
         self.layout, self.crash, self.slice = (8, 320, 748, 576, 8, 499, 3), None, None
-        self.known, self.dlls, part = set(), set(), None
-        for line in open(os.path.join(HERE, "ihu", "on-both-units.txt"), encoding="utf-8"):
-            if line.startswith("@dll"):
-                self.dlls.add(line.split()[1].lower())
-            elif line[0] not in "@#\n":
-                self.known.add(line.strip())
+        self.known, self.dlls, self.has, self.loaded, self.strange = set(), set(), {}, {}, set()       # strange: those that only a test has put there
+        for path in (os.path.join(HERE, "ihu", "on-both-units.txt"), os.path.join(self.root, "exports")):
+            for line in open(path, encoding="utf-8") if os.path.exists(path) else ():
+                if line.startswith("@dll"):
+                    dll = line.split()[1].lower()
+                    self.strange |= {dll} if path.endswith("exports") and dll not in self.dlls else set()
+                    self.dlls.add(dll)
+                    has = self.has.setdefault(dll, set())
+                elif line.strip() and not line.startswith("# "):            # "#5" is a function that has only a number
+                    self.known.add(line.strip())
+                    has.add(line.strip())
         threading.Thread(target=self.clock, daemon=True).start()
 
     def clock(self):
