@@ -31,9 +31,17 @@ The version that is replaced, by a download or from a stick, is kept in `\HDD3\h
   It counts every two seconds how many of the files are there, and opens the screen by itself when none is missing: the car may still be installing.
 * A new version is on trial until its screen has come up once and told the service so. When the app was opened three
   times without that, the service goes back by itself, 45 seconds after the third.
+* When the new *service* does not run at all, it cannot do that. So the service program of the version before is kept
+  beside its package. The screen's program starts that one, about 30 seconds after the third opening, if it has seen no
+  service in that time, and it puts its own version back (`view/main.cpp`).
 
-What this cannot help with is a version whose *service* does not run at all. Then a VBF has to go in through the unit's
-own software download. Tested on a PC only.
+An update goes in only if the version before could be kept: with a full storage it is refused, and nothing is changed. The
+`_update.vbf` that the unit's own download puts there is an exception: it goes in anyway, and `store.log` says so.
+
+What this cannot help with: a version that was put in by the unit's download over nothing (there is none before it), one
+whose screen's program does not start at all, and a Homebrew that was uninstalled. Then a VBF has to go in through the unit's
+own software download ([car-install.md](car-install.md#getting-homebrew-back)). Tested on a PC and on the emulated units only
+(`tests/arm_view.py`, `way_back`).
 
 ## What happens on the unit
 
@@ -89,7 +97,8 @@ Repositories, installed apps and their records are not touched: they live in
 `data`, the update replaces files in `app`.
 
 If power is lost in the middle, the marker is still there and the next start
-carries on. After three failed attempts to replace the service program the
+carries on. The installed manifest is written over in place, as the unit does not know an app without one. If the service
+program is the file that is missing, the screen's program starts the staged one, which puts itself there. After three failed attempts to replace the service program the
 download is discarded and the Store keeps running as it was.
 
 ## Going back to an older version

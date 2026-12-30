@@ -1,10 +1,82 @@
-"""Homebrew_rescue.vbf, for a unit that restarts again and again: its version letters and what is in it."""
+"""Homebrew_rescue.vbf, for a unit that restarts again and again: its version letters and what is in it. And the USB stick: does
+tools/usb-stick.py find what the car would stumble over."""
+import contextlib
 import importlib.util
+import io
 
 from harness import *
 
 sys.path.insert(0, APP)
 import build
+
+
+def stick(certs):
+    tool = os.path.join(APP, "tools", "usb-stick.py")
+    spec = importlib.util.spec_from_file_location("usb_stick", tool)
+    usb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(usb)
+    place, made = os.path.join(WORK, "stick"), os.path.join(WORK, "made")
+    os.makedirs(place)
+    pkg = store_package(os.path.join(WORK, "store"), __file__, store_version(), b"x", certs)
+    for kind in ([], ["--update"]):
+        subprocess.check_call([sys.executable, os.path.join(APP, "tools", "deploy-vbf.py"), "pack", pkg, made, "--sw-version", "ZX", "--app-version", "9"] + kind, **QUIET)
+    whole, update = (os.path.join(made, n) for n in sorted(os.listdir(made)))
+    rescue = os.path.join(WORK, "rescue", "Homebrew_rescue.vbf")
+
+    def tell(*args):
+        """what it says, and how it ends. The folder here is on this PC's disk, which is no FAT32, so it is told that it is"""
+        was, said, code = (sys.argv, usb.file_system), io.StringIO(), 0
+        sys.argv, usb.file_system = [tool, place] + list(args), lambda _: "fat32"
+        try:
+            with contextlib.redirect_stdout(said):
+                usb.main()
+        except SystemExit as e:
+            code = 1 if e.code else 0
+            said.write(str(e.code))
+        finally:
+            sys.argv, usb.file_system = was
+        return code, said.getvalue()
+    there = lambda n: os.path.join(place, n)
+    code, text = tell()
+    check("stick: an empty one is not ready", code == 1 and "no .vbf file" in text and "NOT READY" in text, text)
+    mac = b"\0\5\x16\7\0\2\0\0" + bytes(100)
+    name = os.path.basename(whole)
+    open(there("._" + name), "wb").write(mac)
+    open(there("._mine"), "wb").write(b"not made by a Mac")
+    open(there("holiday.jpg"), "wb").write(b"x")
+    code, text = tell(whole)
+    check("stick: the file is copied, byte for byte, and what a Mac left behind is gone", code == 0 and "READY. Eject" in text and file_hash(there(name)) == file_hash(whole) and
+          not os.path.exists(there("._" + name)), text)
+    check("stick: nothing else is deleted", sorted(os.listdir(place)) == sorted(["._mine", "holiday.jpg", name]), os.listdir(place))
+    check("stick: it says what the file is, and its letters", "for a car that does not have it" in text and "letters are ZX" in text, text)
+    open(there("._" + name), "wb").write(mac)
+    code, text = tell()
+    check("stick: only looked at, the Mac's file is named and left there", code == 1 and "made by a Mac" in text and os.path.exists(there("._" + name)), text)
+    os.remove(there("._" + name))
+    code, text = tell(update)
+    check("stick: two VBFs are one too many, and none is deleted", code == 1 and "2 .vbf files" in text and os.path.exists(there(name)), text)
+    os.remove(there(name))
+    check("stick: the update file is told from the full one", "only for a car that has Homebrew already" in tell()[1], tell()[1])
+    os.remove(there(os.path.basename(update)))
+    check("stick: and so is the rescue file", "only for a unit that keeps restarting" in tell(rescue)[1], tell()[1])
+    os.remove(there("Homebrew_rescue.vbf"))
+    data, wrong = open(whole, "rb").read(), []
+    for what, b in (("empty", b""), ("half", data[:len(data) // 2]), ("a byte short", data[:-1]), ("one bit", data[:-100] + bytes([data[-100] ^ 1]) + data[-99:]), ("a web page", b"<html>Not Found {}")):
+        path = os.path.join(WORK, "damaged.vbf")
+        open(path, "wb").write(b)
+        code, text = tell(path)
+        if code != 1 or "Download it again" not in text or os.path.exists(there("damaged.vbf")):
+            wrong.append((what, text))
+        open(there("damaged.vbf"), "wb").write(b)
+        code, text = tell()
+        if code != 1 or "Download it again" not in text:
+            wrong.append((what, "on the stick", text))
+        os.remove(there("damaged.vbf"))
+    check("stick: a damaged file is not copied, and found if it is there", not wrong, wrong)
+    shutil.copy(whole, place)
+    check("stick: one that is not FAT32 is named, one that is passes", "needs FAT32" in " ".join(usb.look(place, "exfat")[0]) and not usb.look(place, "msdos")[0] and not usb.look(place, "vfat")[0], usb.look(place, "exfat"))
+    check("stick: how a disk is formatted is a word, or nothing", isinstance(usb.file_system(place), str), usb.file_system(place))
+    check("stick: no stick there", subprocess.run([sys.executable, tool, place + "x"], capture_output=True).returncode == 1)
 
 
 def run(certs):
@@ -42,3 +114,4 @@ def run(certs):
     check("rescue: it holds the manifest and nothing else", re.findall(r"^ +\d+  (.+)$", told, re.M) == ["..\\Qt\\0x000000C1\\app\\ManifestFile.ini"], told)
     text = open(os.path.join(unit, STORE_APP, "ManifestFile.ini"), "rb").read().decode("utf-16")
     check("rescue: which names no service", "0x000000C1" in text and "ServiceProcessName" not in text, text[:300])
+    stick(certs)

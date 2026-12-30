@@ -279,6 +279,7 @@ def create_file(p, t):
     if h is None or h == wt.HANDLE(-1).value:
         return fail(t, last_error(), INVALID)
     p.unit.files.add(h)
+    p.handles[h] = 1
     return h
 
 
@@ -932,6 +933,7 @@ class Unit:
 
     def handle(self, p, o):
         self.objects[self.next] = o
+        p.handles[self.next] = 1
         self.next += 4
         return self.next - 4
 
@@ -1047,6 +1049,20 @@ class Unit:
         self.measure(p)
         for t in p.threads:
             t.done = True
+        for h in p.handles:                                                 # what it had open is closed with it: its files, its mutex
+            o = self.objects.pop(h, None)
+            if h in self.files:
+                self.files.discard(h)
+                k32.CloseHandle(h)
+            elif isinstance(o, socket.socket):
+                o.close()
+            elif isinstance(o, tuple) and o[0] == "find":
+                k32.FindClose(o[1])
+
+    def end(self, p):
+        """it is ended from outside, wherever it is"""
+        p.over = True
+        self.gone(p)
 
     def measure(self, p):
         for t in p.threads:

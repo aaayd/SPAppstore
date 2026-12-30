@@ -60,12 +60,12 @@ DWORD helper(void *)
   wsprintfW(path, L"%sdata\\background", g_base);     /* or for updates without the screen (core/store/background.c) */
   by_unit = by_unit || ihu_file_exists(path);
   if (by_unit) { logs_to_stick(true); Sleep(6000); }
-  wsprintfW(path, L"%sapp\\SPAppstoreService.exe", g_base);
-  ihu_log(L"[store] service start: %d", (int)ihu_spawn(path, 0));
+  service_start();
   if (!by_unit) logs_to_stick(true);
   /* every ten seconds for two minutes, and again for two minutes whenever a stick is plugged in later */
   bool there = false;
   for (int left = 12; ; Sleep(10000)) {
+    trial_look();
     if (left > 0) { there = logs_to_stick(false); left--; continue; }
     bool now = stick_there();
     if (now && !there) left = 12;

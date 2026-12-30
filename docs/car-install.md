@@ -90,7 +90,8 @@ those instructions. The A15 runs the same programs.
 
 ## A unit that keeps restarting
 
-**Not tried in a car yet.** [`Homebrew_rescue.vbf`](https://github.com/aaayd/SPAppstore/releases/latest/download/Homebrew_rescue.vbf)
+**One owner of a 3.0 reports that it ended the restarts**, after several tries to be quick enough
+([#36](https://github.com/aaayd/SPAppstore/issues/36)); nothing more is known from cars. [`Homebrew_rescue.vbf`](https://github.com/aaayd/SPAppstore/releases/latest/download/Homebrew_rescue.vbf)
 (`build.py rescue <XX>`, 2.5 kB) goes in the same way Homebrew did. It is
 one file, a manifest that names no service, so the unit has nothing of Homebrew to start by itself. It deletes nothing, and the
 programs stay as they are: opening Homebrew can still make the unit restart once.
@@ -100,6 +101,9 @@ programs stay as they are: opening Homebrew can still make the unit restart once
 3. Leave the stick in, lock the car, wait 5 minutes.
 4. Start the car. When the unit stays on, it worked. Do not open Homebrew: it is still the version that crashes.
 5. Whether a later version runs on a 3.0 or 3.1 is not known yet. To try one, put `Homebrew_v<version>.vbf` in the same way.
+
+It takes only Homebrew's own service out of the start. If another app's service makes the unit restart, it does not help. Once the unit stays on
+and Homebrew opens, [the recovery stick](background.md#the-recovery-stick) stops the services of all apps that Homebrew installed.
 
 It can only work if the offer comes before the next restart. If it does not: **Settings, System, Factory reset**, if the unit
 stays up long enough for it. That erases personal data, and it is not known whether it removes `\HDD3\Qt`. After that it is a
@@ -113,6 +117,23 @@ tried in a car with these files). Each release page names the letters of its Hom
 * Take the rescue file from the page of the build that is in the car. If that build is older than `DH`, or you do not know its
   letters, take the one of the latest release. A beta built after that release has higher letters: for it take the beta's own.
 * If the unit then refuses the normal file (`Homebrew_v<version>.vbf`) of the same build, whose letters are lower, it takes that of a later build.
+
+## Getting Homebrew back
+
+When it was uninstalled by mistake, or does not open any more. This goes by the reports of owners ([#31](https://github.com/aaayd/SPAppstore/issues/31)).
+
+1. If it still opens: the "i", **Versions**, goes back to the version before. If only its screen fails, open it three times and leave it open
+   for two minutes each time ([updating.md](updating.md#when-the-new-version-does-not-work)).
+2. Otherwise take the full file, `Homebrew_v<version>.vbf`, of a **newer** version than the last one you put in from a stick. The car
+   refuses that very one, also after Homebrew was uninstalled. If there is no newer release yet, take that of a newer beta from the
+   [list of releases](https://github.com/aaayd/SPAppstore/releases). Updates made inside the app do not count: the car does not notice those.
+3. Put it in as [the first time](../README.md#install), and do not open Homebrew before: one that runs cannot be written over.
+
+**What comes back.** The settings and the repositories are still there if Homebrew only did not work. Uninstalling deletes both. The apps stay on
+the unit either way, but after an uninstall Homebrew does not know them as its own any more, and leaves them alone.
+
+**A stick to keep.** There is none that brings Homebrew back in every case, as it has to have later letters than what the car had last.
+The rescue file of a build has later ones than its Homebrew, so that can be kept, for [restarts](#a-unit-that-keeps-restarting).
 
 ## Version letters — the thing that bites you
 
@@ -185,12 +206,11 @@ python build.py car BH          # BH = new, higher-than-last version letters
 
 That produces `build/car/Homebrew_v1.0.0.vbf`.
 
-Copy that file to the root of a FAT32 USB stick, and take older VBFs off it. Nothing else
+Copy that file to the root of a FAT32 USB stick, and take older VBFs off it.
+`python tools/usb-stick.py <stick> <file>` copies it, reads it back, deletes a Mac's `._` files and says what else is wrong. Nothing else
 needs to be there; leftover `SPAppstore-*.log` files from a previous run are the
 unit's logs (see below) — move them off and keep them, don't ship them back.
-A PowerShell one-liner that copies and then verifies each file's SHA-256 against
-`build/car` is the safe way; a half-written VBF fails the unit's CRC and wastes
-a trip to the car.
+A half-written VBF fails the unit's CRC and wastes a trip to the car.
 
 On the unit: insert the stick, open the software-download / installation screen,
 and let it install. Expect one prompt. After it finishes, the app

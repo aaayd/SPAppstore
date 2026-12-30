@@ -7,6 +7,10 @@ inline void *operator new(unsigned int, void *p) { return p; }
 
 extern const QMetaObject *const qobject_meta_import __asm__("__imp_?staticMetaObject@QObject@@2UQMetaObject@@B");
 
+/* main.cpp */
+void service_start();
+void trial_look();                                   /* every ten seconds: does a new version's service run */
+
 /* shell.cpp */
 class StoreShell;
 StoreShell *shell_start(QQuickView *view);           /* before the QML is loaded */

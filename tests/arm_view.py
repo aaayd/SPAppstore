@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """The screen's program and the emulated unit itself (tests/arm_unit.py), on an IHU 3.0 and an IHU 3.2.
 
-  python tests/arm_view.py [3.0] [3.2] [faults]    after python build.py package; about half a minute. Needs: pip install unicorn==2.1.4
+  python tests/arm_view.py [3.0] [3.2] [faults]    after python build.py package; about a minute. Needs: pip install unicorn==2.1.4
 
 What the unit's HMI does to the program is played here: it is opened, moved, collapsed and opened again. The QML itself is
 not run: for that there are tests/screen.py and the list in ihu/on-both-units.txt (tests/names.py).
 The last checks plant faults into small programs, to see that the emulator does find them."""
 import contextlib
 import io
+import json
 import os
 import shutil
 import struct
@@ -20,7 +21,7 @@ import time
 import urllib.request
 
 import arm_unit
-from arm_unit import HERE, Crash, Unit
+from arm_unit import HERE, Crash, Unit, Wait
 
 results, ports = [], [48900 + os.getpid() % 40 * 20]
 
@@ -201,6 +202,121 @@ def screen(ihu, folder):
     check("IHU %s: where no log can be written it still opens" % ihu, main.inside == "exec" and says(u, "listening on"), u.log[-4:])
 
 
+
+def small_program(folder, name, body):
+    """a program for the unit, made like the real ones"""
+    sys.path.insert(0, os.path.join(HERE, "ihu"))
+    import toolchain
+    src = os.path.join(folder, name + ".c")
+    open(src, "w").write(body)
+    sdk = os.path.join(HERE, "ihu", "openihu")
+    tc = toolchain.Ihu(sdk, os.path.join(folder, "out"))
+    tc.imports("coredll", [os.path.join(sdk, "spec", "coredll.spec"), os.path.join(HERE, "ihu", "coredll_store.spec")])
+    subprocess.check_call(tc.cc + tc.cflags + ["-w", "-c", src, "-o", src + ".o"])
+    return tc.link(name + ".exe", [src + ".o"], ["coredll"])
+
+
+def ends_at_once(exe):
+    """the same program, but it is over with its first instruction. Made without the compiler, which not every check on GitHub has"""
+    b = bytearray(exe)
+    pe = struct.unpack_from("<I", b, 60)[0]
+    entry = struct.unpack_from("<I", b, pe + 24 + 16)[0]
+    for i in range(struct.unpack_from("<H", b, pe + 6)[0]):
+        size, va, _, off = struct.unpack_from("<4I", b, pe + 24 + struct.unpack_from("<H", b, pe + 20)[0] + 40 * i + 8)
+        if va <= entry < va + size:
+            at = off + (entry & ~1) - va
+            b[at:at + 8] = struct.pack("<2H", 0x2001, 0x4770) + b[at + 4:at + 8] if entry & 1 else struct.pack("<2I", 0xE3A00001, 0xE12FFF1E)      # return 1
+            return bytes(b)
+    raise ValueError("no entry point")
+
+
+def way_back(ihu, folder):
+    """a new version of Homebrew whose service does not run: the version before comes back"""
+    says = lambda u, t: any(t in line for line in u.log)
+    read = lambda p: open(p, "rb").read() if os.path.isfile(p) else b""
+    pkg = os.path.join(HERE, "build", "pkg")
+    mine, service = read(os.path.join(pkg, "ManifestFile.ini")), read(os.path.join(pkg, "SPAppstoreService.exe"))
+    ends = ends_at_once(service)
+    now = int(mine.decode("utf-16").split("ApplicationVersion")[1].split("=")[1].split()[0])
+    later = mine.decode("utf-16").replace("= %d\n" % now, "= %d\n" % (now + 1000)).rstrip("\n").encode("utf-16")      # one character shorter, too
+
+    def newer(u, program):
+        """as Homebrew_v<version>_update.vbf leaves it"""
+        app = u.file("\\HDD3\\Qt\\0x000000C1\\app")
+        shutil.copytree(pkg, app, dirs_exist_ok=True)
+        stage = u.file("\\HDD3\\Qt\\0x000000C1\\data\\update")
+        shutil.copytree(pkg, os.path.join(stage, "app"))
+        for name, data in (("ManifestFile.ini", later), ("SPAppstoreService.exe", program), ("qml/main.qml", b"// the new screen")):
+            open(os.path.join(stage, "app", *name.split("/")), "wb").write(data)
+        open(os.path.join(stage, "ready"), "w").write("9.9")
+        return app
+
+    def opened(u, seconds, until):
+        for p in list(u.processes):
+            u.end(p)
+        v = u.open_store()
+        u.run(seconds, until=until)
+        return v
+    was, Wait.fast = Wait.fast, 10
+    try:
+        u = unit(ihu, folder)
+        app = newer(u, ends)
+        data, kept = os.path.join(os.path.dirname(app), "data"), u.file("\\HDD3\\homebrew\\Store\\previous")
+        program, manifest, screen_ = (os.path.join(app, *n.split("/")) for n in ("SPAppstoreService.exe", "ManifestFile.ini", "qml/main.qml"))
+        away = []                                       # every time that the unit would find no manifest
+        def watch(name):
+            real = getattr(arm_unit.k32, name)
+            def f(*a):
+                r = real(*a)
+                if os.path.isfile(os.path.join(u.root, "HDD3", "Qt", "0x000000C1", "app", "cacert.pem")) and not os.path.isfile(manifest):
+                    away.append((name, a[0]))
+                return r
+            setattr(arm_unit.k32, name, f)
+            return lambda: setattr(arm_unit.k32, name, real)
+        back = [watch(n) for n in ("DeleteFileW", "MoveFileW")]
+        try:
+            opened(u, 60, lambda: read(program) == ends and len(u.processes) == 1)
+        finally:
+            for f in back:
+                f()
+        check("IHU %s: an update that came by the unit's own download goes in" % ihu, read(program) == ends and read(screen_) == b"// the new screen", u.log[-6:])
+        check("IHU %s: the manifest is never away meanwhile, not even for a moment" % ihu, read(manifest).startswith(later) and away == [], away)
+        there = os.path.isfile(os.path.join(kept, "0x000000C1.json")) and json.load(open(os.path.join(kept, "0x000000C1.json")))["versionCode"]
+        check("IHU %s: the version before is kept first, with its service" % ihu, there == now and read(os.path.join(kept, "SPAppstoreService.exe")) == service, there)
+        for i in (1, 2):
+            opened(u, 6, lambda: False)
+        check("IHU %s: its service does not run. Opened twice, nothing happens yet" % ihu, not says(u, "going back") and read(program) == ends, u.log[-6:])
+        opened(u, 60, lambda: read(program) == service and says(u, "listening on") and not os.path.exists(os.path.join(data, "trial")))
+        check("IHU %s: the third time the version before comes back, and runs" % ihu, says(u, "does not run: going back to the version before: 1") and read(program) == service and
+              read(screen_) == read(os.path.join(pkg, "qml", "main.qml")) and read(manifest).startswith(mine.rstrip(b"\n\0")), u.log[-12:])
+        u.run(20, until=lambda: not os.path.exists(os.path.join(data, "update")))
+        check("IHU %s: nothing of it is left to do" % ihu, not os.path.exists(os.path.join(data, "trial")) and not os.path.exists(os.path.join(data, "update")), os.listdir(data))
+
+        u = unit(ihu, folder)                           # a new version that runs, but whose screen has not come up yet
+        app = newer(u, service)
+        opened(u, 60, lambda: says(u, "listening on"))
+        for n in ("trial", "trial-opens"):
+            open(os.path.join(os.path.dirname(app), "data", n), "w").write("11" if "-" in n else "%d" % now)
+        at = len(u.log)
+        opened(u, 60, lambda: any("going back" in x for x in u.log[at:]))      # on a busy PC it takes longer
+        check("IHU %s: where the service runs it goes back by itself, and the kept one is not started" % ihu,
+              any("never came up: going back" in x for x in u.log[at:]) and not says(u, "the service does not run"), u.log[at:][-6:])
+
+        u = unit(ihu, folder)                           # the power went after the old service was deleted, before the new one had its name
+        app = newer(u, service)
+        program = os.path.join(app, "SPAppstoreService.exe")
+        open(program, "w").close()
+        real = arm_unit.CALLS["CreateProcessW"]
+        arm_unit.CALLS["CreateProcessW"] = lambda p, t: arm_unit.fail(t, 193) if p.wstr(p.arg(0)).lower().endswith("\\app\\spappstoreservice.exe") and os.path.getsize(p.unit.file(p.wstr(p.arg(0)))) == 0 else real(p, t)
+        try:
+            opened(u, 60, lambda: says(u, "listening on"))
+        finally:
+            arm_unit.CALLS["CreateProcessW"] = real
+        check("IHU %s: a service that cannot be started while an update waits: the staged one puts itself into place" % ihu, read(program) == service and says(u, "listening on"), u.log[-6:])
+    finally:
+        Wait.fast = was
+
+
 FAULTS = (                                       # what is done, what the report has to say
     ("a write past the end of its memory", "past the end of", "p = LocalAlloc(0x40, 10); p[10 + zero] = 1; LocalFree(p);"),
     ("a write into memory given back", "after it was given back", "p = LocalAlloc(0x40, 10); LocalFree(p); p[3 + zero] = 1;"),
@@ -214,10 +330,7 @@ FAULTS = (                                       # what is done, what the report
 
 def faults(folder):
     """a program made like the real ones, which does what its command line says"""
-    sys.path.insert(0, os.path.join(HERE, "ihu"))
-    import toolchain
-    src = os.path.join(folder, "faults.c")
-    open(src, "w").write("""#include <ihu/ihu.h>
+    exe = small_program(folder, "faults", """#include <ihu/ihu.h>
 volatile int zero;
 __attribute__((noinline)) int deep(int n) { volatile char a[512]; a[n & 511] = 1; return n ? deep(n - 1) + a[1] : 0; }
 int ihu_main(void)
@@ -225,11 +338,6 @@ int ihu_main(void)
   volatile char *q; char *p; HANDLE h; (void)q; (void)p; (void)h;
   switch (ihu_cmdline[0] - '0') {
 """ + "".join("  case %d: { %s } break;\n" % (i, code) for i, (_, _, code) in enumerate(FAULTS)) + "  }\n  return 0;\n}\n")
-    sdk = os.path.join(HERE, "ihu", "openihu")
-    tc = toolchain.Ihu(sdk, os.path.join(folder, "out"))
-    tc.imports("coredll", [os.path.join(sdk, "spec", "coredll.spec"), os.path.join(HERE, "ihu", "coredll_store.spec")])
-    subprocess.check_call(tc.cc + tc.cflags + ["-w", "-c", src, "-o", src + ".o"])
-    exe = tc.link("faults.exe", [src + ".o"], ["coredll"])
     b = open(exe, "rb").read()                                              # the toolchain would refuse the instruction, so it comes in afterwards
     mark = struct.pack("<4H", 0x23A5, 0x235A, 0xF3AF, 0x8000)
     assert b.count(mark) == 1
@@ -257,6 +365,7 @@ if __name__ == "__main__":
                 continue
             try:
                 screen(ihu, tmp)
+                way_back(ihu, tmp)
             except Crash as e:
                 check("IHU %s: no crash" % ihu, False, e)
     print("%d of %d checks passed" % (sum(results), len(results)))

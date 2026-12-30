@@ -58,7 +58,7 @@ view/           main.cpp, shell.cpp (the HMI), network.cpp (the network permit),
 qml/            Store.qml (state and requests) and one file for each part of the screen
 ihu/            the unit's compiler set-up, import lists and manifest
 ihu/openihu/    the few files of the OpenIHU SDK that the build needs
-tools/          repo-tool.py (for repository makers), translations.py (what is not translated), deploy-vbf.py, preview.py (the Store in a window on a PC)
+tools/          repo-tool.py (for repository makers), usb-stick.py (is a stick ready for the car), translations.py (what is not translated), deploy-vbf.py, preview.py (the Store in a window on a PC)
 tests/          selftest.py and its parts, screen.py; arm_unit.py, arm_view.py, names.py, emulate.py for the unit's programs
 ```
 

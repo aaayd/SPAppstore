@@ -23,10 +23,11 @@ static int g_permit;
 
 static volatile int g_first;                          /* the look at how the last start ended is done */
 static int g_unit_started;                            /* by the unit, not by the Store itself */
+static int g_back;                                    /* this is the kept service of the version before (store/previous.c) */
 
 static void say_start(int installer)
 {
-  pl_log("SPAppstore service " ST_VERSION " build " ST_BUILD " starting%s; app folder %s", installer ? " as the update installer" : g_unit_started ? " (by the unit)" : " (by the Store)", g_st.app_dir);
+  pl_log("SPAppstore service " ST_VERSION " build " ST_BUILD " starting%s; app folder %s", installer ? " as the update installer" : g_back ? " to put this version back" : g_unit_started ? " (by the unit)" : " (by the Store)", g_st.app_dir);
 }
 
 /* 1: open. Another service that has the file has the shared log too, so this one leaves both alone */
@@ -52,6 +53,7 @@ static int start(const char *root, const char *app_dir, u16 port, int installer)
   g_st.quick = g_quick;
   g_st.any_cpu = g_any_cpu;
   g_st.unit_started = g_unit_started;
+  g_st.back = g_back;
   st_copy(g_st.app_dir, sizeof g_st.app_dir, app_dir);
   for (i = 0; app_dir[i]; i++) if (app_dir[i] == '\\') last = i;     /* ...\0x000000C1\app -> ...\0x000000C1\data */
   st_copy(g_st.data_dir, last + 1 < sizeof g_st.data_dir ? last + 1 : sizeof g_st.data_dir, app_dir);
@@ -79,7 +81,7 @@ static int start(const char *root, const char *app_dir, u16 port, int installer)
   background_first();                                 /* before anything that could go wrong again */
   g_first = 1;
   arbiter_restore();
-  if (update_on_start()) return 1;
+  if (!g_st.back && update_on_start()) return 1;
 
   st_fmt(path, sizeof path, "%s\\cacert.pem", g_st.app_dir);
   g_st.roots = http_load_roots(path);
@@ -98,6 +100,7 @@ static int start(const char *root, const char *app_dir, u16 port, int installer)
   allow_init();
   store_init();
   store_finish_update();
+  if (g_st.back && previous_start(ST_STORE_ID)) pl_log("there is nothing to go back to");
   api_serve(port);
   background_end();
   if (g_st.relaunch) update_relaunch();
@@ -125,6 +128,7 @@ static DWORD serve(void *arg)
 int ihu_main(void)
 {
   static const char STAGED[] = "\\data\\update\\app";    /* started from there, this is the update installer */
+  static const char KEPT[] = "\\Store\\previous";         /* and from there, the service of the version before */
   wchar_t w[260];
   char dir[300];
   int n = (int)GetModuleFileNameW(0, w, 260), i, installer = 0;
@@ -139,6 +143,7 @@ int ihu_main(void)
     dir[len - (sizeof STAGED - 1)] = 0;
     st_cat(dir, sizeof dir, "\\app");
   }
+  if (len > sizeof KEPT - 1 && st_ieq(dir + len - (sizeof KEPT - 1), KEPT)) { g_back = 1; dir[0] = 0; }
   st_copy(g_run.dir, sizeof g_run.dir, dir[0] ? dir : "\\HDD3\\Qt\\0x000000C1\\app");
   g_run.installer = installer;
   {

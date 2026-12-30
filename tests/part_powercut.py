@@ -1,6 +1,7 @@
 """The power goes while one of the Store's own files is written (pl_write_all): the old one is deleted, and the new one still has its
 name for the time being. It is complete then, so the next start has to use it. The same for an app that is being replaced: the version before is in the work
-folder then. And the connection goes in the middle of a download, which goes on from there."""
+folder then. And the connection goes in the middle of a download, which goes on from there.
+And a new version of Homebrew itself, which goes in only if there is a way back."""
 from harness import *
 
 ID = 0x51
@@ -126,5 +127,33 @@ def run(certs):
             asked = [x[3] for x in Handler.log[at:] if x[2].endswith(name)]        # also by who looks for the app's picture, at the same time
             check("download: it breaks off and goes on, with a server that sends %s" % ("the rest only" if status == 206 else "everything again"), s["job"]["error"] == "" and broke() == before + 1 and
                   status in asked[asked.index(200) + 1:] and tree_hash(os.path.join(root, "HDD3", "Qt", "0x%08X" % pid, "app")) == tree_hash(folder), (s["job"], asked, before, broke()))
+
+        # --- a new Homebrew that could not be gone back from
+        stop()
+        upd, own = os.path.join(WORK, "update-repo"), os.path.join(APP, "build", "pkg", "SPAppstoreService.exe") if UNIT else SVC
+        subprocess.check_call(REPO_TOOL + ["init", upd, "--name", "SPAppstore updates"], **QUIET)
+        subprocess.check_call(REPO_TOOL + ["add", upd, store_package(os.path.join(WORK, "store-next"), own, store_version() + 1000, b"NEW", certs), "--version", "9"], **QUIET)
+        serve_repo(upd, UPDATE_PORT, certs)
+        shutil.copytree(store_package(os.path.join(WORK, "store-now"), own, store_version(), b"now", certs), app, dirs_exist_ok=True)
+        kept = os.path.join(root, "HDD3", "homebrew", "Store", "previous")
+        shutil.rmtree(kept, ignore_errors=True)
+        os.makedirs(os.path.dirname(kept), exist_ok=True)
+        open(kept, "w").close()                                      # in the way, as a full disk would be
+        svc = start_service(root)
+        state()
+        whole = tree_hash(app)
+        s = job("/api/refresh")
+        there = s["update"]["available"]
+        api("/api/selfupdate", post=True)
+        for _ in range(300):                                         # if it did go in, the service ends or is another one
+            time.sleep(0.1)
+            try:
+                s = api("/api/state")
+            except OSError:
+                break
+            if not s["job"]["running"]:
+                break
+        check("no way back: an update of Homebrew does not go in when the version before cannot be kept", there and "could not be kept" in s["job"]["error"] and tree_hash(app) == whole and
+              not os.path.exists(f("update")), (s["update"], s["job"]))
     finally:
         stop()

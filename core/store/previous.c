@@ -6,7 +6,10 @@
  *
  * An update of the Store itself is on trial until its screen has shown the service's answers once. The screen's program
  * counts how often it was opened in the meantime (view/main.cpp). At the third time without that, the service goes
- * back to the kept version by itself: a Store with a broken screen could not be told to. */
+ * back to the kept version by itself: a Store with a broken screen could not be told to.
+ * A new service that does not run at all cannot do that. So the service program of the version before is kept beside the zip.
+ * The screen's program starts that one from there when no service is seen after the third time (view/main.cpp), and it
+ * puts its own version back (g_st.back). */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "store/store.h"
@@ -21,6 +24,16 @@ static int g_trial;
 static u32 g_opens, g_since;
 
 static void ppath(char *out, u32 cap, u32 id, const char *ext) { st_fmt(out, cap, DIR "\\0x%08X.%s", id, ext); }
+
+static int keep_program(void)                         /* the installed service, to be started from here */
+{
+  char from[300], ha[65], hb[65];
+  st_fmt(from, sizeof from, "%s\\" ST_SVC_EXE, g_st.app_dir);
+  if (pl_copy(from, DIR "\\" ST_SVC_EXE)) return -1;
+  sha256_hex_file(from, ha);
+  sha256_hex_file(DIR "\\" ST_SVC_EXE, hb);
+  return ha[0] && st_eq(ha, hb) ? 0 : -1;
+}
 
 static void changed(u32 id)                           /* the state looks again */
 {
@@ -63,7 +76,7 @@ int previous_commit(u32 id, const char *name, const char *version, u32 code, con
   sb_str(&b, ",\"version\":"); sb_json(&b, version);
   sb_str(&b, ",\"repo\":"); sb_json(&b, repo);
   sb_str(&b, "}");
-  rc = b.failed || pl_rename(fresh, zip) || pl_write_all(about, b.p, b.len) ? -1 : 0;
+  rc = b.failed || pl_rename(fresh, zip) || (id == ST_STORE_ID && keep_program()) || pl_write_all(about, b.p, b.len) ? -1 : 0;
   sb_free(&b);
   if (rc) previous_drop(id);
   changed(id);
@@ -75,6 +88,7 @@ void previous_drop(u32 id)
   char path[300];
   ppath(path, sizeof path, id, "json"); pl_delete(path);
   ppath(path, sizeof path, id, "zip"); pl_delete(path);
+  if (id == ST_STORE_ID) pl_delete(DIR "\\" ST_SVC_EXE);
   previous_unpack(id);
   changed(id);
 }
@@ -169,7 +183,9 @@ void trial_load(void)                                 /* at the start of the ser
 {
   char path[300], *text;
   u32 code = 0;
-  st_app *a = pl_alloc(sizeof *a);
+  st_app *a;
+  if (g_st.back) return;                              /* it is not this version that is on trial */
+  a = pl_alloc(sizeof *a);
   data_path(path, sizeof path, "trial");
   text = pl_read_all(path, &code, 16);
   if (!text || !st_parse_u32(text, &code) || code != ST_VERSION_CODE) trial_end();
