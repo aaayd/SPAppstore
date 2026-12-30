@@ -66,6 +66,9 @@ void pl_car(int *code, int *year);                    /* the car's settings, as 
 int year_of(char c);
 int pl_notify_install(int type, const char *id, const char *path);   /* IPI_QtArbiter::NotifyInstall: 0 update, 1 install, 2 uninstall; 0 = taken */
 int pl_open_app(const char *id);                      /* IPI_QtArbiter::RequestActivateQtApplication; 0 = taken */
+int pl_library_folder(char *out, u32 cap);            /* where the unit has its Qt; 0 ok */
+int pl_library_has(const char *library, const char *function);         /* 1 or 0, asked only of those this service is linked to; -1: cannot be told */
+int pl_library_loads(const char *library);            /* asks the unit's loader. 0: there is none of that name; else there is, and it was loaded, or it is not known */
 typedef void (*pl_program_fn)(void *ctx, const char *name);
 int pl_programs(pl_program_fn fn, void *ctx);         /* the file name of each program that runs; 0, or -1: not to be had */
 u32 pl_uptime(void);                                  /* ms since the unit started */

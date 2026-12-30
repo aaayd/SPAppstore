@@ -779,6 +779,12 @@
   "Nothing was removed.": "Ничего не удалено.",
   "This app is not listed any more.": "Этого приложения больше нет в списке.",
   "It is not on its way any more.": "Его больше нет в очереди.",
-  "It is downloaded, and being installed already.": "Оно загружено и уже устанавливается."
+  "It is downloaded, and being installed already.": "Оно загружено и уже устанавливается.",
+  "%1 starts with the unit, and this IHU's processor cannot run it (%2).": "%1 запускается вместе с устройством, а процессор этого IHU не может его выполнить (%2).",
+  "%1 starts with the unit, but the library %2 is missing.": "%1 запускается вместе с устройством, но не хватает библиотеки %2.",
+  "%1 starts with the unit, but function number %2 of %3 is missing.": "%1 запускается вместе с устройством, но не хватает функции номер %2 из %3.",
+  "%1 starts with the unit, but %2 is missing.": "%1 запускается вместе с устройством, но не хватает: %2.",
+  "Something is missing that a service of this app needs, which starts with the unit.": "Не хватает того, что нужно службе этого приложения, которая запускается вместе с устройством.",
+  "The unit could then restart again and again.": "Тогда устройство могло бы перезагружаться снова и снова."
  }
 }

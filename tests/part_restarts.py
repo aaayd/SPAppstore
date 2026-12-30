@@ -4,6 +4,7 @@ several times in a row. That a unit restarts when such a service ends in a fault
 import contextlib
 import io
 from harness import *
+import restarts_needs
 
 if UNIT:
     import arm_unit
@@ -127,3 +128,6 @@ def run(certs):
               (s["apps"], s["background"]))
     finally:
         svc.terminate(); svc.wait()
+
+    # ---- services that end before their first line
+    restarts_needs.run(certs, repo)
