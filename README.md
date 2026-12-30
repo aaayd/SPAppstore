@@ -22,14 +22,29 @@ repositories, then install, update and remove apps from the centre display.
 
 You need a USB stick formatted as **FAT32**.
 
-1. Download `Homebrew_v<version>.vbf` from the [latest release](../../releases/latest). The one that ends in `_update.vbf` is
-   for cars that have Homebrew already.
-2. Copy it to the **root** of the USB stick, not into a folder. Remove any other `.vbf` files from the stick.
+1. Download `Homebrew_v<version>.vbf` from the [latest release](../../releases/latest). Not the one that ends in `_update.vbf`, which is
+   for cars that have Homebrew already, and not `Homebrew_rescue.vbf`.
+2. Copy it to the **root** of the USB stick, not into a folder. Remove any other `.vbf` files from the stick. **On a Mac**, also delete the
+   hidden file that starts with `._`: the car takes it for a broken file. [How](docs/car-install.md#hidden-_-file-that-fails-the-install-with-newer-version-has-been-installed-error)
 3. Plug the stick into the car.
 4. The car offers a **Gracenote** update. That is this app: install it.
 5. When it has finished installing, leave the USB stick in, lock the car and leave it for **4-5 minutes**.
 6. Unlock the car and turn it back on. Check that **Homebrew** is among your apps.
 7. Once you see it there, you can take out the USB stick.
+
+With Python and a copy of this project, `python tools/usb-stick.py <stick> <file>` does step 2 and says whether the stick is ready.
+
+**A tip:** put `Homebrew_rescue.vbf` of the same release on a second stick and keep it. If the unit ever keeps restarting, there is little time.
+
+### If something goes wrong
+
+| | |
+|---|---|
+| The icon is not there | Look through the whole list of apps, wait ten minutes, and move one of the icons. For one owner it came after installing one of Volvo's own apps. **Do not uninstall Homebrew because of it** |
+| *"Already installed"* or *"a newer version is installed"* | A hidden `._` file on the stick, or it is the version the car was given last: it does not take that a second time, also after Homebrew was uninstalled |
+| Homebrew was uninstalled, or does not open any more | [Getting Homebrew back](docs/car-install.md#getting-homebrew-back) |
+| An update does not work | Open Homebrew three times and leave it open for two minutes each time: it goes back to the version before by itself |
+| The unit keeps restarting | [A unit that keeps restarting](docs/car-install.md#a-unit-that-keeps-restarting) |
 
 After that, Homebrew can install `.vbf` files from a USB stick by itself, its own updates included, in seconds and without
 the steps above: open **Repositories** and press **Install from USB**. The version it replaces is kept, so you can go back.
