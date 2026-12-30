@@ -8,6 +8,8 @@ def run(certs):
     ours, own, kept = os.path.join(app, "qml", "lang"), os.path.join(data, "lang"), os.path.join(data, "language")
     shutil.copytree(os.path.join(APP, "qml", "lang"), ours)
     real = json.load(open(os.path.join(ours, "pl.json"), encoding="utf-8"))
+    bundled = {"de": "Deutsch", "es": "Español", "fr": "Français", "ja": "日本語", "nl": "Nederlands", "pl": "Polski",
+               "ru": "Русский", "sv": "Svenska", "tr": "Türkçe", "zh-Hans": "简体中文", "zh-Hant": "繁體中文"}
     running = []
 
     def begin():
@@ -54,12 +56,12 @@ def run(certs):
         end()
 
         os.makedirs(own)
-        for name, text in (("pl", '{"name": "Mine", "words": {"Apps": "Moje"}}'), ("eo", '{"name": "Esperanto", "words": {}}'), ("en", '{"name": "Other", "words": {}}'), ("fr", '{"name": "Fran'), ("it", '{"name": "Italiano"}'), ("es", ""), ("much-too-long-a-name", '{"name": "Long", "words": {}}'), ("n0", '{"name": "Digit", "words": {}}')):
+        for name, text in (("pl", '{"name": "Mine", "words": {"Apps": "Moje"}}'), ("eo", '{"name": "Esperanto", "words": {}}'), ("en", '{"name": "Other", "words": {}}'), ("xx", '{"name": "Fran'), ("it", '{"name": "Italiano"}'), ("zz", ""), ("much-too-long-a-name", '{"name": "Long", "words": {}}'), ("n0", '{"name": "Digit", "words": {}}')):
             open(os.path.join(own, name + ".json"), "w").write(text)
         now, there = begin()
         check("language: the user's own file goes before ours, and files that are none are left out", there == dict(bundled, pl="Mine", eo="Esperanto"), there)
         check("language: with the user's words", now == "pl" and words("pl")["words"] == {"Apps": "Moje"}, now)
-        choose("eo")
+        check("language: the user's own language can be chosen", choose("eo") and state()["language"] == "eo")
         end()
         os.remove(os.path.join(own, "eo.json"))
         check("language: a chosen one that is gone is not chosen any more", begin()[0] == "")

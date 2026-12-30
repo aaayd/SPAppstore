@@ -3,6 +3,9 @@
 Homebrew is written in English. Each other language is one file, `qml/lang/<id>.json`, such as `de.json`: a new language is a new
 file there. A text that a file does not have is shown in English, so a file that is not complete works too.
 
+The Spanish, French, Dutch, Swedish and Turkish translations are AI-generated drafts. None has been reviewed by a native
+speaker yet. Corrections are welcome, especially for short button labels and warnings.
+
 ## Which language is shown
 
 *Settings > Language*. **Automatic** takes the language that the unit reports, if there is a file for it, and English if not.

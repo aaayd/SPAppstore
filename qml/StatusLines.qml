@@ -17,7 +17,7 @@ Column {
             x: 24 * u; y: 14 * u; width: parent.width - 48 * u; wrapMode: Text.WordWrap
             color: M.text; font.pixelSize: 24 * u
             text: tr("Which IHU does this car have? The 3.1 is only in 90-series cars built from week 46 of 2017 to week 16 of 2018. Later cars have the 3.2.")
-                  + (store.st && store.st.board ? "\nBoard " + store.st.board : "")
+                  + (store.st && store.st.board ? "\n" + tr("Board") + " " + store.st.board : "")
         }
         Row {
             anchors.bottom: parent.bottom; anchors.bottomMargin: 14 * u; x: 24 * u; spacing: 14 * u
@@ -59,7 +59,7 @@ Column {
         visible: store.online && store.canQueue && store.updates.length > (store.updating ? 0 : 1) && store.tab !== "repos" && store.free
         width: parent.width; height: 84 * u; radius: 20 * u; color: M.card
         Column {
-            x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 250 * u; spacing: 2 * u
+            x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 272 * u; spacing: 2 * u
             Text { width: parent.width; elide: Text.ElideRight; color: M.text; font.pixelSize: 25 * u
                    text: tr(store.updating || store.updates.length === updatesCard.all ? store.count(store.updates.length, store.updating ? "more app" : "app") + (store.updates.length === 1 ? " has" : " have") + " an update" : store.updates.length + " of " + updatesCard.all + " updates can go in together") }
             Text { width: parent.width; elide: Text.ElideRight; color: M.text2; font.pixelSize: 21 * u; textFormat: Text.PlainText
@@ -68,7 +68,7 @@ Column {
         StoreButton {
             u: store.u
             anchors.right: parent.right; anchors.rightMargin: 12 * u; anchors.verticalCenter: parent.verticalCenter
-            width: 180 * u; height: 60 * u; kind: "good"
+            width: 224 * u; height: 60 * u; kind: "good"
             label: "Update all"
             textSize: 24
             onClicked: store.updateAll()

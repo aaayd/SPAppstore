@@ -2835,10 +2835,17 @@ def main():
         tap_item("settingsIcon")
         check("without language files the settings do not name them", "Language" not in texts(plane))
         tap("Close")
-        svc.update(languages=[{"id": "de", "name": "Deutsch"}, {"id": "ja", "name": "日本語"}, {"id": "pl", "name": "Polski"}, {"id": "ru", "name": "Русский"}, {"id": "zh-Hans", "name": "\u7b80\u4f53\u4e2d\u6587"}, {"id": "zh-Hant", "name": "\u7e41\u9ad4\u4e2d\u6587"}], language="")
-        store.setProperty("spoken", ["sv_SE"])
+        svc.update(languages=[{"id": "de", "name": "Deutsch"}, {"id": "ja", "name": "日本語"}, {"id": "pl", "name": "Polski"}, {"id": "ru", "name": "Русский"},
+                              {"id": "zh-Hans", "name": "简体中文"}, {"id": "zh-Hant", "name": "繁體中文"}, {"id": "sv", "name": "Svenska"}, {"id": "nl", "name": "Nederlands"},
+                              {"id": "fr", "name": "Français"}, {"id": "tr", "name": "Türkçe"}, {"id": "es", "name": "Español"}], language="")
+        store.setProperty("spoken", ["xx_XX"])
         wait(2)
         check("automatic: English if there is no file for what the unit speaks", is_in("Apps", "Repositories", "Manage"), texts(plane))
+        for says, words in (("sv_SE", ("Appar", "Källor", "Hantera")), ("nl_NL", ("Apps", "Bronnen", "Beheren")),
+                            ("fr_BE", ("Applis", "Dépôts", "Gérer")), ("tr_TR", ("Uygulamalar", "Depolar", "Yönet")), ("es_ES", ("Apps", "Repositorios", "Gestionar"))):
+            store.setProperty("spoken", [says])
+            wait(2)
+            check("automatic: " + says, is_in(*words), texts(plane))
         store.setProperty("spoken", ["ja_JP"])
         wait(2)
         check("automatic: Japanese for ja_JP", is_in("アプリ", "リポジトリ", "管理"), texts(plane))
@@ -2873,6 +2880,9 @@ def main():
             check("automatic: the right one of the two Chinese for " + says, is_in(*words), texts(plane))
             if says == "zh_TW":
                 picture("chinese-traditional")
+                tap("Search")
+                check("the search keyboard is translated too", is_in("清除", "空格", "⌫"), texts(plane))
+                tap("Cancel")
                 tap_item("settingsIcon")
                 picture("chinese-traditional-settings")
                 tap("Close")
