@@ -10,7 +10,7 @@
 #include "store/store.h"
 #include "store/internal.h"
 
-#define MOST 16u
+#define MOST 64u
 #define WAS_HANS "zh-CN"                               /* what zh-Hans was called in 1.7. An update leaves that file behind */
 #define FILE_MAX (256u * 1024u)
 

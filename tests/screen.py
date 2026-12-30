@@ -225,12 +225,12 @@ def main():
             bad.append("files are counted before main.cpp says so")
         root.setProperty("total", 118); root.setProperty("there", 110)
         plain.show()
-        titles = set()
+        titles = []
         for lang in [""] + langs:
             root.setProperty("language", lang)
             wait(0.1)
             drawn = all_texts(root)
-            titles.add(drawn[0].property("text"))
+            titles.append(drawn[0].property("text"))
             said = " ".join(i.property("text") for i in drawn)
             page_height, area = root.findChild(QQuickItem, "page").height(), root.findChild(QQuickItem, "page").parentItem().parentItem()
             for wrong, what in (("%" in said or "Homebrew_v%s_update.vbf" % build.version()[0] not in said, "a placeholder is left"), ("110" not in said or "118" not in said, "how far it is"), (any(i.property("contentWidth") > i.width() + 1 for i in drawn), "a text is too wide"),
@@ -239,9 +239,8 @@ def main():
                     bad.append((lang, what))
             if len(sys.argv) > 1:
                 plain.grabWindow().save(os.path.join(sys.argv[1], "unfinished-%s.png" % (lang or "en")))
-        if len(titles) != 1 + len(langs):
-            bad.append("%d titles" % len(titles))
-        for spoken, want in ((["de_CH"], "de"), (["zh-TW"], "zh-Hant"), (["zh_CN"], "zh-Hans"), (["en_GB", "de"], ""), (["xx"], ""), ([], "")):
+        bad += [(lang, "is in English") for lang, title in zip(langs, titles[1:]) if title == titles[0]]          # two languages may say the same: Croatian and Bosnian do
+        for spoken, want in ((["de_CH"], "de"), (["zh-TW"], "zh-Hant"), (["zh_CN"], "zh-Hans"), (["en_GB", "de"], ""), (["no_NO"], "nb"), (["pt_BR"], "pt"), (["xx"], ""), ([], "")):
             fresh = QQuickView()
             with open(page, "w", encoding="ascii") as f:
                 f.write(re.sub(r"property var spoken: .*", "property var spoken: %s" % json.dumps(spoken), text))
@@ -250,7 +249,7 @@ def main():
             if fresh.rootObject().property("language") != want:
                 bad.append((spoken, fresh.rootObject().property("language")))
     check("the page for an unfinished installation can be drawn, in each language, and picks that of the unit", root is not None and not plain.errors() and not warnings and
-          not lacking.search(text) and not bad, [e.toString() for e in plain.errors()] + warnings + bad)
+          not lacking.search(re.sub(r"property var words: .*", "", text)) and not bad, [e.toString() for e in plain.errors()] + warnings + bad)
     plain.hide()
     view = QQuickView()
     view.engine().warnings.connect(lambda w: warnings.extend(x.toString() for x in w))
@@ -2866,6 +2865,17 @@ def main():
         tap_item("settingsIcon")
         picture("lithuanian-settings")
         tap("Close")
+        svc["languages"] = svc["languages"] + [{"id": "nb", "name": "Norsk"}, {"id": "ro", "name": "Rom\u00e2n\u0103"}, {"id": "sl", "name": "Sloven\u0161\u010dina"}]
+        for says in ("no_NO", "nn_NO", "nb_NO"):
+            store.setProperty("spoken", [says])
+            wait(2)
+            check("automatic: Norwegian for " + says, is_in("Apper", "Kilder", "Administrer"), texts(plane))
+        for says, numbers, forms in (("ro_RO", (1, 2, 19, 20, 101, 120), ["1 aplica\u021bie", "2 aplica\u021bii", "19 aplica\u021bii", "20 de aplica\u021bii", "101 aplica\u021bii", "120 de aplica\u021bii"]),
+                                     ("sl_SI", (1, 2, 3, 5, 11, 102), ["1 aplikacija", "2 aplikaciji", "3 aplikacije", "5 aplikacij", "11 aplikacij", "102 aplikaciji"])):
+            store.setProperty("spoken", [says])
+            wait(2)
+            said = [QMetaObject.invokeMethod(store, "tr", Qt.DirectConnection, Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", "%d apps" % n)) for n in numbers]
+            check(says + ": the form of a word that goes with the number", said == forms, said)
         store.setProperty("spoken", ["de_DE"])
         wait(2)
         check("automatic: German for de_DE", is_in("Apps", "Repositorys", "Verwalten"), texts(plane))

@@ -73,6 +73,7 @@ function pick(names, ids) {
         if (/^zh\b/.test(name)) name = /^zh-(hant|tw|hk|mo)/.test(name) ? "zh-hant" : "zh-hans"          // two ways of writing
         for (k = 0; k < ids.length; k++) if (ids[k].toLowerCase() === name) return ids[k]
         for (k = 0; k < ids.length; k++) if (name.split("-")[0] !== "zh" && ids[k].toLowerCase().split("-")[0] === name.split("-")[0]) return ids[k]
+        if (/^(no|nn)\b/.test(name) && ids.indexOf("nb") >= 0) return "nb"          // Norwegian has more than one name
     }
     return ""
 }

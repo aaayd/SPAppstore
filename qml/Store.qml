@@ -572,8 +572,8 @@ Rectangle {
         if (j.kind === "selfupdate") return over ? (j.error !== "" ? "Homebrew was not updated" : st.restartNeeded ? "Homebrew is updated" : "Update downloaded") : "Updating Homebrew"
         if (j.kind === "leave") return over ? "Homebrew was not removed" : "Removing Homebrew"       // when it was, nobody is there to say so
         var name = j.app !== "" ? j.app : "The app"
-        if (j.kind === "uninstall") return over ? (j.error !== "" ? name + " was not removed" : name + " removed") : "Uninstalling " + name
-        return over ? (j.error !== "" ? name + " was not installed" : name + " installed") : "Installing " + name
+        if (j.kind === "uninstall") return over ? (j.error !== "" ? name + " was not removed" : name + " removed") : "Uninstalling " + (j.app !== "" ? name : "the app")
+        return over ? (j.error !== "" ? name + " was not installed" : name + " installed") : "Installing " + (j.app !== "" ? name : "the app")
     }
 
     // Adds a repository and reads it straight away. "replaces" is the index of the
