@@ -749,6 +749,12 @@
   "Nothing was removed.": "Niczego nie usunięto.",
   "This app is not listed any more.": "Tej aplikacji nie ma już na liście.",
   "It is not on its way any more.": "Ta aplikacja nie jest już w kolejce.",
-  "It is downloaded, and being installed already.": "Została już pobrana i jest instalowana."
+  "It is downloaded, and being installed already.": "Została już pobrana i jest instalowana.",
+  "%1 starts with the unit, and this IHU's processor cannot run it (%2).": "%1 uruchamia się razem z systemem, a procesor tego IHU nie może go wykonać (%2).",
+  "%1 starts with the unit, but the library %2 is missing.": "%1 uruchamia się razem z systemem, ale brakuje biblioteki %2.",
+  "%1 starts with the unit, but function number %2 of %3 is missing.": "%1 uruchamia się razem z systemem, ale brakuje funkcji nr %2 z %3.",
+  "%1 starts with the unit, but %2 is missing.": "%1 uruchamia się razem z systemem, ale brakuje: %2.",
+  "Something is missing that a service of this app needs, which starts with the unit.": "Brakuje czegoś, czego potrzebuje usługa tej aplikacji uruchamiana razem z systemem.",
+  "The unit could then restart again and again.": "System mógłby się wtedy ciągle uruchamiać ponownie."
  }
 }

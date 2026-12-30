@@ -689,6 +689,12 @@
   "Nothing was removed.": "未移除任何内容。",
   "This app is not listed any more.": "此应用已不在列表中。",
   "It is not on its way any more.": "它已不在队列中。",
-  "It is downloaded, and being installed already.": "它已下载完成，正在安装。"
+  "It is downloaded, and being installed already.": "它已下载完成，正在安装。",
+  "%1 starts with the unit, and this IHU's processor cannot run it (%2).": "%1 随车机启动，但此 IHU 的处理器无法运行它（%2）。",
+  "%1 starts with the unit, but the library %2 is missing.": "%1 随车机启动，但缺少库 %2。",
+  "%1 starts with the unit, but function number %2 of %3 is missing.": "%1 随车机启动，但缺少 %3 中编号为 %2 的函数。",
+  "%1 starts with the unit, but %2 is missing.": "%1 随车机启动，但缺少 %2。",
+  "Something is missing that a service of this app needs, which starts with the unit.": "此应用随车机启动的服务缺少所需的内容。",
+  "The unit could then restart again and again.": "这样车机可能会反复重启。"
  }
 }

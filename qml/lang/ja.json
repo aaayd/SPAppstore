@@ -689,6 +689,12 @@
   "Nothing was removed.": "何も削除されませんでした。",
   "This app is not listed any more.": "このアプリはもう一覧にありません。",
   "It is not on its way any more.": "すでに処理待ちではありません。",
-  "It is downloaded, and being installed already.": "ダウンロードが完了し、すでにインストールが始まっています。"
+  "It is downloaded, and being installed already.": "ダウンロードが完了し、すでにインストールが始まっています。",
+  "%1 starts with the unit, and this IHU's processor cannot run it (%2).": "%1は車載機と同時に起動しますが、このIHUのプロセッサでは実行できません（%2）。",
+  "%1 starts with the unit, but the library %2 is missing.": "%1は車載機と同時に起動しますが、ライブラリ%2がありません。",
+  "%1 starts with the unit, but function number %2 of %3 is missing.": "%1は車載機と同時に起動しますが、%3の関数番号%2がありません。",
+  "%1 starts with the unit, but %2 is missing.": "%1は車載機と同時に起動しますが、%2がありません。",
+  "Something is missing that a service of this app needs, which starts with the unit.": "車載機と同時に起動するこのアプリのサービスに必要なものが不足しています。",
+  "The unit could then restart again and again.": "その場合、車載機が再起動を繰り返すおそれがあります。"
  }
 }
