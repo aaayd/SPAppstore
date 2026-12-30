@@ -32,6 +32,7 @@
  *   POST /api/uninstall?id=0x...         remove an app the Store installed
  *   POST /api/leave                      remove Homebrew itself, once no app that it installed is left
  *   POST /api/allow?on=1|0               permit outgoing web connections in the unit's firewall, or stop
+ *   POST /api/proxy?on=1|0&host=H&port=P  set the HTTP CONNECT proxy
  *   POST /api/ihu?version=3.2            which IHU it is, where the hardware leaves two open
  *   POST /api/ihu-any?on=1|0             let apps for other IHU versions in, or not
  *   POST /api/ask?what=add|install|uninstall&on=1|0  ask before Discover adds a repository, or before an app is installed or removed, or not
@@ -69,12 +70,17 @@ static int query(const char *q, const char *key, char *out, u32 cap)
     if (st_starts(q, key) && q[klen] == '=') {
       u32 n = 0;
       for (q += klen + 1; *q && *q != '&' && n + 1 < cap; q++) {
-        if (*q == '%' && hexv(q[1]) >= 0 && hexv(q[2]) >= 0) { out[n++] = (char)(hexv(q[1]) * 16 + hexv(q[2])); q += 2; }
+        if (*q == '%' && hexv(q[1]) >= 0 && hexv(q[2]) >= 0) {
+          int ch = hexv(q[1]) * 16 + hexv(q[2]);
+          if (!ch) return 0;
+          out[n++] = (char)ch;
+          q += 2;
+        }
         else if (*q == '+') out[n++] = ' ';
         else out[n++] = *q;
       }
       out[n] = 0;
-      return 1;
+      return !*q || *q == '&';
     }
     while (*q && *q != '&') q++;
     if (*q) q++;
@@ -266,6 +272,15 @@ static void handle(int s)
   } else if (st_eq(path, "/api/allow")) {
     if (!query(q, "on", arg, sizeof arg) || !st_parse_u32(arg, &v)) result(&out, "On or off?");
     else result(&out, allow_set(v != 0));
+  } else if (st_eq(path, "/api/proxy")) {
+    char port[16];
+    if (!query(q, "on", arg, sizeof arg) || (!st_eq(arg, "0") && !st_eq(arg, "1"))) result(&out, "On or off?");
+    else {
+      v = arg[0] == '1';
+      if (!query(q, "host", arg, sizeof arg)) result(&out, "Invalid HTTP proxy host.");
+      else if (!query(q, "port", port, sizeof port)) result(&out, "Invalid HTTP proxy port.");
+      else result(&out, store_proxy_set((int)v, arg, port));
+    }
   } else if (st_eq(path, "/api/ihu")) {
     if (!query(q, "version", arg, sizeof arg)) result(&out, "No version given.");
     else result(&out, store_set_ihu(arg));

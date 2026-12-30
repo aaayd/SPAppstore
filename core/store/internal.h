@@ -148,6 +148,7 @@ void auto_removed(const char *url);                            /* the user has r
 int discover_looks(void);
 int discover_name(u32 i, char *full, u32 cap);                 /* with the lock held: "user/repo" of the i-th one; 0: there is none, or the last look failed */
 void asks_load(void);
+void proxy_load(void);
 int index_app(js_node *n, const char *base, st_app *a);        /* one entry of an index; 0: it cannot be installed */
 void discover_json(st_buf *b);
 

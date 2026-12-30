@@ -136,6 +136,7 @@ int store_start_selfupdate(u32 version);   /* download the newer Store, or the o
 st_inst *store_installed(u32 id);     /* the record of an app the Store installed, or 0 */
 st_inst *store_conflict(const st_app *a, const char *repo_url);     /* the installed app that has its ID and is another one, or 0 */
 void store_state_json(st_buf *b);
+const char *store_proxy_set(int on, const char *host, const char *port);
 void telemetry_url(const char *url);                  /* tests: where the report goes, or "preview" */
 void telemetry_wanted(void);                          /* the next refresh is the screen's: after it the report may go out (telemetry.c) */
 const char *telemetry_look(void);                     /* puts the report together, to be shown; 0, or why not */

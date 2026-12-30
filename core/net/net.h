@@ -8,11 +8,20 @@ void permit_map(const char *name);                    /* test: another block, as
 void permit_alone(int on);                            /* no waiting for a screen: nobody has opened the Store */
 int permit_screen(void);                              /* is the Store's screen there, maybe unseen: the unit keeps it running */
 int permit_shown(void);                               /* and can it be seen */
-int permit_acquire(const char *host, char *why, u32 whycap);   /* 0: connect now */
+int permit_acquire(const char *host, u16 port, char *why, u32 whycap);   /* 0: connect now */
 void permit_release(void);
-int permit_held(const char *host);                    /* what was opened to that host can still be used */
+int permit_held(const char *host, u16 port);                    /* what was opened to that host can still be used */
 
 /* ---- HTTPS client (http.c) ---------------------------------------------- */
+typedef struct {
+  char host[254];
+  u16 port;
+  int on;
+} st_proxy;
+
+void http_proxy_get(st_proxy *proxy);
+void http_proxy_set(const st_proxy *proxy);
+
 typedef struct {
   int (*data)(void *ctx, const u8 *p, u32 n);         /* non-zero stops the download */
   void *ctx;

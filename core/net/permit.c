@@ -12,6 +12,7 @@
 static permit_block *g_block;
 static int g_on, g_alone;
 static char g_held[256];
+static u16 g_port;
 static u32 g_epoch;                         /* the view that holds it */
 static wchar_t g_map[40] = PERMIT_MAP;
 
@@ -36,15 +37,16 @@ void permit_alone(int on) { g_alone = on; }
 int permit_screen(void) { return g_on && g_block && view_alive(); }
 int permit_shown(void) { return permit_screen() && !PERMIT_LOAD(g_block->hidden); }
 
-static u32 ask(const char *host)
+static u32 ask(const char *host, u16 port)
 {
   u32 seq = g_block->want + 1;
   st_copy(g_block->host, sizeof g_block->host, host);
+  g_block->port = port;
   PERMIT_STORE(g_block->want, seq);
   return seq;
 }
 
-int permit_acquire(const char *host, char *why, u32 whycap)
+int permit_acquire(const char *host, u16 port, char *why, u32 whycap)
 {
   u32 t, seq;
   if (!g_on || st_eq(host, "127.0.0.1")) return 0;
@@ -59,10 +61,10 @@ int permit_acquire(const char *host, char *why, u32 whycap)
       return -1;
     }
   }
-  if (st_ieq(g_held, host) && g_epoch == PERMIT_LOAD(g_block->epoch)) return 0;                  /* still registered from the last connection */
+  if (g_port == port && st_ieq(g_held, host) && g_epoch == PERMIT_LOAD(g_block->epoch)) return 0;                  /* still registered from the last connection */
   g_held[0] = 0;
   pl_log("permit: asking the screen to register %s", host);
-  seq = ask(host);
+  seq = ask(host, port);
   for (t = pl_ticks(); PERMIT_LOAD(g_block->done) != seq; pl_sleep(50)) {
     if (http_stopped()) { st_copy(why, whycap, "stopped"); return -1; }      /* the next request takes the place of this one */
     if (!view_alive()) { st_copy(why, whycap, "the Store's screen closed during the network request"); pl_log("permit: %s", why); return -1; }
@@ -74,20 +76,21 @@ int permit_acquire(const char *host, char *why, u32 whycap)
     return -1;
   }
   st_copy(g_held, sizeof g_held, host);
+  g_port = port;
   g_epoch = PERMIT_LOAD(g_block->epoch);
   pl_log("permit: granted for %s (%s) after %u ms", host, g_block->text, pl_ticks() - t);
   return 0;
 }
 
-int permit_held(const char *host)
+int permit_held(const char *host, u16 port)
 {
   if (!g_on || st_eq(host, "127.0.0.1")) return 1;
-  return g_block && view_alive() && st_ieq(g_held, host) && g_epoch == PERMIT_LOAD(g_block->epoch);
+  return g_block && view_alive() && g_port == port && st_ieq(g_held, host) && g_epoch == PERMIT_LOAD(g_block->epoch);
 }
 
 void permit_release(void)
 {
   if (!g_on || !g_block || !g_held[0]) return;
   g_held[0] = 0;
-  ask("");
+  ask("", 0);
 }

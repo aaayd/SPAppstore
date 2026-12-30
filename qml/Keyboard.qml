@@ -14,6 +14,7 @@ Rectangle {
     property string error: ""                 // why the last address was refused
     property int editIndex: -1                // the repository being corrected, -1 for a new one
     property bool searching: false            // words: a space bar in place of the parts of an address
+    property int minimumLength: 3
     property string about: "Type a GitHub repository as user/repo. That is all it needs: the Store finds the app list in it. A github.com link or any other web address (example.org/apps) works too."
     signal accepted(string text)
 
@@ -94,7 +95,7 @@ Rectangle {
             StoreButton {
                 u: kb.u
                 width: (kb.width - 24 * u - 12 * u) / 2; height: 80 * u
-                active: kb.searching || kb.text.length > 2
+                active: kb.searching || kb.text.length >= kb.minimumLength
                 label: kb.searching ? "Search" : kb.editIndex >= 0 ? "Save" : "Add"
                 onClicked: { kb.visible = false; kb.accepted(kb.text) }
             }
