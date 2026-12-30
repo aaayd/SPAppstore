@@ -517,6 +517,7 @@ Rectangle {
             + "\n\nApps run with full access to the head unit. Install only from sources you trust."
             + (conflict || lost || foreign || moves ? "" : "\n\nAfter a yes, a tap is enough for other apps from there, until Homebrew starts again."),
             path, working, conflict ? "Replace" : "", conflict || lost || foreign || moves ? "" : "/api/ask?what=install&on=0")        // these four always ask
+        if (!conflict && !lost && !foreign && !moves) trusting = path
     }
 
     // the versions of an installed app: the one listed now, and the older ones. The repository it came from counts;
@@ -648,8 +649,9 @@ Rectangle {
         return ""
     }
 
+    property string trusting: ""                  // the question that is open says that its yes counts for the repository, too: what it asks for
     // asks first; "path" is requested on a yes, followed in the dialog when "working" gives it a title
-    function ask(title, detail, path, working, word, unasked) { confirm.ask(title, detail, path, working, word, unasked) }
+    function ask(title, detail, path, working, word, unasked) { trusting = ""; confirm.ask(title, detail, path, working, word, unasked) }
     function tell(title, detail) { confirm.ask(title, detail, "") }
 
     function count(n, what) { return n + " " + what + (n === 1 ? "" : "s") }
@@ -872,7 +874,7 @@ Rectangle {
         anchors.fill: parent
         u: root.u
         onAccepted: {
-            root.trust(action)
+            if (action === root.trusting) root.trust(action)
             if (ticked) request("POST", never, function (r) { if (!r || !r.ok) notice = r ? r.error : "The choice could not be saved." })
             root.goingTo = /^\/api\/(selfupdate\?version=|usb\/|previous\?id=0x000000C1)/.test(action) ? root.askedFor : ""
             if (action.indexOf("/api/uninstall?") === 0) root.remove(action); else if (doing !== "") root.actShown(action, doing); else root.act(action)
