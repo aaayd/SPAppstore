@@ -134,12 +134,23 @@ def unfinished_text():
     return page.replace("$VERSION", version()[0]).replace("property var words: ({})", "property var words: (%s)" % json.dumps(words))
 
 
+def package_images():
+    """Destination and source. On a beta, the logo replaces the one in qml/."""
+    beta = "-" in version()[0]
+    for src in glob.glob(os.path.join(HERE, "assets", "beta" if beta else "", "*.png")):
+        name = os.path.basename(src)
+        yield os.path.join("qml", name) if name == "logo.png" else name, src
+
+
 def unfinished_page(out):
     """the same as a header; only touched when it changes"""
     path = os.path.join(out, "unfinished.h")
-    files = sorted((os.path.relpath(os.path.join(r, f), HERE).replace("/", "\\"), os.path.getsize(os.path.join(r, f))) for r, _, fs in os.walk(os.path.join(HERE, "qml")) for f in fs if not f.startswith("."))
+    files = {os.path.relpath(os.path.join(r, f), HERE): os.path.join(r, f)
+             for r, _, fs in os.walk(os.path.join(HERE, "qml")) for f in fs if not f.startswith(".")}
+    files.update((name, src) for name, src in package_images() if os.path.dirname(name) == "qml")
+    sizes = sorted((name.replace("/", "\\"), os.path.getsize(src)) for name, src in files.items())
     text = "/* the files of the screen, from the app's folder on, and their sizes */\nstatic const struct { const wchar_t *name; unsigned size; } SCREEN_FILES[] = {\n%s\n};\n" % ",\n".join(
-        '  {L"%s", %d}' % (f.replace("\\", "\\\\"), size) for f, size in files)
+        '  {L"%s", %d}' % (f.replace("\\", "\\\\"), size) for f, size in sizes)
     text += "static const char UNFINISHED[] =\n%s;\n" % "\n".join('  "%s\\n"' % l.replace("\\", "\\\\").replace('"', '\\"') for l in unfinished_text().splitlines())
     os.makedirs(out, exist_ok=True)
     if not os.path.isfile(path) or open(path).read() != text:
@@ -227,9 +238,8 @@ def package():
     pkg = os.path.join(OUT, "pkg")
     shutil.rmtree(pkg, ignore_errors=True)
     shutil.copytree(os.path.join(HERE, "qml"), os.path.join(pkg, "qml"))
-    beta = "-" in version()[0]                               # 1.0.3-test: a build of a beta branch, which looks different
-    for f in glob.glob(os.path.join(HERE, "assets", "beta" if beta else "", "*.png")):
-        shutil.copy(f, os.path.join(pkg, "qml") if os.path.basename(f) == "logo.png" else pkg)
+    for name, src in package_images():
+        shutil.copy(src, os.path.join(pkg, name))
     shutil.copy(svc, os.path.join(pkg, "SPAppstoreService.exe"))
     shutil.copy(view, os.path.join(pkg, "SPAppstore.exe"))
     shutil.copy(cacert(), os.path.join(pkg, "cacert.pem"))
