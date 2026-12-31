@@ -18,6 +18,7 @@ void *memset(void *d, int c, size_t n);
 u32 st_len(const char *s);
 char st_lower(char c);                                 /* ASCII */
 int st_eq(const char *a, const char *b);
+int st_before(const char *a, const char *b);          /* in the alphabet, whatever the case */
 int st_ieq(const char *a, const char *b);             /* ASCII case-insensitive */
 int st_starts(const char *s, const char *prefix);
 int st_istarts(const char *s, const char *prefix);

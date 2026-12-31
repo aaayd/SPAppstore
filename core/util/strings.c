@@ -12,6 +12,12 @@ int st_eq(const char *a, const char *b)
   return *a == *b;
 }
 
+int st_before(const char *a, const char *b)
+{
+  while (*a && st_lower(*a) == st_lower(*b)) { a++; b++; }
+  return (u8)st_lower(*a) < (u8)st_lower(*b);
+}
+
 int st_ieq(const char *a, const char *b)
 {
   while (*a && st_lower(*a) == st_lower(*b)) { a++; b++; }

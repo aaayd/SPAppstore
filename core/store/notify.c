@@ -40,6 +40,8 @@ static notice_block *g_block;
 #define SEEN_MAX 3000u
 static u32 g_seen[SEEN_MAX], g_nseen, g_day;          /* these too */
 static int g_changed;
+#define SLOTS 8192u                                   /* a power of two, and well over SEEN_MAX: most are found at the first look */
+static u16 g_slot[SLOTS];                             /* where each is in g_seen, plus one; 0: free */
 
 /* ---- the safety ---------------------------------------------------------------------------------
  * As in background.c: a mark goes to the disk before the unit is given one, and away a moment after. A service that finds it
@@ -226,17 +228,32 @@ static u32 key(const char *kind, const char *text, u32 a, u32 b)
 }
 
 /* with the lock held: these two */
-static int seen(u32 k) { u32 i; for (i = 0; i < g_nseen && g_seen[i] != k; i++) {} return i < g_nseen; }
+static u32 slot(u32 k)                                /* its own, or the free one where it belongs */
+{
+  u32 at = k & (SLOTS - 1u);
+  while (g_slot[at] && g_seen[g_slot[at] - 1] != k) at = (at + 1u) & (SLOTS - 1u);
+  return at;
+}
+
+static void slots_anew(void)
+{
+  u32 i;
+  memset(g_slot, 0, sizeof g_slot);
+  for (i = 0; i < g_nseen; i++) g_slot[slot(g_seen[i])] = (u16)(i + 1u);
+}
 
 static int note_seen(u32 k)                           /* 1: it was not known */
 {
-  u32 i;
-  if (seen(k)) return 0;
+  u32 i, at = slot(k);
+  if (g_slot[at]) return 0;
   if (g_nseen == SEEN_MAX) {                          /* the oldest third is forgotten */
     g_nseen -= SEEN_MAX / 3u;
     for (i = 0; i < g_nseen; i++) g_seen[i] = g_seen[i + SEEN_MAX / 3u];
+    slots_anew();
+    at = slot(k);
   }
   g_seen[g_nseen++] = k;
+  g_slot[at] = (u16)g_nseen;
   g_changed = 1;
   return 1;
 }
@@ -278,9 +295,9 @@ static const char *plural(u32 n) { return n == 1 ? "" : "s"; }
 void notify_look(void)
 {
   names *up = pl_alloc(sizeof *up), *fresh = pl_alloc(sizeof *fresh);
-  u8 *first = pl_alloc(ST_MAX_REPOS);
+  u8 *first = pl_alloc(ST_MAX_REPOS + ST_MAX_APPS), *is = first + ST_MAX_REPOS;
   char name[300], title[64];
-  u32 i;
+  u32 i, k;
   int news = 0;
   if (!up || !fresh || !first) { pl_free(up); pl_free(fresh); pl_free(first); return; }
   pl_lock();
@@ -291,11 +308,21 @@ void notify_look(void)
   }
   for (i = 0; i < g_st.napps; i++) {
     st_app *a = &g_st.apps[i];
-    st_inst *s = store_installed(a->id);
     if (a->id == ST_STORE_ID || !first[a->repo]) continue;
     repo_name(g_st.repos[a->repo].url, name, sizeof name);
-    if (note_seen(key("app", name, a->id, 0)) && first[a->repo] == 1 && !s && ihu_ok(a)) name_add(fresh, a->name);
-    if (!s || a->version_code <= s->version_code || store_conflict(a, g_st.repos[a->repo].url) || !ihu_ok(a)) continue;
+    if (note_seen(key("app", name, a->id, 0))) is[i] = first[a->repo];      /* 1: new in a repository that was read before; 2: in a new one */
+  }
+  for (i = 0; i < g_st.napps; i++) {                  /* an app that several repositories list is new once, and not if one of them had it */
+    st_app *a = &g_st.apps[i];
+    if (is[i] != 1 || store_installed(a->id) || !ihu_ok(a)) continue;
+    for (k = 0; k < g_st.napps; k++) if (k != i && g_st.apps[k].id == a->id && st_ieq(g_st.apps[k].name, a->name) && (is[k] != 1 || k < i)) break;
+    if (k == g_st.napps) name_add(fresh, a->name);
+  }
+  for (i = 0; i < g_st.ninst; i++) {
+    int own;
+    st_inst *s = &g_st.inst[i];
+    st_app *a = s->id == ST_STORE_ID ? 0 : store_offer(s, &own);
+    if (!a || !first[a->repo] || a->version_code <= s->version_code || !ihu_ok(a)) continue;
     name_add(up, a->name);
     if (wanted(N_READY)) news |= note_seen(key("update", "", a->id, a->version_code));      /* with it off they are news when it is on again */
   }
@@ -320,16 +347,17 @@ void notify_look(void)
 void notify_found(void)
 {
   names *l = pl_alloc(sizeof *l);
-  char full[140], name[200], title[64];
-  u32 i, k, day, s;
-  int before, added;
+  char full[140], title[64];
+  repo_names here;
+  u32 i, day, s;
+  int before;
   if (!l) return;
   pl_now(&day, &s);
   pl_lock();
+  repo_names_of(&here);
   before = !note_seen(key("discover", "", 0, 0));     /* has it ever found anything */
   for (i = 0; discover_name(i, full, sizeof full); i++) {
-    for (k = added = 0; k < g_st.nrepos; k++) added |= github_name(g_st.repos[k].url, name, sizeof name) && st_ieq(name, full);
-    if (note_seen(key("found", full, 0, 0)) && before && !added) name_add(l, full);
+    if (note_seen(key("found", full, 0, 0)) && before && !repo_named(&here, full)) name_add(l, full);
   }
   if (day != g_day) { g_day = day; g_changed = 1; }
   save_seen();
@@ -451,7 +479,7 @@ void notify_load(void)
   pl_free(t);
   data_path(path, sizeof path, "notify-seen");
   p = pl_read_all(path, &n, 4u + 4u * SEEN_MAX);
-  if (p && n >= 4) { g_day = p[0]; g_nseen = n / 4u - 1u; memcpy(g_seen, p + 1, g_nseen * 4u); }
+  if (p && n >= 4) { g_day = p[0]; g_nseen = n / 4u - 1u; memcpy(g_seen, p + 1, g_nseen * 4u); slots_anew(); }
   pl_free(p);
   data_path(path, sizeof path, "notify-step");
   if (pl_exists(path)) { notify_off("The unit went down, or was switched off, while one was shown."); mark(0); }
@@ -471,7 +499,8 @@ void notify_off(const char *why)
 
 const char *notify_set(const char *what, int on)
 {
-  char path[300], num[12];
+  const char *why;
+  char num[12];
   u32 i, off;
   for (i = 0; i < NKINDS && !st_eq(what, KINDS[i].name); i++) {}
   if (i == NKINDS) return "There is no such notification.";
@@ -479,9 +508,8 @@ const char *notify_set(const char *what, int on)
   pl_lock();
   off = on ? g_off & ~KINDS[i].bit : g_off | KINDS[i].bit;
   pl_unlock();
-  data_path(path, sizeof path, "notify-off");
   st_fmt(num, sizeof num, "%u", off);
-  if (off ? pl_write_all(path, num, st_len(num)) : pl_exists(path) && pl_delete(path)) return "The choice could not be saved.";
+  if ((why = keep_choice("notify-off", off ? num : 0)) != 0) return why;
   pl_lock();
   g_off = off;
   g_why[0] = 0;
@@ -495,11 +523,12 @@ const char *notify_set(const char *what, int on)
 const char *notify_duration(u32 step)
 {
   static const char *const NAME[] = { "Short", "Medium", "Long", "Extra long" };
-  char path[300], text[64], num = (char)('0' + step);
+  const char *why;
+  char text[64], num[12];
   if (step > NOTICE_LONGEST) return "There is no such duration.";
   if (rescued()) return "Homebrew's recovery stick is plugged in. Take it out first.";
-  data_path(path, sizeof path, "notify-duration");
-  if (pl_write_all(path, &num, 1)) return "The choice could not be saved.";
+  st_fmt(num, sizeof num, "%u", step);
+  if ((why = keep_choice("notify-duration", num)) != 0) return why;
   pl_lock(); g_duration = step; pl_unlock();
   pl_log("notifications: duration %u", step);
   st_fmt(text, sizeof text, "%s: this is how long they stay.", NAME[step]);

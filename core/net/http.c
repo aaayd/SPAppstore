@@ -85,6 +85,11 @@ static const char *tls_error(int e)
   }
 }
 
+/* Which of the texts that begin here say that it was the network, and nothing that another try could not get past. They are passed on
+ * and shown as they are, so whoever has to know asks here instead of looking for words */
+int http_unreachable(const char *err) { return st_starts(err, "Cannot reach"); }
+int http_lost(const char *err) { return http_unreachable(err) || st_find(err, "connection") != 0; }
+
 static int is_local(const char *host);
 
 #define KEEP_MS 15000u                                /* servers close one that is not used after a while */

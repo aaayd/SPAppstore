@@ -36,7 +36,7 @@ static void leave_thread(void *arg)
   char path[300], icon[300], folder[300], id[16];
   u32 job = (u32)(size_t)arg, t0, i;
   job_app(job, "Homebrew");
-  job_phase(job, "removing", 0);
+  job_phase(job, PH_REMOVING, 0);
   st_fmt(id, sizeof id, "0x%08X", ST_STORE_ID);
   app_root(folder, sizeof folder, ST_STORE_ID);
   asked_path(path, sizeof path);
@@ -76,5 +76,5 @@ const char *leave_start(void)
   background_set(0);                                  /* neither may start the service again */
   if (autostart_set(0)) return "Homebrew could not be kept from starting with the car. Nothing was removed.";
   g_stayed = 0;
-  return job_start("leave", leave_thread) ? "Another job is running." : 0;
+  return job_start(JOB_LEAVE, leave_thread) ? "Another job is running." : 0;
 }

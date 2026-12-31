@@ -195,7 +195,7 @@ static const char *read_file(u32 job, const st_app *app, const char *pkg, char *
 {
   static const char *const GONE = "The file is not there any more. Was the USB stick taken out? Nothing was changed.";
   if (!pl_exists(app->url)) return GONE;
-  job_phase(job, "reading", app->size);
+  job_phase(job, PH_READING, app->size);
   if (vbf_is(app->url)) {
     if (!vbf_to_zip(app->url, pkg, ST_PKG_MAX, &g_st.job.done, err, errcap)) return 0;
     return pl_exists(app->url) ? err : GONE;
@@ -235,7 +235,7 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
   }
 
   /* 1. download, then check size and SHA-256 against the repository index */
-  job_phase(job, "downloading", app->size);
+  job_phase(job, PH_DOWNLOADING, app->size);
   memset(&dl, 0, sizeof dl);
   dl.f = pl_open(pkg, 1);
   if (!dl.f) return "The download file could not be created.";
@@ -247,7 +247,7 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
   if (dl.failed) return "Writing the download failed (is the unit's storage full?).";
   if (rc) return err;
   if (dl.have != app->size) return "The download does not have the size the repository lists.";
-  if (!job_past(job, "verifying")) { pl_rmtree(tmp); return JOB_CANCELLED; }
+  if (!job_past(job, PH_VERIFYING)) { pl_rmtree(tmp); return JOB_CANCELLED; }
   sha256_hex_file(pkg, sha);
   if (!st_eq(sha, app->sha256)) return "The download does not match the checksum the repository lists. Nothing was installed.";
 
@@ -255,7 +255,7 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
   if (vbf_is(pkg)) {
     char vbf[320];
     st_fmt(vbf, sizeof vbf, "%s\\package.vbf", tmp);
-    job_phase(job, "unpacking", 0);
+    job_phase(job, PH_UNPACKING, 0);
     if (pl_rename(pkg, vbf)) return "The package could not be moved.";
     if (vbf_to_zip(vbf, pkg, ST_PKG_MAX, 0, err, errcap)) return err;
     pl_delete(vbf);
@@ -295,7 +295,7 @@ look:
   if (freemb >= 0 && (u32)freemb < info->total / (1024u * 1024u) + 8u) { zip_close(&z); return "Not enough free space on the unit."; }
 
   /* 3. unpack into the Store's own work folder; the zip stays, for the caller */
-  job_phase(job, "unpacking", info->total);
+  job_phase(job, PH_UNPACKING, info->total);
   if (pl_mkdirs(stage_app)) { zip_close(&z); return "The work folder could not be created."; }
   for (pos = 0; zip_entry_at(&z, &pos, &e) == 0; ) {
     u32 i, last = 0;
@@ -317,7 +317,7 @@ look:
     if (!runs_here(path)) return "The app's program is not made for this unit. Nothing was changed.";
   }
   if (background_working()) {                         /* nobody is there to see how it goes */
-    job_phase(job, "checking the programs", 0);
+    job_phase(job, PH_PROGRAMS, 0);
     return cpu_check(stage_app, info->view, err, errcap);
   }
   return 0;

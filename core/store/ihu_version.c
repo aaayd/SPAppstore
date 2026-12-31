@@ -52,21 +52,16 @@ void detect_ihu(void)
 
 /* the user's switch in the settings: apps for other versions may be installed too. Kept as the file <data>\\ihu-any.
  * It does not cover the Store's own updates: a wrong one would leave the unit without a Store. */
-static void any_path(char *out, u32 cap) { data_path(out, cap, "ihu-any"); }
-
 void ihu_load_any(void)
 {
-  char path[300];
-  any_path(path, sizeof path);
-  g_st.ihu_any = pl_exists(path);
+  g_st.ihu_any = kept_choice("ihu-any");
   if (g_st.ihu_any) pl_log("IHU checks are switched off by the user");
 }
 
 const char *store_ihu_any(int on)
 {
-  char path[300];
-  any_path(path, sizeof path);
-  if (on ? pl_write_all(path, "1", 1) : pl_exists(path) && pl_delete(path)) return "The choice could not be saved.";
+  const char *why = keep_choice("ihu-any", on ? "1" : 0);
+  if (why) return why;
   pl_lock(); g_st.ihu_any = on; pl_unlock();
   pl_log("IHU checks switched %s by the user", on ? "off" : "on");
   return 0;
@@ -74,10 +69,9 @@ const char *store_ihu_any(int on)
 
 const char *store_set_ihu(const char *version)
 {
-  char path[300];
+  const char *why;
   if (!(ihu_bit(version) & g_st.ihu_can)) return "This unit's hardware is not of that version.";
-  data_path(path, sizeof path, "ihu");
-  if (pl_write_all(path, version, st_len(version))) return "The choice could not be saved.";
+  if ((why = keep_choice("ihu", version)) != 0) return why;
   pl_lock(); detect_ihu(); pl_unlock();
   return 0;
 }

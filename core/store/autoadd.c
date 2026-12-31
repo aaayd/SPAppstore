@@ -60,10 +60,9 @@ static void save(void)
 
 static int listed(const char *full)                   /* on whichever branch */
 {
-  char name[200];
-  u32 i;
-  for (i = 0; i < g_st.nrepos; i++) if (github_name(g_st.repos[i].url, name, sizeof name) && st_ieq(name, full)) return 1;
-  return 0;
+  repo_names here;
+  repo_names_of(&here);
+  return repo_named(&here, full);
 }
 
 int auto_is(const char *url)
@@ -96,8 +95,7 @@ void auto_load(void)
 {
   char path[300], line[160], url[300], name[200], *t, *p;
   u32 size = 0, n;
-  data_path(path, sizeof path, "auto-add");
-  g_st.auto_add = pl_exists(path);
+  g_st.auto_add = kept_choice("auto-add");
   data_path(path, sizeof path, "auto-repos.txt");
   t = pl_read_all(path, &size, 64u * 1024u);
   for (p = t; p && *p; ) {
@@ -170,9 +168,8 @@ void auto_look(void)
 
 const char *auto_set(int on)
 {
-  char path[300];
-  data_path(path, sizeof path, "auto-add");
-  if (on ? pl_write_all(path, "1", 1) : pl_exists(path) && pl_delete(path)) return "The choice could not be saved.";
+  const char *why = keep_choice("auto-add", on ? "1" : 0);
+  if (why) return why;
   pl_lock(); g_st.auto_add = on; pl_unlock();
   pl_log("adds repositories by itself: %s", on ? "yes" : "no");
   auto_look();

@@ -21,8 +21,9 @@ import zlib
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QObject, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QWheelEvent  # noqa: E402
+from PySide6.QtQml import QQmlProperty  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 import shiboken6  # noqa: E402
@@ -68,6 +69,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["any"] = self.path.endswith("1")
         if self.path.startswith("/api/ask?"):
             svc["ask-install" if "what=install" in self.path else "ask-uninstall" if "what=uninstall" in self.path else "ask"] = self.path.endswith("1")
+        if self.path.startswith("/api/allow?on="):
+            svc["allowed"] = self.path.endswith("1")
         if self.path.startswith("/api/background"):
             svc["background"] = dict(state="first" if self.path.endswith("on=1") else "off", running=True, step="Reading the repositories", note="", off="", last="", stick="")
         if self.path.startswith("/api/auto-add"):
@@ -99,6 +102,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc.update(kind="update", until=time.time() + 60)
         if self.path.startswith("/api/refresh"):
             svc["looks"] += 1
+            if "read" in svc:                       # as the service: that the connection is back shows only when it reads again
+                svc["read"] = svc["offline"]
             svc.update(kind="refresh", until=time.time() + svc.get("long", 0.4))
         if self.path == "/api/leave":
             svc.update(kind="leave", phase="removing", until=time.time() + 60)
@@ -165,9 +170,9 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["gets"] = svc.get("gets", []) + [self.path]
             self.answer({"apps": [{"id": "0x%08X" % (0x70 + i), "name": n, "supported": not i, "summary": s} for i, (n, s) in enumerate((("Weather", "The weather where you are, told in a sentence that needs more than one line on this screen."), ("Radio", "Plays <b>radio</b>."), ("Bare", "")))]})
             return
-        bad = svc["offline"]
+        bad = svc.get("read", svc["offline"])
         self.answer({
-            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": True,
+            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
             "job": {"running": time.time() < svc["until"], "live": False, "done": svc.get("job-done", 0), "total": svc.get("job-total", 0), "kind": svc["kind"], "phase": svc.get("phase", "x"), **({"cancel": svc["cancel"]} if "cancel" in svc else {}), "app": svc.get("job-app", "A"), "error": svc.get("job-error", "") if time.time() >= svc["until"] else ""},
             "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []), "previous": svc.get("before"),
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
@@ -504,7 +509,7 @@ def main():
 
     # ---- without a connection it tries again by itself
     def retry_checks():
-        svc["offline"] = True
+        svc.update(offline=True, read=False)
         n = looks()
         plane.setProperty("layoutState", 2)
         store.setProperty("lookedAt", 0)
@@ -517,6 +522,31 @@ def main():
         svc["offline"] = False
         wait(22)
         check("connection back: found", looks() == n + 3 and store.property("lookTries") == 0, looks())
+        # the car's connection can take more than five minutes: it must not give up before that (the timer is made faster here)
+        again = [t for t in store.findChildren(QObject) if t.property("interval") == 20000][0]
+        card = lambda: any("Cannot reach" in x for x in texts(plane))
+        QQmlProperty(again, "interval").write(300)
+        svc["offline"] = True
+        store.setProperty("lookTries", 1)
+        QMetaObject.invokeMethod(store, "look")
+        wait(14)
+        check("offline for long: it goes on trying", store.property("lookTries") > 7 and card(), store.property("lookTries"))
+        svc["offline"] = False
+        wait(4)
+        check("connection back after long: the message goes by itself", not card() and store.property("lookTries") == 0, texts(plane))
+        n = looks()
+        wait(3)
+        check("and then it is quiet", looks() == n, looks() - n)
+        svc["offline"] = True
+        QMetaObject.invokeMethod(store, "look")
+        wait(2)
+        check("a Refresh of the user's without a connection says so", card(), texts(plane))
+        svc["offline"] = False
+        wait(4)
+        check("and that message goes by itself, too", not card(), texts(plane))
+        QQmlProperty(again, "interval").write(20000)
+        n = looks() - 3                           # what follows counts from here
+        del svc["read"]
         svc["version"] = "2"
         wait(3)
         check("a new service version is asked to look", looks() == n + 4, looks())
@@ -998,7 +1028,7 @@ def main():
         check("a search that finds only such an app says how to see it", rows() == [] and any(t.startswith('No supported app matches "radar". 1 app is hidden') for t in texts(plane)), texts(plane))
         picture("apps-hidden")
         tap("Supported apps only")
-        check("a tap on the filter shows it, greyed out", [r[0] for r in rows()] == ["Old radar"] and there("Not supported"), rows())
+        check("a tap on the filter shows it, greyed out", [r[0] for r in rows()] == ["Old radar"] and there("Not for this IHU"), rows())
         tap("Clear search")
         picture("apps-all")
         check("then all of them are listed: what cannot be used here after the others, what is installed last", listed()[-2:] == ["Old radar", "Kept"] and len(listed()) == 7, listed())
@@ -1145,6 +1175,9 @@ def main():
         wait(3)
         check("tiles: on its way it has a cross", named("crossBadge") is not None and there("Cancel Compass"), labels(plane))
         picture("tiles-down")
+        queue[0]["repo"] = 2                             # the user chose another repository than the list shows first
+        wait(2.5)
+        check("tiles: also when it comes from another repository", named("crossBadge") is not None and there("Cancel Compass"), labels(plane))
         off = lambda: [x for x in svc["posts"] if x.startswith("/api/queue/cancel")]
         tap("Details of Compass")
         check("tiles: beside the cross a tap opens its page then, too", page() is not None and not off(), off())
@@ -1664,6 +1697,18 @@ def main():
         tap("After 7 days")
         wait(2)
         check("and the choice is kept", svc["posts"][n:] == ["/api/logs/keep?days=7"] and named("logDaysPage") is None, svc["posts"][n:])
+
+        # ---- the permission in the firewall: given and taken back
+        n = len(svc["posts"])
+        below()
+        tap("Allow internet access")
+        wait(2)
+        check("internet access is taken back with a tap", svc["posts"][n:] == ["/api/allow?on=0"] and "Allow internet access?" not in texts(plane), svc["posts"][n:])
+        tap("Allow internet access")
+        check("and given again after a question", "Allow internet access?" in texts(plane) and svc["posts"][n:] == ["/api/allow?on=0"], svc["posts"][n:])
+        tap("Yes")
+        wait(2)
+        check("which gives it", svc["posts"][n:n + 2] == ["/api/allow?on=0", "/api/allow?on=1"], svc["posts"][n:])
 
         # ---- Homebrew removes itself
         tap_item("settingsIcon")

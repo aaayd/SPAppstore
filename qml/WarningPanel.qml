@@ -7,7 +7,10 @@ Item {
     objectName: "warningPanel"
     property var store                            // Store.qml: the state, and what can be asked of it
     property real u: store.u
-    property var list: store.warnings
+    property var list: []                         // only another one when they say something else: OK is not made anew under the finger
+    property string key: store.warningKey
+    onKeyChanged: list = store.warnings
+    Component.onCompleted: list = store.warnings
     property real fromX: 0                        // the middle of the sign, and its lower edge
     property real fromY: 0
     property real shown: 0

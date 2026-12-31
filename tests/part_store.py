@@ -224,6 +224,14 @@ def run(certs):
               [i["version"] for i in s["installed"]] == ["2.0.0"], s["installed"])
 
         # --- going online: the reason, and the switch -----------------------------------
+        def as_page(**headers):
+            """what a web page on the unit would get: the status"""
+            try:
+                return urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:%d/api/allow?on=1" % API_PORT, method="POST", data=b"", headers=headers), timeout=10).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        got = [as_page(Origin="https://example.org"), as_page(Origin="null"), as_page(Referer="https://example.org/x"), as_page(Host="example.org:%d" % API_PORT), as_page(Host="127.0.0.1.example.org")]
+        check("a web page on the unit cannot ask for anything", got == [403] * 5 and api("/api/state")["allowed"] is False, got)
         check("internet permission is off until it is asked for", api("/api/state")["allowed"] is False)
         ok = api("/api/allow?on=1", post=True)["ok"] and api("/api/state")["allowed"] is True
         mark = os.path.join(qt, "0x000000C1", "data", "allow-internet")
