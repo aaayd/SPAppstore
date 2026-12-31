@@ -74,18 +74,17 @@ void channels_read(void)
 /* "" = the full releases. 0, or why not. What the other one offered is forgotten: the caller refreshes. */
 const char *store_channel_set(const char *name)
 {
-  char path[300], one[120];
+  char one[120];
   const char *p, *why = 0;
   int known = !name[0];
   u32 i, w;
   if (!channel_possible()) return "This Homebrew has no betas.";
-  data_path(path, sizeof path, "channel.txt");
   pl_lock();
   for (p = g_st.channels; !known && branch_next(&p, one, sizeof one); ) known = st_eq(one, name);
   if (!known || (name[0] && !name_ok(name))) why = "There is no such beta.";
   else if (job_busy()) why = "Another job is running.";
-  else if (name[0] ? pl_write_all(path, name, st_len(name)) : (pl_exists(path) && pl_delete(path))) why = "The choice could not be saved.";
-  else {
+  else why = keep_choice("channel.txt", name[0] ? name : 0);
+  if (!why) {
     st_copy(g_st.channel, sizeof g_st.channel, name);
     memset(&g_st.update, 0, sizeof g_st.update);
     g_st.update_newest = 0;

@@ -1,5 +1,6 @@
 /* address.c - how a repository address is typed, kept and shown. */
 #include "util/util.h"
+#include "util/zip.h"
 #include "platform/platform.h"
 #include "store/store.h"
 #include "store/internal.h"
@@ -125,6 +126,28 @@ u32 github_name(const char *url, char *name, u32 cap)
     return url[i + 1] ? i + 1 : 0;
   }
   return 0;
+}
+
+static u32 name_sum(const char *name)
+{
+  char t[200];
+  u32 i;
+  for (i = 0; name[i] && i < sizeof t; i++) t[i] = st_lower(name[i]);
+  return st_crc32(0, (const u8 *)t, i);
+}
+
+void repo_names_of(repo_names *all)
+{
+  char name[200];
+  u32 i;
+  for (i = all->n = 0; i < g_st.nrepos; i++) if (github_name(g_st.repos[i].url, name, sizeof name)) all->sum[all->n++] = name_sum(name);
+}
+
+int repo_named(const repo_names *all, const char *full)
+{
+  u32 i, sum = name_sum(full);
+  for (i = 0; i < all->n && all->sum[i] != sum; i++) {}
+  return i < all->n;
 }
 
 /* Where else to look when "url" holds no index: spappstore.json in the folder it

@@ -224,6 +224,14 @@ def run(certs):
               [i["version"] for i in s["installed"]] == ["2.0.0"], s["installed"])
 
         # --- going online: the reason, and the switch -----------------------------------
+        def as_page(**headers):
+            """what a web page on the unit would get: the status"""
+            try:
+                return urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:%d/api/allow?on=1" % API_PORT, method="POST", data=b"", headers=headers), timeout=10).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        got = [as_page(Origin="https://example.org"), as_page(Origin="null"), as_page(Referer="https://example.org/x"), as_page(Host="example.org:%d" % API_PORT), as_page(Host="127.0.0.1.example.org")]
+        check("a web page on the unit cannot ask for anything", got == [403] * 5 and api("/api/state")["allowed"] is False, got)
         check("internet permission is off until it is asked for", api("/api/state")["allowed"] is False)
         ok = api("/api/allow?on=1", post=True)["ok"] and api("/api/state")["allowed"] is True
         mark = os.path.join(qt, "0x000000C1", "data", "allow-internet")
@@ -263,16 +271,26 @@ def run(certs):
               text in read("0001", "view.log") and "listening on" in read("0001", "store.log") and not os.listdir(os.path.join(root, "UHU")), r)
         auto = os.path.join(root, "UH10", "SPAppstore-auto-logs")
         os.mkdir(auto)                                                                # a stick prepared for the screen's automatic copies
+        mark = os.path.join(root, STORE_APP, "..", "data", "stick-saved")
+        os.remove(mark)
         r = save()
         check("logs: a second time gets a folder of its own", r["ok"] and sorted(os.listdir(d)) == ["0001", "0002"], r)
-        check("logs: no invitation to unplug a stick taking automatic copies", r["ok"] and "Leave USB plugged in" in r["said"] and "take it out now" not in r["said"], r)
+        check("logs: a manual save pauses automatic copies on a prepared stick", r["ok"] and "take it out now" in r["said"] and os.path.isfile(mark), r)
         shutil.rmtree(auto)
         second = os.path.join(root, "UH2")
         os.makedirs(os.path.join(second, "SPAppstore-auto-logs"))
         open(os.path.join(second, "SPAppstore-logs"), "w").close()             # only UH10 can take the manual save
+        os.remove(mark)
         r = save()
-        check("logs: the second stick may still be written to", r["ok"] and os.path.isdir(os.path.join(d, "0003"))
-              and "Leave USB plugged in" in r["said"] and "take it out now" not in r["said"], r)
+        check("logs: the same pause covers a second diagnostic stick", r["ok"] and os.path.isdir(os.path.join(d, "0003"))
+              and "take it out now" in r["said"] and os.path.isfile(mark), r)
+        os.remove(mark)
+        os.mkdir(mark + ".tmp")                                         # the pause cannot be recorded
+        r = save()
+        check("logs: if the pause fails, report the saved files and warn against removal",
+              not r["ok"] and "Leave USB in until shutdown" in r["error"] and "take it out now" not in r["error"]
+              and "SPAppstore-logs\\0004" in r["error"] and text in read("0004", "view.log") and not os.path.exists(mark), r)
+        os.rmdir(mark + ".tmp")
         shutil.rmtree(second)
         if view:
             view.close()

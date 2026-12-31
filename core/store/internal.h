@@ -4,25 +4,32 @@
 
 /* saved.c */
 void data_path(char *out, u32 cap, const char *name);          /* a file in the Store's data folder */
+const char *keep_choice(const char *name, const char *text);   /* what the user chose, as a file there; text 0: no such file, which is how it is as shipped. 0, or why not */
+int kept_choice(const char *name);                             /* is there one */
 void app_root(char *out, u32 cap, u32 id);
 void icon_path(char *out, u32 cap, const char *kind, u32 id);  /* kind: "APPICON" or "OTAICON" */
 void save_repos(void);
 void save_installed(void);
 const char *inst_view(st_inst *s);                             /* the program of its screen, from its manifest, or "" */
+st_app *store_offer(const st_inst *s, int *own);               /* what the repositories have for an installed app, or 0; with the lock held. It follows the one it came
+                                                                  from (own: 1), whatever others list; without that one the newest counts. As in Store.qml: together */
 void own_icons(void);                                          /* the Store's own launcher icons, when missing or changed */
 
-/* jobs.c */
-u32 job_begin(const char *kind, const char *app);              /* its number; 0: another job is running. A refresh gives way */
-int job_start(const char *kind, void (*thread)(void *));       /* the same, and a thread that gets the number */
+/* jobs.c: kind is one of JOB_..., phase one of PH_... (store.h) */
+const char *job_kind_name(int kind);
+const char *job_phase_name(int phase);
+u32 job_begin(int kind, const char *app);              /* its number; 0: another job is running. A refresh gives way */
+int job_start(int kind, void (*thread)(void *));       /* the same, and a thread that gets the number */
 int job_busy(void);                                            /* is another job running than a refresh, which is stopped by this */
+int job_other(void);                                           /* the same, and the refresh goes on */
 int job_waits(void);                                           /* is any job running: what goes on beside them lets it go first */
 int job_stopped(u32 job);                                      /* a refresh: something else took its place */
-void job_phase(u32 job, const char *phase, u32 total);         /* these four do nothing for a job no longer shown */
+void job_phase(u32 job, int phase, u32 total);                 /* these four do nothing for a job no longer shown */
 void job_app(u32 job, const char *app);
 void job_done(u32 job, u32 bytes);
 extern const char JOB_CANCELLED[];                             /* why a job came to nothing that the user has called off */
 int job_cancelled(void);
-int job_past(u32 job, const char *phase);                      /* job_phase, from which on it is too late; 0: it was called off before */
+int job_past(u32 job, int phase);                              /* job_phase, from which on it is too late; 0: it was called off before */
 void job_next(const char *app);                                /* the same job goes on with another app; with the lock held */
 int job_may_cancel(void);                                      /* with the lock held */
 void job_end(u32 job, const char *error);                      /* 0: it went well */
@@ -57,6 +64,9 @@ void repo_label(const char *url, char *out, u32 cap);          /* and back, as s
 int alt_url(const char *url, char *out, u32 cap);              /* where else to look; 0 when there is nowhere */
 int safe_ref(const char *s);                                   /* can it be a branch in an address */
 u32 github_name(const char *url, char *name, u32 cap);         /* "user/repo" of an index on GitHub, and where the branch begins in url; 0: not on GitHub */
+typedef struct { u32 n, sum[ST_MAX_REPOS]; } repo_names;       /* which repositories of GitHub are in the list, on whichever branch: for looking up many */
+void repo_names_of(repo_names *all);                           /* with the lock held */
+int repo_named(const repo_names *all, const char *full);       /* is "user/repo" one of them */
 
 /* branches.c */
 int branches_read(st_repo *repo);
@@ -108,8 +118,8 @@ const char *needs_check(const char *dir, char *err, u32 cap);          /* the li
 /* background.c */
 int background_runs(void);                                     /* a round of it goes on: a test, or the updates */
 int background_working(void);                                  /* the job that runs now was begun by it: nobody is watching */
-const char *background_before(u32 id, const char *name);       /* around each app of its queue: 0, or why it is not to be done */
-void background_after(u32 id, const char *why);
+const char *background_before(u32 id, u32 code, const char *name);       /* around each app of its queue, code: the version it gets. 0, or why it is not to be done */
+void background_after(u32 id, u32 code, const char *why);
 void background_handover(void);                                /* another version of the Store takes over: no crash either */
 int background_boots(void);                                    /* the unit is to start the service by itself for it */
 void background_json(st_buf *b);                               /* with the lock held */

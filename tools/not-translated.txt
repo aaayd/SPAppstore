@@ -1,8 +1,6 @@
 # Texts in the source that need no translation (tools/translations.py): never drawn, names for tests, or English on purpose.
 # names of buttons that show a picture, or the start of one
 Repositories of
-Not supported
-Not available
 Supported apps only
 Details of
 Apps of
@@ -35,6 +33,7 @@ Test run of updates in the background, Homebrew
 Cannot reach
 ARMv8 floating point
 Host: %s
+Host: %s:%u
 ARM level %u revision %u
 System Volume Information
 checking the programs

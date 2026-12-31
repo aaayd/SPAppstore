@@ -7,7 +7,8 @@
   python build.py package   build/pkg: the app folder as it sits on the unit
   python build.py car <XX>  build/car: the one VBF for a USB stick; XX = new version
                             letters every time, higher than the last ones used. With "update" after it:
-                            for a unit that has Homebrew already (docs/car-install.md). With "usb-pack" after it:
+                            for a unit that has Homebrew already (docs/car-install.md); letters after that are the
+                            file's own, earlier than XX, which the full file has. With "usb-pack" after it:
                             in the container of madboydwg's vbf-usb-pack
   python build.py rescue <XX>  build/rescue: a VBF for a unit that restarts again and again (docs/car-install.md)
   python build.py release <XX> <folder>...  the files a GitHub release needs to be an update (docs/releasing.md)
@@ -244,16 +245,17 @@ def package():
     return pkg
 
 
-def car(sw_version, kind=""):
+def car(sw_version, kind="", own=""):
     """build/car: the VBF for a USB stick, with the app and its launcher icons. "update": for a unit that has Homebrew
-    already, whose running service cannot be written over. "usb-pack": the app in vbf-usb-pack's container"""
+    already, whose running service cannot be written over. "usb-pack": the app in vbf-usb-pack's container. own: the
+    file's letters, if they are not those of the build"""
     global BUILD
     BUILD = sw_version
     pkg = package()
     out = os.path.join(OUT, "car")
     shutil.rmtree(out, ignore_errors=True)
     subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "pack", pkg, out,
-                           "--sw-version", sw_version, "--app-version", version()[0]] + (["--" + kind] if kind else []))
+                           "--sw-version", own or sw_version, "--app-version", version()[0]] + (["--" + kind] if kind else []))
 
 
 def rescue(sw_version):
@@ -299,7 +301,7 @@ if __name__ == "__main__":
     if cmd == "host": host()
     elif cmd == "ihu": ihu()
     elif cmd == "package": package()
-    elif cmd == "car" and len(sys.argv) > 2 and sys.argv[3:] in ([], ["update"], ["usb-pack"]): car(*sys.argv[2:])
+    elif cmd == "car" and len(sys.argv) > 2 and (sys.argv[3:] in ([], ["update"], ["usb-pack"]) or len(sys.argv) == 5 and sys.argv[3] == "update"): car(*sys.argv[2:])
     elif cmd == "rescue" and len(sys.argv) == 3: rescue(sys.argv[2])
     elif cmd == "release" and len(sys.argv) > 3: release(*sys.argv[2:])
     elif cmd == "all": host(); package()

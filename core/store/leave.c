@@ -5,7 +5,7 @@
  * one that the Store started ends right after the request was taken. So nobody is left to look how it went. Should the
  * unit not do it, Homebrew is still there. A file in its data folder then tells the next service, and the user is told.
  *
- * Only while no app that the Store installed is left: without the Store nobody could remove those any more.
+ * Only while no app that the Store installed is left: its record of them goes with the Store.
  * What stays: the logs of this last run in \HDD3\homebrew\logs, which are open until the end, and the version that the unit's
  * software download keeps for the part number of the VBF. */
 #include "util/util.h"
@@ -36,7 +36,7 @@ static void leave_thread(void *arg)
   char path[300], icon[300], folder[300], id[16];
   u32 job = (u32)(size_t)arg, t0, i;
   job_app(job, "Homebrew");
-  job_phase(job, "removing", 0);
+  job_phase(job, PH_REMOVING, 0);
   st_fmt(id, sizeof id, "0x%08X", ST_STORE_ID);
   app_root(folder, sizeof folder, ST_STORE_ID);
   asked_path(path, sizeof path);
@@ -68,7 +68,7 @@ const char *leave_start(void)
 {
   const char *why = 0;
   pl_lock();
-  if (g_st.ninst) why = "Uninstall the apps that Homebrew installed first. Without it they could not be removed any more.";
+  if (g_st.ninst) why = "Uninstall the apps that Homebrew installed first.";
   else if (g_st.update_pending) why = "An update of Homebrew is not finished yet. Restart the unit first.";
   else if (job_busy()) why = "Wait for the current job to finish.";
   pl_unlock();
@@ -76,5 +76,5 @@ const char *leave_start(void)
   background_set(0);                                  /* neither may start the service again */
   if (autostart_set(0)) return "Homebrew could not be kept from starting with the car. Nothing was removed.";
   g_stayed = 0;
-  return job_start("leave", leave_thread) ? "Another job is running." : 0;
+  return job_start(JOB_LEAVE, leave_thread) ? "Another job is running." : 0;
 }

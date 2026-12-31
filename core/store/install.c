@@ -151,7 +151,7 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   pl_unlock();
   keep = (g_arg.from == FROM_USB || background_working()) && updating && !other && !lost;
   if (keep) {
-    job_phase(job, "keeping", 0);
+    job_phase(job, PH_KEEPING, 0);
     if (previous_pack(app->id)) return "The installed version could not be kept to go back to (is the unit's storage full?). Nothing was changed.";
   }
   st_fmt(aside, sizeof aside, "%s\\" OLD_DIR, tmp, app->id, other ? "-other" : "");
@@ -160,12 +160,12 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   /* the other app goes only now that the new one is here and checked. When the unit does not remove it live, the
    * new one goes over it like an update, without its data. */
   if (other) {
-    job_phase(job, "removing", 0);
+    job_phase(job, PH_REMOVING, 0);
     if (!in_use(app->id) && arbiter_remove(app->id) == ARB_DONE) { forget(app->id); updating = 0; }     /* one that is open the unit would refuse, after 20 s */
   }
 
   /* 4a. the unit's own app manager does it, and the app is there at once */
-  job_phase(job, "handing over", 0);
+  job_phase(job, PH_HANDOVER, 0);
   st_fmt(path, sizeof path, "%s\\package.zip", tmp);
   switch (arbiter_install(app->id, path, info.version_code)) {
     case ARB_DONE: live = 1; break;
@@ -183,7 +183,7 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   }
 
   /* 4b. or it is moved into place and appears after a restart; on an update the app's data folder is not touched */
-  job_phase(job, "installing", 0);
+  job_phase(job, PH_INSTALLING, 0);
   st_copy(rel, sizeof rel, other ? target : path);    /* what makes room, and where it goes */
   if (!other) st_fmt(old + st_len(old), sizeof old - st_len(old), "\\app");
   if (updating && pl_exists(rel) && ((!other && pl_mkdirs(aside)) || pl_rename(rel, old))) {
@@ -289,7 +289,7 @@ int store_start_install(u32 repo, u32 id, u32 version, int replace)
 {
   int rc;
   pl_lock();                                          /* the thread reads what it is about after this */
-  rc = job_start("install", install_thread);
+  rc = job_start(JOB_INSTALL, install_thread);
   if (!rc) { g_arg.repo = repo; g_arg.id = id; g_arg.version = version; g_arg.replace = replace; g_arg.from = 0; }
   pl_unlock();
   return rc;
@@ -300,7 +300,7 @@ int store_start_install_from(const st_app *app, const char *repo, int from, int 
 {
   int rc;
   pl_lock();
-  rc = job_start("install", install_thread);
+  rc = job_start(JOB_INSTALL, install_thread);
   if (!rc) { g_arg.app = *app; g_arg.id = app->id; g_arg.replace = replace; g_arg.from = from; st_copy(g_arg.url, sizeof g_arg.url, repo); }
   pl_unlock();
   return rc;
@@ -320,7 +320,7 @@ static void uninstall_thread(void *arg)
   if (rec) job_app(job, rec->name);
   pl_unlock();
   if (!rec || id == ST_STORE_ID) { job_end(job, "Only apps installed by the Store can be removed here."); return; }
-  job_phase(job, "removing", 0);
+  job_phase(job, PH_REMOVING, 0);
   app_root(target, sizeof target, id);
   live = arbiter_remove(id) == ARB_DONE;              /* the unit's app manager first: gone from the menu at once */
   if (!live && in_use(id)) { job_end(job, IN_USE); return; }       /* it was opened meanwhile: its files are not taken away under it */
@@ -341,7 +341,7 @@ int store_start_uninstall(u32 id)
 {
   int rc;
   pl_lock();
-  rc = job_start("uninstall", uninstall_thread);
+  rc = job_start(JOB_UNINSTALL, uninstall_thread);
   if (!rc) g_arg.id = id;
   pl_unlock();
   return rc;

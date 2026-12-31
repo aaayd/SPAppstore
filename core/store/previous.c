@@ -212,7 +212,6 @@ void trial_tick(void)
   char path[300];
   pl_file f;
   u32 n = 0;
-  int busy;
   if (!g_trial || pl_ticks() - last < 2000u) return;
   last = pl_ticks();
   opens_path(path, sizeof path);
@@ -221,8 +220,7 @@ void trial_tick(void)
   pl_close(f);
   if (n != g_opens) { g_opens = n; g_since = pl_ticks(); return; }
   if (n < OPENS_MAX || pl_ticks() - g_since < WAIT_MS) return;
-  pl_lock(); busy = g_st.job.running && !st_eq(g_st.job.kind, "refresh"); pl_unlock();
-  if (busy) return;
+  if (job_other()) return;
   pl_log("the screen was opened %u times and never came up: going back", n);
   if (previous_start(ST_STORE_ID)) pl_log("there is nothing to go back to");
   g_trial = 0;                                        /* one try with each start of the service */

@@ -26,6 +26,9 @@ is `BASE_BUILD` in that file; each later one is one higher. All branches share t
 | USB version letters | `BP` | `BQ` | `BR` |
 
 From build 32 on each build takes two, one for Homebrew and the next for its rescue file: `DH` and `DI`, then `DJ` and `DM`.
+The update file has the letters of the rescue file of the build before, which are earlier than those of the full file: a car that was given
+the update file by mistake then still takes the full one of the same version. Before, as in 1.7.0, both had the same letters, and it does not.
+Only right after that very rescue file is the update file refused, and there it would do nothing anyway, as no service runs.
 
 Builds skip the letters in `RESERVED` in `tools/ci-version.py`, which other files with the part number `31667039` have: `BT` is
 the `Homebrew_rescue.vbf` of the builds up to 31 ([car-install.md](car-install.md#a-unit-that-keeps-restarting)), `CC` a test build made by hand, `CD` FileExport PRO.
@@ -65,8 +68,10 @@ version letters than the one that is in.
 
 ## What a release holds
 
-* `Homebrew_v<version>.vbf`: for a USB stick and a car without Homebrew.
-* `Homebrew_v<version>_update.vbf`: the same for a car whose Homebrew is running ([car-install.md](car-install.md)).
+* `Homebrew_v<version>.vbf`: the full file for a first install, alone in the root of a FAT32 stick.
+* `Homebrew_v<version>_update.vbf`: for a car with Homebrew.
+  If Homebrew opens, put either file in a `Homebrew` folder, keep VBFs out of the root and
+  [update inside Homebrew](car-install.md#once-homebrew-is-on-the-unit-installing-from-a-stick-without-the-software-download).
 * `spappstore.json` and a zip: what cars read, so leave them there. The index also lists the releases before it, as versions
   to go back to.
 * `.sha256`: the checksums. To check a download: `sha256sum -c <file>.sha256`.

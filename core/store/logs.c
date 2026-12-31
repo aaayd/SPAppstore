@@ -1,5 +1,8 @@
 /* logs.c - saves the Store's log files to a USB stick, when asked to; and deletes old ones of all apps.
  *
+ * Wait for any automatic copy (view/stick_logs.cpp). Only say the stick can be taken out once <data>\stick-saved
+ * tells the screen to pause automatic copies on all prepared sticks.
+ *
  * Every time gets a folder of its own there, SPAppstore-logs\0001 and so on, so nothing saved earlier is lost.
  *
  * The apps keep ten runs of each of their programs in the folder they share (ihu/applog.h). What is older than the days
@@ -11,8 +14,9 @@
 #include "store/store.h"
 #include "store/internal.h"
 
-/* 0: saved, and "said" says where; -1: "said" says why not */
-int store_save_logs(char *said, u32 cap)
+#define STICK_WAIT 10000u                             /* ms, for the screen's copy to end */
+
+static int save_logs(char *said, u32 cap)
 {
   static const char *const TEMP[] = { "SPAppstore.log", "SPAppstore_boot.log" };
   static const char *const DATA[] = { "store.log", "view.log" };
@@ -51,15 +55,29 @@ int store_save_logs(char *said, u32 cap)
     st_fmt(said, cap, "Only %u of %u logs could be saved. The USB stick may be full, or was taken out.", saved, saved + failed);
     return -1;
   }
-  /* The screen may still be writing automatic logs, even to a second stick. */
-  for (i = 0; i < sticks.n; i++) {
-    st_fmt(to, sizeof to, "\\%s\\SPAppstore-auto-logs", sticks.names[i]);
-    if (pl_isdir(to)) break;
-  }
-  st_fmt(said, cap, "%u logs saved to %s. %s", saved, st_find(dir, "SPAppstore-logs"),
-         i < sticks.n ? "Leave USB plugged in for automatic logs." : "You can take it out now.");
   pl_log("logs: %u saved", saved);
+  data_path(from, sizeof from, "stick-saved");
+  if (pl_write_all(from, "1", 1)) {
+    pl_log("logs: could not pause automatic copies");
+    st_fmt(said, cap, "%u logs saved to %s. Leave USB in until shutdown.", saved, st_find(dir, "SPAppstore-logs"));
+    return -1;
+  }
+  st_fmt(said, cap, "%u logs saved to %s. You can take it out now.", saved, st_find(dir, "SPAppstore-logs"));
   return 0;
+}
+
+/* 0: saved, and "said" says where; -1: "said" says why not */
+int store_save_logs(char *said, u32 cap)
+{
+  int rc;
+  if (!pl_stick_lock(STICK_WAIT)) {
+    pl_log("logs: the stick is still being written to");
+    st_copy(said, cap, "The USB stick is still being written to. Leave it in, wait a moment and tap again.");
+    return -1;
+  }
+  rc = save_logs(said, cap);
+  pl_stick_unlock();
+  return rc;
 }
 
 /* ---- the old ones in the shared folder */
@@ -150,11 +168,11 @@ void logs_load(void)
 
 const char *logs_keep(u32 days)
 {
-  char path[300], text[16];
+  const char *why;
+  char text[16];
   if (days > DAYS_MOST) return "That is too long.";
-  data_path(path, sizeof path, "log-days.txt");
   st_fmt(text, sizeof text, "%u", days);
-  if (pl_write_all(path, text, st_len(text))) return "The choice could not be saved.";
+  if ((why = keep_choice("log-days.txt", text)) != 0) return why;
   pl_lock(); g_st.log_days = days; pl_unlock();
   pl_log("logs: kept for %u days (0: always)", days);
   clean_start();

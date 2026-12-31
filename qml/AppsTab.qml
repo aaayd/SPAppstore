@@ -3,6 +3,7 @@
 import QtQuick 2.0
 import "Material.js" as M
 import "Search.js" as Search
+import "States.js" as States
 
 Item {
     id: appsTab
@@ -24,8 +25,9 @@ Item {
     property alias searching: field.there
     property string query: ""
     property bool supportedOnly: true             // the filter beside the search: on each time the screen starts
-    property var shown: pick(query, store.offers, supportedOnly)
-    property int hiddenApps: pick(query, store.offers, false).length - shown.length     // how many the filter leaves out
+    property var found: pick(query, store.offers, supportedOnly)
+    property var shown: found.list
+    property int hiddenApps: found.hidden         // how many the filter leaves out
 
     // The filter leaves out what cannot be installed on this unit. What is installed already always stays.
     function usable(app) { return app.supported !== false || app.state === "self" || app.state === "installed" || app.state === "update" || app.state === "lost" }
@@ -39,17 +41,14 @@ Item {
         return app.state === "update" ? 0 : 1
     }
     function pick(text, offers, supported) {
-        var groups = [[], [], [], []]
+        var groups = [[], [], [], []], hidden = 0, words = Search.words(text)
         for (var i = 0; i < offers.length; i++) {
-            var o = offers[i], where = ""
-            if (supported && !usable(o.app)) continue
-            for (var k = 0; k < o.same.length; k++) {           // of every repository that has it; repoText has its owner in it
-                var a = o.same[k], r = store.repos[a.repo]
-                where += " " + a.name + " " + a.author + " " + a.version + " " + a.summary + " " + store.repoText(r) + (r ? " " + r.name : "")
-            }
-            if (Search.fits(text.trim(), where, o.app.id)) groups[group(o.app)].push(o)
+            var o = offers[i]
+            if (!Search.among(words, o.text, o.ids)) continue
+            if (supported && !usable(o.app)) hidden++
+            else groups[group(o.app)].push(o)
         }
-        return groups[0].concat(groups[1], groups[2], groups[3])
+        return { "list": groups[0].concat(groups[1], groups[2], groups[3]), "hidden": hidden }
     }
     function search(text) { store.release(); query = text.trim(); tabList.toTop(); grid.toTop(); installedList.toTop() }
     function leftText() {
@@ -70,7 +69,7 @@ Item {
     function countText(text) {
         if (installedOnly && text.trim() !== "") { var here = installedList.pick(text).length; return here === 0 ? "Nothing matches so far." : here === 1 ? "1 app matches." : here + " apps match." }
         if (text.trim() === "") return "Type part of an app's name, its author, its package ID, or the name or owner of its repository."
-        var n = pick(text, store.offers, supportedOnly).length, more = pick(text, store.offers, false).length - n
+        var what = pick(text, store.offers, supportedOnly), n = what.list.length, more = what.hidden
         return (n === 0 ? "Nothing matches so far." : n === 1 ? "1 app matches." : n + " apps match.")
                + (more > 0 ? " " + store.count(more, "app") + " not supported on this IHU " + (more === 1 ? "is" : "are") + " hidden." : "")
     }
@@ -84,8 +83,8 @@ Item {
             id: appRow
             property var one: tabList.now(index, modelData)
             property var app: appRow.one.app
-            // made for other IHU versions than this one: listed, but greyed out and not installable
-            property bool unsupported: app.supported === false && app.state !== "self"
+            property var is: States.of(app)       // what its state comes to
+            property bool unsupported: States.unsupported(app)
             property bool conflict: app.state === "conflict"         // another app with the same ID is installed
             property bool lost: app.state === "lost"                 // it is on the unit, but there is no record of it
             property var queued: store.queuedAs(app)                 // its place among those being installed one after the other, or null
@@ -137,13 +136,8 @@ Item {
                 }
                 Text { id: about; width: parent.width; wrapMode: Text.WordWrap; visible: text !== ""
                        maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText
-                       text: appRow.unsupported ? tr(store.st && store.st.ihu ? "Your IHU is not supported for this application"
-                                                                          : "Your IHU's version could not be read, so this cannot be installed")
-                             : app.state === "foreign" ? tr("Already on the unit, not installed by the Store. The Store leaves it alone.")
-                             : appRow.lost ? tr("Already on the unit, but Homebrew has no record of it.")
-                             : app.state === "self" ? tr("This is the Store itself.")
-                             : appRow.conflict ? tr("Conflicts with " + app.conflict + ", which is installed: both have the same ID.")
-                             : app.summary
+                       property string why: States.why(app, !!(store.st && store.st.ihu))
+                       text: why !== "" ? tr(why) : app.summary
                        color: appRow.unsupported ? M.text3 : M.text2; font.pixelSize: 21 * u }
                 Item {                            // where it comes from: only where there is something to choose
                     visible: appRow.several
@@ -163,19 +157,16 @@ Item {
             MouseArea { objectName: "guard"; anchors.right: parent.right; width: options.side + 54 * u + appRow.unfolded; height: parent.height }
             StoreButton {
                 reach: 22 * u
-                property bool canInstall: !appRow.unsupported && (app.state === "available" || app.state === "update" || appRow.conflict || appRow.lost)
                 u: store.u
                 anchors.right: parent.right; anchors.rightMargin: Math.round(20 * u); y: appRow.signY
                 // a sign instead of a word leaves the room to the name; the words are in the question that follows, or in the card
-                property string sign: app.state === "self" || app.state === "installed" ? "done" : appRow.unsupported || app.state === "foreign" ? "blocked"
-                                      : app.state === "update" ? "update" : "install"
+                property string sign: appRow.is.sign
                 width: 2 * Math.round(38 * u); height: width
                 icon: "icon-" + sign + ".png"; iconOff: "icon-" + sign + (sign === "install" || sign === "update" ? "-off.png" : ".png")
                 kind: app.state === "update" ? "good" : "info"
                 visible: !appRow.queued && appRow.item === null && (appRow.gone < 0 || appRow.gone >= 850); opacity: appRow.gone < 0 ? 1 : store.landing.part(appRow.gone, 900, 200)
-                label: appRow.unsupported ? "Not supported"
-                       : app.state === "available" || appRow.conflict || appRow.lost ? "Install" : app.state === "update" ? "Update" : "Not available"
-                active: canInstall && (appRow.conflict || appRow.lost ? !store.busy : store.free)
+                label: appRow.is.word
+                active: appRow.is.can && (appRow.conflict || appRow.lost ? !store.busy : store.free)
                 onClicked: if (store.hasToChoose(appRow.one)) appsTab.sourcesAsked(appRow.one); else store.install(app)
             }
             Item {                                // it is here already: the dots turn into a cross, and Versions and Uninstall come out from under them

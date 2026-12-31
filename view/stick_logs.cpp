@@ -21,39 +21,72 @@ static void copy_log(const wchar_t *folder, const wchar_t *name)
   CloseHandle(a);
 }
 
-/* For a screen that does not come up, make this folder on a stick first. Never make it here:
- * the folder that Save to USB creates (SPAppstore-logs) is for that one save only. */
-static bool log_folder(const wchar_t *stick, wchar_t *folder)
+/* Saving by hand waits for an automatic copy, then leaves a mark before the service releases the mutex. */
+static HANDLE stick_mutex()
+{
+  static HANDLE h;
+  if (!h) h = CreateMutexW(0, FALSE, L"SPAppstoreStick");      /* pl_stick_lock in core/platform/system.c */
+  return h;
+}
+static bool lock_stick()
+{
+  DWORD r = WaitForSingleObject(stick_mutex(), 2000);
+  return r == WAIT_OBJECT_0 || r == 0x80 /* WAIT_ABANDONED */;
+}
+static void saved_mark(wchar_t *path) { wsprintfW(path, L"%sdata\\stick-saved", g_base); }
+static bool stick_saved()
+{
+  wchar_t path[320];
+  saved_mark(path);
+  /* Only a missing mark permits a copy. An unreadable one may still be protecting a stick. */
+  return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES || GetLastError() != 2 /* ERROR_FILE_NOT_FOUND */;
+}
+static void stick_anew() { wchar_t path[320]; saved_mark(path); DeleteFileW(path); }
+
+static bool stick_name(const wchar_t *stick)
 {
   if (stick[0] != L'U' || stick[1] != L'H' || !stick[2]) return false;
-  for (unsigned i = 2; stick[i]; i++)                       /* \UH<number>, as in sticks_t */
+  for (unsigned i = 2; stick[i]; i++)                       /* \UH<number>, bounded as in sticks_t */
     if (i >= 23 || stick[i] < L'0' || stick[i] > L'9') return false;
-  wsprintfW(folder, L"\\%s\\SPAppstore-auto-logs", stick);
-  DWORD attr = GetFileAttributesW(folder);
-  return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+  return true;
 }
 
-/* Look for the same folder between copies, so a music stick does not hide a second stick. */
-static bool scan_sticks(bool list, bool copy)
+/* A manual save pauses all sticks until they are all out. Otherwise only look for prepared
+ * sticks, so that a music stick left in does not hide a second stick arriving later. */
+enum StickScan { AnyStick, PreparedStick, CopyLogs };
+static bool scan_sticks(StickScan what, bool list = false)
 {
   WIN32_FIND_DATAW fd;
   wchar_t folder[64];
-  HANDLE h = FindFirstFileW(list ? L"\\*" : L"\\UH*", &fd);
+  /* Only a complete listing of the root can show that every stick is out. */
+  HANDLE h = FindFirstFileW(list || what == AnyStick ? L"\\*" : L"\\UH*", &fd);
   bool found = false;
-  if (h == INVALID_HANDLE_VALUE) return false;
+  if (h == INVALID_HANDLE_VALUE) return what == AnyStick;
   do {
     if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
     if (list) ihu_log(L"[store] root folder \\%s", fd.cFileName);
-    if (!log_folder(fd.cFileName, folder)) continue;
+    if (!stick_name(fd.cFileName)) continue;
+    if (what == AnyStick) { found = true; break; }
+    /* Never create this folder here. SPAppstore-logs, created by a manual save, does not count. */
+    wsprintfW(folder, L"\\%s\\SPAppstore-auto-logs", fd.cFileName);
+    DWORD attr = GetFileAttributesW(folder);
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) continue;
     found = true;
-    if (!copy) break;
+    if (what == PreparedStick) break;
     copy_log(folder, L"view.log"); copy_log(folder, L"store.log"); copy_log(folder, L"view-install.log");
   } while (FindNextFileW(h, &fd));
+  if (what == AnyStick && !found && GetLastError() != 18 /* ERROR_NO_MORE_FILES */) found = true;
   FindClose(h);
   return found;
 }
 
-bool logs_to_stick(bool list) { return scan_sticks(list, true); }
+void logs_to_stick(bool list, bool anew)
+{
+  if (!lock_stick()) return;
+  if (anew) stick_anew();
+  if (!stick_saved()) scan_sticks(CopyLogs, list);
+  ReleaseMutex(stick_mutex());
+}
 
 DWORD helper(void *)
 {
@@ -71,9 +104,19 @@ DWORD helper(void *)
   bool there = false;
   for (int left = 12; ; Sleep(10000)) {
     trial_look();
-    if (left > 0) { there = logs_to_stick(false); left--; continue; }
-    bool now = scan_sticks(false, false);
-    if (now && !there) left = 12;
-    there = now;
+    if (!lock_stick()) continue;                     /* the service may be saving a fresh mark */
+    if (stick_saved()) {                             /* it may be taken out at any moment */
+      left = 0;
+      there = scan_sticks(AnyStick);
+      if (!there) stick_anew();
+    } else if (left > 0) {
+      there = scan_sticks(CopyLogs);
+      left--;
+    } else {
+      bool now = scan_sticks(PreparedStick);
+      if (now && !there) left = 12;
+      there = now;
+    }
+    ReleaseMutex(stick_mutex());
   }
 }

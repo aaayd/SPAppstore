@@ -210,8 +210,7 @@ static void find_pictures(const char *from, const char *t)
 static int gone(void) { int g; pl_lock(); g = g_next.serial != g_mine || g_st.quit; pl_unlock(); return g; }
 
 /* a job that wants the network more; a refresh does not, it can take a while */
-static int job_wants(void) { int w; pl_lock(); w = g_st.job.running && !st_eq(g_st.job.kind, "refresh"); pl_unlock(); return w; }
-static int stop(void) { return gone() || job_wants(); }
+static int stop(void) { return gone() || job_other(); }
 
 typedef struct { u8 *p; u32 n, cap; int full; } mem;
 static int sink(void *vctx, const u8 *p, u32 n)
@@ -326,7 +325,7 @@ static void show_picture(u32 k, int over)
 static int net_mine(int *mine)
 {
   while (!*mine && !gone()) {
-    if (job_wants()) { pl_sleep(200); continue; }
+    if (job_other()) { pl_sleep(200); continue; }
     pl_lock(); g_first = 1; pl_unlock();
     net_begin();
     *mine = 1;
@@ -348,7 +347,7 @@ static int fetch_after(int *mine, const char *path, u32 max, int cut, char *err,
   do {
     if (!net_mine(mine)) return -1;
     rc = fetch(path, max, cut, err, errcap);
-    if (rc != -1 || !job_wants()) return rc;
+    if (rc != -1 || !job_other()) return rc;
     net_back(mine);
   } while (!gone());
   return -1;
@@ -447,7 +446,7 @@ void page_json(st_buf *b, u32 rev)
   u32 i;
   pl_lock();
   sb_fmt(b, "{\"repo\":%u,\"id\":\"0x%08X\",\"rev\":%u,\"loading\":%s,\"waits\":%s,\"error\":", g_page.repo, g_page.id, g_page.rev, g_page.loading ? "true" : "false",
-         g_page.loading && g_st.job.running && !st_eq(g_st.job.kind, "refresh") ? "true" : "false");
+         g_page.loading && g_st.job.running && g_st.job.kind != JOB_REFRESH ? "true" : "false");
   sb_json(b, g_page.error);
   if (rev != g_page.rev) {
     sb_str(b, ",\"page\":"); sb_json(b, g_page.text[0] ? g_page.text[0] : "");

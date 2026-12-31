@@ -4,6 +4,7 @@
 import QtQuick 2.0
 import "Material.js" as M
 import "Phases.js" as Phases
+import "Search.js" as Search
 import "Words.js" as Words
 
 Rectangle {
@@ -20,16 +21,15 @@ Rectangle {
     // Every opening of the app reads the repositories and looks for a newer Store. The unit often only hides
     // the app and shows the same screen again, and the service runs on, so neither one starting is enough.
     property bool onScreen: true
-    RefreshState { id: refresh }                  // which one runs, and which is done as soon as the service is free
+    RefreshState { id: refresh; active: root.onScreen && !(root.st && root.st.job.running); onDue: root.poll() }       // which one runs, which is to come, and when to try again
     property double lookedAt: 0
-    property int lookTries: 0                     // the phone's connection may come up later than the app
+    property alias lookTries: refresh.tries       // the phone's connection may come up later than the app
     onOnScreenChanged: {
         release()
         if (!onScreen) return
         if (Date.now() - lookedAt > 60000) { lookTries = 0; refresh.want("auto") }
         poll()                                    // out of sight it is seldom done
     }
-    Timer { id: lookAgain; interval: 20000; onTriggered: refresh.want("auto") }
     signal fullScreenAsked()
     function openPage(id, name) { appPage.open(id, name, null, null) }        // all there is to know of an app (AppPage.qml)
     property string flying: appPage.visible && appPage.flies ? "" + appPage.appId : ""      // the app whose picture is on its way: not on its card, too
@@ -192,11 +192,7 @@ Rectangle {
         } else if (seenJob) {
             seenJob = false
             removing = ""
-            if (s.job.kind === "refresh") {
-                lookAsked = refresh.next === "full"
-                if (!lookFailed(s)) lookTries = 0
-                else if (lookTries > 0 && lookTries < 6) lookAgain.restart()
-            } else if (lookTries > 0 && lookTries < 6) lookAgain.restart()      // it may have taken the place of a look
+            if (s.job.kind === "refresh") lookAsked = refresh.next === "full"
             var said = s.job.error !== "" ? s.job.error
                      : s.job.kind === "install" ? s.job.app + (s.job.live ? " is installed and ready. No restart is needed."
                                                                          : " is installed. It appears after the next restart of the unit.") + keptText(s)
@@ -224,13 +220,12 @@ Rectangle {
         }
         seenVersion = s.version
         if (first && s.apps.length === 0) refresh.want("auto")
-        if (!s.job.running) refresh.ended()
+        if (!s.job.running) refresh.ended(s.job.kind === "refresh", lookFailed(s))
         if (refresh.next !== "none" && onScreen && !s.job.running) {
             var kind = refresh.take()
             if (s.repos.length > 0 || (s.update && s.update.source)) {
                 lookedAt = Date.now()
-                if (kind === "auto") lookTries++
-                request("POST", kind === "full" ? "/api/refresh" : "/api/refresh?auto=1", function (r) { if (r && r.ok) { seenJob = true; refresh.started(kind) } poll() })
+                request("POST", kind === "full" ? "/api/refresh" : "/api/refresh?auto=1", function (r) { if (r && r.ok) { seenJob = true; refresh.started(kind) } else refresh.refused(); poll() })
             }
         }
         offerShare()
@@ -272,10 +267,12 @@ Rectangle {
 
     // did the last look miss a repository or the update source for want of a connection
     function lookFailed(s) {
-        if (s.update && s.update.error && s.update.error.indexOf("Cannot reach") === 0) return true
-        for (var i = 0; i < s.repos.length; i++) if (!s.repos[i].loaded && s.repos[i].error.indexOf("Cannot reach") === 0) return true
+        if (s.update && offline(s.update)) return true
+        for (var i = 0; i < s.repos.length; i++) if (!s.repos[i].loaded && offline(s.repos[i])) return true
         return false
     }
+    // is it the network that it could not be read for; a service older than this screen only has the text
+    function offline(what) { return what.offline !== undefined ? what.offline : !!what.error && what.error.indexOf("Cannot reach") === 0 }
 
     function look() {
         lookAsked = true
@@ -292,7 +289,8 @@ Rectangle {
             if (r && r.ok && path === "/api/refresh") refresh.started("full")
             if (!r) notice = "The Store service did not answer."
             else if (!r.ok) notice = r.error
-            else if (add || path === "/api/allow?on=1" || path === "/api/cache/clear") { act("/api/refresh"); return }      // read it, or try again, at once
+            else if (path === "/api/allow?on=1") { lookAsked = true; if (looking) { refresh.next = "full"; poll() } else act("/api/refresh"); return }      // try again: at once, or after the one that runs
+            else if (add || path === "/api/cache/clear") { act("/api/refresh"); return }      // read it
             if (r && r.ok && path.indexOf("/api/queue?") === 0) { seenJob = true; outcome = null }      // a quick one may be over before the next look
             poll(answered)
         })
@@ -301,7 +299,11 @@ Rectangle {
     // Removes an app, after the question. The banner and the app itself show how it goes; only a failure gets the dialog.
     function uninstall(item) {
         var path = "/api/uninstall?id=" + item.id
-        if (item.inUse) { tell(item.name + " is open", "The unit does not remove an app that is open. Choose another source or app first."); return }
+        if (item.inUse) {
+            tell(item.name + " is open", "The unit does not remove an app that is open. It may still be running in the background.\n\n"
+                 + "Disconnect any phone using the app, switch to the radio and open another app. When the bars disappear, try again.")
+            return
+        }
         if (!uninstallAsk) { remove(path); return }
         ask("Uninstall " + item.name + "?", "The app and its saved data are deleted from the unit.", path, "", "",
             st.uninstallAsk !== undefined ? "/api/ask?what=uninstall&on=0" : "")       // an older service cannot keep that choice
@@ -381,7 +383,8 @@ Rectangle {
     }
     function filterInstalled(on) { tab = on ? "installed" : "apps" }
     function updateOf(item) {                     // what the repositories have for one that is installed, if that is newer; or null
-        for (var i = 0; i < offers.length; i++) if (parseInt(offers[i].app.id) === parseInt(item.id) && offers[i].app.state === "update" && offers[i].app.supported !== false) return offers[i]
+        var list = offersBy[idKey(item.id)] || []
+        for (var i = 0; i < list.length; i++) if (list[i].app.state === "update" && list[i].app.supported !== false) return list[i]
         return null
     }
 
@@ -404,22 +407,50 @@ Rectangle {
                 if (same[k].repo === from) own = same[k]
                 if (!best || (same[k].supported !== false && (best.supported === false || same[k].versionCode > best.versionCode))) best = same[k]
             }
-            out.push({ "app": own ? own : best, "same": same, "all": all, "from": own ? from : -1 })
+            out.push({ "app": own ? own : best, "same": same, "all": all, "from": own ? from : -1, "text": Search.plain(textOf(same)), "ids": Search.ids(a.id) })
         }
         return out
     }
-    function installedItem(id) { for (var i = 0; i < installed.length; i++) if (installed[i].id === id) return installed[i]; return null }
-    function sourceOf(item) {                     // another branch of it counts too, where the one it came from is not in the list
-        var near = -1, was = item.repoLabel ? item.repoLabel.split("@")[0].toLowerCase() : ""
-        for (var i = 0; i < repos.length; i++) {
-            if (repos[i].url === item.repo) return i
-            if (near < 0 && was !== "" && repoText(repos[i]).split("@")[0].toLowerCase() === was) near = i
+    function textOf(same) {                       // what the search of the Apps tab looks in: of every repository that has it; repoText has its owner in it
+        var text = ""
+        for (var i = 0; i < same.length; i++) {
+            var a = same[i], r = repos[a.repo]
+            text += " " + a.name + " " + a.author + " " + a.version + " " + a.summary + " " + repoText(r) + (r ? " " + r.name : "")
         }
-        return near
+        return text
+    }
+    // The lists by what is looked for in them: each row asks several times whenever anything changes. By the number of the ID, as text
+    property var installedBy: { var by = {}; for (var i = 0; i < installed.length; i++) by[idKey(installed[i].id)] = installed[i]; return by }
+    property var offersBy: { var by = {}; for (var i = 0; i < offers.length; i++) { var k = idKey(offers[i].app.id); if (by[k]) by[k].push(offers[i]); else by[k] = [offers[i]] } return by }
+    property var queuedBy: {                      // only those that are on their way: of these there is one for each ID
+        var by = {}
+        for (var i = 0; updating && i < st.queue.length; i++) if (st.queue[i].state === "waiting" || st.queue[i].state === "running") by[idKey(st.queue[i].id)] = st.queue[i]
+        return by
+    }
+    property var reposBy: {                       // the first at an address, and the first with a name, on whichever branch
+        var by = { "url": {}, "name": {} }
+        for (var i = 0; i < repos.length; i++) {
+            var name = repoText(repos[i]).split("@")[0].toLowerCase()
+            if (by.url[repos[i].url] === undefined) by.url[repos[i].url] = i
+            if (by.name[name] === undefined) by.name[name] = i
+        }
+        return by
+    }
+    function idKey(id) { return "" + parseInt(id) }
+    function installedItem(id) { return installedBy[idKey(id)] || null }
+    function sourceOf(item) {                     // another branch of it counts too, where the one it came from is not in the list
+        var at = reposBy.url[item.repo], near = item.repoLabel ? reposBy.name[item.repoLabel.split("@")[0].toLowerCase()] : undefined
+        return at !== undefined ? at : near !== undefined ? near : -1
+    }
+    // An app left by a previous Homebrew already occupies the ID. Only offer sources
+    // the service recognises as that app, even before it has an installed record.
+    function sourcesOf(offer) {
+        if (offer.app.state === "lost") return offer.same.filter(function (a) { return a.state === "lost" })
+        return installedItem(offer.app.id) ? offer.same : offer.all
     }
     // several repositories could give it, and none of them is the one it came from
     function hasToChoose(offer) {
-        var list = installedItem(offer.app.id) ? offer.same : offer.all, n = 0
+        var list = sourcesOf(offer), n = 0
         for (var i = 0; i < list.length; i++) if (list[i].supported !== false) n++
         return offer.from < 0 && n > 1
     }
@@ -444,12 +475,8 @@ Rectangle {
     }
     function running() { for (var i = 0; updating && i < st.queue.length; i++) if (st.queue[i].state === "running") return st.queue[i]; return null }
     function queuedAs(app) {
-        if (!updating) return null
-        for (var i = 0; i < st.queue.length; i++) {
-            var q = st.queue[i]
-            if (parseInt(q.id) === parseInt(app.id) && q.repo === app.repo && (q.state === "waiting" || q.state === "running")) return q
-        }
-        return null
+        var q = queuedBy[idKey(app.id)]           // from whichever repository: the user may have chosen another one than the list shows first
+        return q && (q.repo === app.repo || q.name.toLowerCase() === app.name.toLowerCase()) ? q : null
     }
     // those that need no question of their own: from the repository they came from, or the only one, and made for this IHU
     function updatesIn(list) {
@@ -476,7 +503,8 @@ Rectangle {
         var path = "/api/queue?apps=" + list.join(",")
         if (!installAsk) { act(path); return }
         ask("Update " + count(updates.length, "app") + "?", namesOf(updates, 8) + "\n\nThey are updated one after the other, from the repositories they came from. You can go on using Homebrew meanwhile.\n\n"
-            + "Apps run with full access to the head unit. Install only from sources you trust.", path, "", "", "/api/ask?what=install&on=0")
+            + "Apps run with full access to the head unit. Install only from sources you trust.\n\nAfter a yes, a tap is enough for other apps from there, until Homebrew starts again.", path, "", "", "/api/ask?what=install&on=0")
+        trusting = path
     }
     function outcomeOf(all) {
         var queue = all.filter(function (q) { return q.state !== "cancelled" })      // the user knows of those
@@ -521,15 +549,16 @@ Rectangle {
             + "\n\nApps run with full access to the head unit. Install only from sources you trust."
             + (conflict || lost || foreign || moves ? "" : "\n\nAfter a yes, a tap is enough for other apps from there, until Homebrew starts again."),
             path, working, conflict ? "Replace" : "", conflict || lost || foreign || moves ? "" : "/api/ask?what=install&on=0")        // these four always ask
+        if (!conflict && !lost && !foreign && !moves) trusting = path
     }
 
     // the versions of an installed app: the one listed now, and the older ones. The repository it came from counts;
     // where that lists it no more, any other that does.
     function versionsOf(item) {
-        var from = null
-        for (var i = 0; i < apps.length; i++) {
-            var a = apps[i], r = repos[a.repo]
-            if (a.id === item.id && a.state !== "conflict" && a.versions && a.versions.length > 0 && (!from || (r && r.url === item.repo))) from = a
+        var from = null, same = offersBy[idKey(item.id)], all = same ? same[0].all : []
+        for (var i = 0; i < all.length; i++) {
+            var a = all[i], r = repos[a.repo]
+            if (a.state !== "conflict" && a.versions && a.versions.length > 0 && (!from || (r && r.url === item.repo))) from = a
         }
         var kept = keptOf(item.previous, item.id)
         if (!from) return kept.length === 0 ? null : { "name": item.name, "code": item.versionCode, "self": false, "path": "",
@@ -572,20 +601,19 @@ Rectangle {
         if (j.kind === "selfupdate") return over ? (j.error !== "" ? "Homebrew was not updated" : st.restartNeeded ? "Homebrew is updated" : "Update downloaded") : "Updating Homebrew"
         if (j.kind === "leave") return over ? "Homebrew was not removed" : "Removing Homebrew"       // when it was, nobody is there to say so
         var name = j.app !== "" ? j.app : "The app"
-        if (j.kind === "uninstall") return over ? (j.error !== "" ? name + " was not removed" : name + " removed") : "Uninstalling " + name
-        return over ? (j.error !== "" ? name + " was not installed" : name + " installed") : "Installing " + name
+        if (j.kind === "uninstall") return over ? (j.error !== "" ? name + " was not removed" : name + " removed") : "Uninstalling " + (j.app !== "" ? name : "the app")
+        return over ? (j.error !== "" ? name + " was not installed" : name + " installed") : "Installing " + (j.app !== "" ? name : "the app")
     }
 
     // Adds a repository and reads it straight away. "replaces" is the index of the
-    // entry this address corrects (-1 for a new one): it goes once the new one is in.
+    // entry this address corrects (-1 for a new one): the new one takes its place.
     function addRepo(address, replaces) {
         notice = ""
         if (replaces >= 0 && repos[replaces] && (repos[replaces].url === address || repoText(repos[replaces]) === address)) return
-        request("POST", "/api/repo/add?url=" + encodeURIComponent(address), function (r) {
+        request("POST", "/api/repo/add?url=" + encodeURIComponent(address) + (replaces >= 0 ? "&instead=" + replaces : ""), function (r) {
             if (!r) { notice = "The Store service did not answer."; return }
             if (!r.ok) { keyboard.refuse(r.error); return }
-            if (replaces >= 0) request("POST", "/api/repo/remove?index=" + replaces, function (x) { act("/api/refresh") })
-            else act("/api/refresh")
+            act("/api/refresh")
         })
     }
 
@@ -649,12 +677,13 @@ Rectangle {
 
     // the message of a repository that could not be reached, "" when all is well
     function netError() {
-        for (var i = 0; i < repos.length; i++) if (!repos[i].loaded && repos[i].error.indexOf("Cannot reach") === 0) return repos[i].error
+        for (var i = 0; i < repos.length; i++) if (!repos[i].loaded && offline(repos[i])) return repos[i].error
         return ""
     }
 
+    property string trusting: ""                  // the question that is open says that its yes counts for the repository, too: what it asks for
     // asks first; "path" is requested on a yes, followed in the dialog when "working" gives it a title
-    function ask(title, detail, path, working, word, unasked) { confirm.ask(title, detail, path, working, word, unasked) }
+    function ask(title, detail, path, working, word, unasked) { trusting = ""; confirm.ask(title, detail, path, working, word, unasked) }
     function tell(title, detail) { confirm.ask(title, detail, "") }
 
     function count(n, what) { return n + " " + what + (n === 1 ? "" : "s") }
@@ -680,7 +709,8 @@ Rectangle {
         return out
     }
     function listedAs(item) {                     // what the repositories list for one that is installed, or null
-        for (var i = 0; i < offers.length; i++) if (parseInt(offers[i].app.id) === parseInt(item.id) && offers[i].app.state !== "conflict") return offers[i].app
+        var list = offersBy[idKey(item.id)] || []
+        for (var i = 0; i < list.length; i++) if (list[i].app.state !== "conflict") return list[i].app
         return null
     }
 
@@ -691,6 +721,10 @@ Rectangle {
         if (looking && !lookAsked && !channelLook && (root.compact || (lookTries > 1 && apps.length > 0))) return ""
         var s = jobSays()
         return tr(s.title) + ": " + tr(s.detail) + (s.count !== "" ? "  " + tr(s.count) : "")
+    }
+
+    function allowAsk() {
+        ask("Allow internet access?", "The unit's firewall may be blocking this app. This adds a permission for outgoing secure web connections and name lookups. It covers the whole unit, not only this app. Nothing incoming is opened, and you can take it back in the settings.", "/api/allow?on=1")
     }
 
     // What is not as it should be, but asks for nothing: behind the warning sign. done: tells the service that it was read
@@ -748,14 +782,13 @@ Rectangle {
             return says
         }
         if (j.kind !== "refresh") {
-            says.title = j.kind === "install" ? "Installing " + j.app : "Updating Homebrew"
+            says.title = jobTitle(j)
             says.detail = j.phase
             if (j.total > 0) { says.part = Math.min(1, j.done / j.total); says.count = Math.floor(says.part * 100) + "%" }
             return says
         }
         says.title = "Refreshing"
-        says.detail = j.phase === "checking for updates" ? "Looking for a newer Homebrew" : j.phase === "allowing internet access" ? "Allowing internet access"
-                      : j.phase === "looking for branches" ? "Looking for branches" + (j.app !== "" ? " of " + j.app : "") : j.phase === "downloading" ? "Reading repositories" : "Starting"
+        says.detail = Phases.refreshing(j.phase, j.app)
         if (j.phase !== "downloading") return says
         var all = 0, at = 0
         for (var i = 0; i < repos.length; i++) {          // j.app is the address of the one that is read
@@ -873,7 +906,7 @@ Rectangle {
         anchors.fill: parent
         u: root.u
         onAccepted: {
-            root.trust(action)
+            if (action === root.trusting) root.trust(action)
             if (ticked) request("POST", never, function (r) { if (!r || !r.ok) notice = r ? r.error : "The choice could not be saved." })
             root.goingTo = /^\/api\/(selfupdate\?version=|usb\/|previous\?id=0x000000C1)/.test(action) ? root.askedFor : ""
             if (action.indexOf("/api/uninstall?") === 0) root.remove(action); else if (doing !== "") root.actShown(action, doing); else root.act(action)

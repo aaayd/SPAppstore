@@ -1,4 +1,4 @@
-// SPAppstore - the apps the Store has installed: what the Apps section lists while its filter Manage is on (AppsTab.qml).
+// SPAppstore - apps under Manage, including those a previous Homebrew left behind (AppsTab.qml).
 import QtQuick 2.0
 import "Material.js" as M
 import "Search.js" as Search
@@ -8,9 +8,15 @@ SwipeList {
     signal versionsAsked(var item)
     signal sourcesAsked(var offer)
     property string query: ""
-    function pick(text) { return fits(text, store.installed) }
+    // A previous Homebrew may have left the app behind. Only show what the service
+    // recognises. Keep these out of the installed list until the user agrees.
+    property var unrecorded: store.offers.filter(function (o) { return o.app.state === "lost" && !store.installedItem(o.app.id) }).map(function (o) {
+        var a = o.app
+        return { "id": a.id, "name": a.name, "version": a.installedVersion, "icon": a.icon, "repo": "", "offer": o }
+    })
+    function pick(text) { return fits(text, store.installed.concat(unrecorded)) }
     function fits(text, list) { return list.filter(function (a) { return Search.fits(text.trim(), a.name + " " + a.version + " " + (a.repoLabel ? a.repoLabel : a.repo), a.id) }) }
-    rows: fits(query, store.landing.stock)
+    rows: fits(query, store.landing.stock.concat(unrecorded))
     keyOf: function (item) { return item.id }
     // The room between the cards belongs to them here: when one goes, its place can close altogether
     spacing: 0
@@ -38,7 +44,9 @@ SwipeList {
                          x: 20 * u + (bin.x + bin.width / 2 - width / 2 - 20 * u) * way; y: rest - 46 * u * Math.sin(Math.PI * way); z: slot.gone >= 0 ? 1 : 0
                          scale: 1 - 0.72 * way; rotation: 50 * way
                          picture: store.pictureOf(slot.one); name: slot.one.name; appId: slot.one.id }
-            property var offer: store.updateOf(slot.one)           // a newer version, or null
+            property bool lost: !!slot.one.offer
+            property var offer: lost ? slot.one.offer : store.updateOf(slot.one)
+            property bool unsupported: lost && slot.one.offer.app.supported === false
             property var queued: offer ? store.queuedAs(offer.app) : null
             Column {
                 x: 128 * u; anchors.verticalCenter: parent.verticalCenter; spacing: 6 * u
@@ -51,7 +59,8 @@ SwipeList {
                     Image { objectName: "goSign"; anchors.left: versionChip.right; anchors.leftMargin: 6 * u; anchors.verticalCenter: title.verticalCenter; width: Math.round(24 * u); height: width; smooth: true; source: "icon-go.png" }
                 }
                 Text { width: parent.width; elide: Text.ElideMiddle; textFormat: Text.PlainText
-                       text: slot.one.repoLabel ? slot.one.repoLabel : slot.one.repo; color: M.text2; font.pixelSize: 21 * u }
+                       text: row.unsupported ? tr("Your IHU is not supported for this application") : row.lost ? tr("Install to manage this app again.")
+                             : slot.one.repoLabel ? slot.one.repoLabel : slot.one.repo; color: M.text2; font.pixelSize: 21 * u }
                 StoreButton {                         // not offered any more: only there to switch it off where it is on
                     u: store.u
                     visible: row.auto
@@ -71,9 +80,11 @@ SwipeList {
                 StoreButton {
                     u: store.u
                     visible: row.offer !== null && !row.queued
-                    width: signs.each; height: width; kind: "good"
-                    label: "Update"; icon: "icon-update.png"; iconOff: "icon-update-off.png"
-                    active: store.free
+                    width: signs.each; height: width; kind: row.lost ? "info" : "good"
+                    label: row.unsupported ? "Not supported" : row.lost ? "Install" : "Update"
+                    icon: row.lost ? "icon-install.png" : "icon-update.png"
+                    iconOff: row.unsupported ? "icon-blocked.png" : row.lost ? "icon-install-off.png" : "icon-update-off.png"
+                    active: row.lost ? store.online && !store.busy && !row.unsupported : store.free
                     onClicked: if (store.hasToChoose(row.offer)) tabList.sourcesAsked(row.offer); else store.install(row.offer.app)
                 }
                 StoreButton {
@@ -88,7 +99,7 @@ SwipeList {
                                label: !row.queued ? "" : waiting ? "Waiting" : "Updating" }
                 StoreButton {                         // only where there is something to choose
                     u: store.u
-                    visible: store.versionsOf(slot.one) !== null
+                    visible: !row.lost && store.versionsOf(slot.one) !== null
                     width: signs.each; height: width; kind: "tonal"
                     label: "Versions"; icon: "icon-versions.png"
                     active: !store.busy
@@ -96,7 +107,7 @@ SwipeList {
                 }
                 RemoveButton {
                     u: store.u; store: tabList.store; inUse: slot.one.inUse === true
-                    visible: !row.leaves
+                    visible: !row.lost && !row.leaves
                     width: signs.each; height: width
                     onClicked: store.uninstall(slot.one)
                 }
@@ -109,6 +120,6 @@ SwipeList {
         parent: tabList.contentItem               // where the rows would be
         visible: store.online && tabList.count === 0
         x: tabList.rowX; width: tabList.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 26 * u
-        text: tr(store.installed.length > 0 ? "Nothing installed matches \"" + tabList.query + "\"." : "Nothing installed by the Store yet. Apps that came with the unit are not listed here and are never changed.")
+        text: tr(store.installed.length > 0 || tabList.unrecorded.length > 0 ? "Nothing installed matches \"" + tabList.query + "\"." : "Nothing installed by the Store yet. Apps that came with the unit are not listed here and are never changed.")
     }
 }

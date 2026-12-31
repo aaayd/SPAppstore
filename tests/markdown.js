@@ -55,9 +55,14 @@ var parts = ["*", "**", "_", "`", "```", "[", "]", "(", ")", "![", "<", ">", "<b
 function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n }
 for (var i = 0; i < 4000; i++) { var t = ""; for (var k = rnd(60); k >= 0; k--) t += parts[rnd(parts.length)]; nasty.push(t) }
 nasty.forEach(function (t) {
-    var start = Date.now(), b = M.read(t)
-    M.versions(b)
-    if (Date.now() - start > 700) slow.push([t.substring(0, 12), Date.now() - start])
+    var b, took = []
+    do {                                               // a PC that is busy with something else holds up one reading, not three in a row
+        var start = Date.now()
+        b = M.read(t)
+        M.versions(b)
+        took.push(Date.now() - start)
+    } while (took[took.length - 1] > 700 && took.length < 3)
+    if (took[took.length - 1] > 700) slow.push([t.substring(0, 12), took])
     b.forEach(function (x) { if (x.kind !== "code") (x.cells || [x.text || ""]).forEach(function (y) { if (tag.test(y)) leaks.push([t.substring(0, 60), y.substring(0, 80)]) }) })
     if (b.length > 402) leaks.push([t.substring(0, 12), b.length])
 })

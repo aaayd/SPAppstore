@@ -199,18 +199,18 @@ void icons_known(st_app *list, u32 n)
   while (n--) { cached(path, sizeof path, list); list->has_icon = has_bytes(path); list++; }
 }
 
-typedef struct { st_app *list; u32 n; } tidy_ctx;
+typedef struct { u32 n, sum[ST_MAX_APPS]; } tidy_ctx;          /* the checksums of the names that stay; two alike only keep one too many */
+static u32 name_sum(const char *name) { return st_crc32(0, (const u8 *)name, st_len(name)); }
 
 /* pictures of versions that are not listed any more */
 static void tidy_one(void *ctx, const char *name, int isdir)
 {
   tidy_ctx *t = ctx;
   char path[320], dir[260];
-  u32 i, skip;
-  data_path(dir, sizeof dir, "icons");
-  skip = st_len(dir) + 1;
+  u32 i, sum = name_sum(name);
   if (isdir) return;
-  for (i = 0; i < t->n; i++) { cached(path, sizeof path, &t->list[i]); if (st_eq(path + skip, name)) return; }
+  for (i = 0; i < t->n; i++) if (t->sum[i] == sum) return;
+  data_path(dir, sizeof dir, "icons");
   st_fmt(path, sizeof path, "%s\\%s", dir, name);
   pl_delete(path);
 }
@@ -249,7 +249,12 @@ once_more:
       pl_unlock();
     }
     if (mine) { http_background(0); net_end(); mine = 0; }
-    if (whole && n && !g_again) { tidy_ctx t; t.list = list; t.n = n; pl_list(dir, tidy_one, &t); }
+    if (whole && n && !g_again) {
+      tidy_ctx t;
+      char path[320];
+      for (t.n = 0; t.n < n; t.n++) { cached(path, sizeof path, &list[t.n]); t.sum[t.n] = name_sum(path + st_len(dir) + 1); }
+      pl_list(dir, tidy_one, &t);
+    }
   }
   pl_lock();
   if (list && g_again && !g_st.quit) { pl_unlock(); goto once_more; }

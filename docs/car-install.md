@@ -59,11 +59,14 @@ size and CRC-32:
 Up to 0.1.15 these were two files, plus `Z_appVersion.vbf`, which raised the installed version by one
 letter. That set is proven on the car. **The single file is not car-tested yet**: its paths and fields are those
 of the two files, and several modules in one VBF is how sensus-capture's nine-module package is made.
-If the app installs without its launcher icon, the second module was not taken.
+A missing icon alone cannot tell you whether the unit copied the second module. One owner found
+[Homebrew under System before it appeared in Apps](https://github.com/aaayd/SPAppstore/issues/31#issuecomment-8191131122).
+[Another reported that it started working later](https://github.com/aaayd/SPAppstore/issues/60#issuecomment-8250818662).
+Neither report establishes how long it takes or what makes the icon appear.
 
 ## Compared with vbf-usb-pack
 
-Both are read by the same installer in the unit, and both only copy files and note a new version of one part:
+Both go through the unit's software download. Its handling of the [music database](#usb-updates-and-gracenote) matters even when the VBF contains only app files.
 
 | | `build.py car <XX>` | vbf-usb-pack |
 |---|---|---|
@@ -75,6 +78,18 @@ Both are read by the same installer in the unit, and both only copy files and no
 `build.py car <XX> usb-pack` writes the second kind; for the same files it gives the same bytes as `vbf_pack.py`. It is not the
 default, because the test car (3.2) refused that container, and because the restarts on the 3.0 and 3.1 do not come from the
 container: the files had arrived, or nothing of Homebrew could have been started.
+
+## USB updates and Gracenote
+
+Some owners saw a database error when changing tracks after a USB installation
+([#17](https://github.com/aaayd/SPAppstore/issues/17), [#64](https://github.com/aaayd/SPAppstore/issues/64)).
+The full and update VBFs of 1.6.0 and 1.7.0 use the music database part number `31667039` and contain no replacement database.
+On one IHU 3.0 software version the car's Gracenote installer can clear the database folder before copying files.
+We do not know whether that happened in either car.
+
+Once Homebrew opens, use its own updater or [USB reader](#once-homebrew-is-on-the-unit-installing-from-a-stick-without-the-software-download).
+Both avoid the car's Gracenote installer. This does not repair an existing error. First installation and some recovery procedures
+still use the car's installer.
 
 ## Processors: build for the Cortex-A9
 
@@ -93,7 +108,7 @@ those instructions. The A15 runs the same programs.
 **One owner of a 3.0 reports that it ended the restarts**, after several tries to be quick enough
 ([#36](https://github.com/aaayd/SPAppstore/issues/36)); nothing more is known from cars. [`Homebrew_rescue.vbf`](https://github.com/aaayd/SPAppstore/releases/latest/download/Homebrew_rescue.vbf)
 (`build.py rescue <XX>`, 2.5 kB) goes in the same way Homebrew did. It is
-one file, a manifest that names no service, so the unit has nothing of Homebrew to start by itself. It deletes nothing, and the
+one file, a manifest that names no service, so the unit has nothing of Homebrew to start by itself. The
 programs stay as they are: opening Homebrew can still make the unit restart once.
 
 1. FAT32 stick, only this file on it, in the root. Not `_update.vbf`: that kind needs the service that does not run.
@@ -143,7 +158,7 @@ When it was uninstalled by mistake, or does not open any more. This goes by the 
 1. If it still opens: the "i", **Versions**, goes back to the version before. If only its screen fails, open it three times and leave it open
    for two minutes each time ([updating.md](updating.md#when-the-new-version-does-not-work)).
 2. Otherwise take the full file, `Homebrew_v<version>.vbf`, of a **newer** version than the last one you put in from a stick. The car
-   refuses that very one, also after Homebrew was uninstalled. If there is no newer release yet, take that of a newer beta from the
+   refuses that very one, also after Homebrew was uninstalled. Up to 1.7.0 and in some betas after it, the car also refuses the full file after the `_update.vbf` of the same version. If there is no newer release yet, take that of a newer beta from the
    [list of releases](https://github.com/aaayd/SPAppstore/releases). Updates made inside the app do not count: the car does not notice those.
 3. Put it in as [the first time](../README.md#install), and do not open Homebrew before: one that runs cannot be written over.
 
@@ -166,8 +181,32 @@ installed"* message. So:
   `build.py car <XX>` makes you pass them so you can't forget.
 * Keep climbing, never reuse. Automatic builds take the next ones by themselves ([releasing.md](releasing.md)).
 
-If the car ever says *"a newer version is installed"*, you reused letters. Pick
-higher ones and rebuild.
+The message alone does not tell you the cause. Check the stick first:
+`python tools/usb-stick.py --first-install <stick>` checks the files without changing them.
+It cannot read the car's history.
+
+For 1.7.0, the full file and `_update.vbf` share a part number and letters (`31667039` and `FO`).
+The update leaves files for an existing Homebrew service
+to pick up. If the car accepted it before Homebrew was installed, it can remember the letters
+even though no app appears. Renaming the file does not help. Use the **full** file of a newer
+release. If neither file was accepted, check for [hidden files](#hidden-_-file-that-fails-the-install-with-newer-version-has-been-installed-error)
+and report the exact file name, the check result, the IHU version and when the message appeared.
+
+## Gracenote database error
+
+Some units say *"Gracenote database error. Reinstall the database or contact a Volvo dealer"* after an installation from a USB stick, mostly when
+music plays over Bluetooth. Owners of an IHU 3.0, a 3.1 and of cars from 2019 reported it (#17, #64), also with other apps that came in this way.
+
+**Why, most likely:** the VBF has the part number of Volvo's music database, `31667039`, as the unit takes no other file from a stick so easily. The
+unit then notes our version letters for a database that has not changed, and the two no longer agree. That is what
+[another developer](https://github.com/x119/OpenIHU/issues/9) found. It is not proven: the installation could also harm the database itself.
+
+**What helps:** Volvo's own file, `31667039` version `AA`, from its [support page](https://www.volvocars.com/uk/support/downloads/gracenote/). It is
+2 GB, and the unit takes it although its letters are lower. It removed the message in several cars. Whether Homebrew stays in the car then has not been
+reported; there is no known reason why it should not. Do not uninstall it first.
+
+**Afterwards** update Homebrew and the apps inside Homebrew: that does not touch this part. Each installation from a stick that the car itself offers
+as a *Gracenote* update can bring the message back.
 
 ## Hidden `._` file that fails the install with "Newer version has been installed" error
 
@@ -185,6 +224,10 @@ looks like one.
 ```sh
 dot_clean -m /Volumes/YOUR_STICK
 ```
+
+Do it after the last file was copied. You can also type `dot_clean -m` and a space, and drag the stick's icon into the Terminal window instead of
+typing its name. Copying in another way does not help: `cp`, `cp -X`, `cp` with `COPYFILE_DISABLE=1` and `cat` all left a `._` file on a FAT32
+volume (macOS 27.2).
 
 **Windows / Linux** — you won't create this file yourself, but if the stick ever
 passed through a Mac, delete any leftover `._*` files:
@@ -205,7 +248,9 @@ of the unit, later ones from the first time Homebrew is opened, and its program 
 every try, and leaves a mix: the files before `SPAppstoreService.exe` are new, the rest is old. Seen on the car with 1.0.2
 over 1.0.0; Homebrew went on working.
 
-So for a unit that has Homebrew, update inside the app, or build the other kind:
+If Homebrew opens, update inside the app. If installation was interrupted and Homebrew cannot open,
+`python tools/usb-stick.py --interrupted-install <stick> <file>` puts the update file in the root.
+This still goes through the Gracenote installer. To build that file:
 
 ```sh
 python build.py car <XX> update   # build/car/Homebrew_v1.1.0_update.vbf
@@ -214,7 +259,8 @@ python build.py car <XX> update   # build/car/Homebrew_v1.1.0_update.vbf
 It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when it
 starts the next time (`core/store/update.c`): with the unit up to 1.1.2 and when an app starts with the car, else when Homebrew
 is opened. Homebrew may close by itself once then; open it again. It put 1.0.2 over a running 1.0.0 in a car (IHU 3.2). It does
-nothing on a unit without Homebrew.
+nothing on a unit without Homebrew. When it was put into such a unit by mistake, the full file comes after it, and needs later letters: `car <XX> update <WW>`
+gives the update file letters of its own, earlier than `XX`. Automatic builds do so ([releasing.md](releasing.md)).
 
 ## Building and putting it on the stick
 
@@ -225,7 +271,8 @@ python build.py car BH          # BH = new, higher-than-last version letters
 That produces `build/car/Homebrew_v1.0.0.vbf`.
 
 Copy that file to the root of a FAT32 USB stick, and take older VBFs off it.
-`python tools/usb-stick.py <stick> <file>` copies it, reads it back, deletes a Mac's `._` files and says what else is wrong. Nothing else
+`python tools/usb-stick.py --first-install <stick> <file>` checks for the full Homebrew file before copying it,
+reads it back, removes AppleDouble `._*.vbf` files and says what else is wrong. Omit `--first-install` for a rescue stick. Nothing else
 needs to be there; leftover `SPAppstore-*.log` files from a previous run are the
 unit's logs (see below) — move them off and keep them, don't ship them back.
 A half-written VBF fails the unit's CRC and wastes a trip to the car.
@@ -236,12 +283,14 @@ is at `\HDD3\Qt\0x000000C1\app\` and its launcher icon is on the home screen.
 
 ## Once Homebrew is on the unit: installing from a stick without the software download
 
-Since 1.0.4 Homebrew reads VBFs itself. Put them anywhere on the stick; in a folder the car's own software download does
-not offer them. Open Homebrew, **Repositories**,
-**Install from USB**, and go to the folder. Each file is listed with the name on its tile, its picture and version (a file that holds no app
-with its file name and the reason). An app goes in through the unit's app manager, so there is no wait and no
-restart; Homebrew itself is updated like that too, from either of its VBFs. No part number or version letters are
-looked at, and no internet is needed.
+Since 1.0.4 Homebrew reads VBFs itself. Leave the root free of VBFs (including hidden `._*.vbf` files).
+For a Homebrew update, put one full or update file in a folder called `Homebrew` on a FAT32 stick.
+`python tools/usb-stick.py --in-app <stick> <file>` does this and reads it back. Omit `<file>` to check without writing.
+If the car offers a Gracenote update, decline it. Open Homebrew, **Repositories**, **Install from USB**, then **Homebrew**.
+Check the version and press **Update**. The computer cannot check which version is already on the unit.
+Each file is listed with the name on its tile, its picture and version (a file that holds no app
+with its file name and the reason). Other apps go in through the unit's app manager. For Homebrew itself,
+the service starts again to apply the update. No part number or version letters are checked and no internet is needed.
 
 Before anything is changed: every checksum in the file (each block's, and that of the whole), one app in it, under the
 ID its manifest names, the program there and made for this kind of unit, room on the unit. A VBF says nothing about which
@@ -256,15 +305,26 @@ Tested on a PC only (`tests/part_usb.py`, `tests/part_usbself.py`); not tried in
 
 ## Taking Homebrew off the unit
 
-For example before the car is sold. **Not tried in a car yet.** First uninstall the apps, under **Apps**, **Manage**: without Homebrew nobody
-could remove them any more. Then the gear, **Remove Homebrew** at the end of the list (`core/store/leave.c`).
+**Remove the apps first**, under **Apps**, **Manage**. Uninstalling an app deletes its saved data too.
+Then tap the gear and **Remove Homebrew** at the end of the list (`core/store/leave.c`). This last step has not been tried in a car yet.
+Removing Homebrew from Sensus first leaves the other apps on the unit and loses Homebrew's record of them.
+
+* **Uninstall is grey.** An app can still be open on another tile. For Android Auto+, park, disconnect the phone
+  (including wireless projection), switch to the radio and open another app or the car's navigation.
+  Wait for the moving bars to disappear, then try again. An [IHU 3.0 owner](https://github.com/aaayd/SPAppstore/issues/31#issuecomment-8225882521)
+  was able to remove Android Auto+ in Sensus after getting it out of the background.
+* **Homebrew was already removed.** If you only want to remove the remaining app, look for it in Sensus first.
+  If Homebrew is back, refresh the trusted repository that has the app. Since 1.7.29-test, **Install** in **Apps**
+  can offer to take over a matching app. This build also lists it under **Manage**. Check the source and version:
+  accepting installs that version and keeps the app's data. Cancel changes nothing. Once it is managed, you can
+  uninstall it. Leave factory apps alone. Taking over an app has only been tested on emulated units.
 
 Homebrew asks the unit's app manager for it with the request that removes any other app ([qtarbiter.md](qtarbiter.md#removing)).
 Gone then: `\HDD3\Qt\0x000000C1` with the settings, the two launcher icons, and `\HDD3\homebrew\Store`. What stays:
 
 * the logs in `\HDD3\homebrew\logs`, of Homebrew and of other apps. **Clear cache and logs** deletes all but those that are open;
 * the version letters that the unit's software download noted for part `31667039`. To put Homebrew on again, use a VBF with later letters;
-* apps that came to the unit another way than through Homebrew.
+* apps that Homebrew has no record of, including those left by an earlier installation.
 
 If the unit does not do it, Homebrew is still there and says so, at once or when it is opened after the next start of the unit.
 
@@ -272,6 +332,8 @@ If the unit does not do it, Homebrew is still there and says so, at once or when
 
 **With the screen working**, plug in a single ordinary stick and tap the "i", **Logs**, **Save to USB**.
 Wait for the result. Each save gets a new folder, `SPAppstore-logs\0001` and so on. This does not turn on automatic copies.
+Saving waits for a copy in progress. When Homebrew says you can take the stick out, automatic copies to all sticks
+stop until Homebrew sees all sticks removed or you open it again. If it asks you to leave the stick in, wait for shutdown.
 
 **If the screen does not come up**, use a separate stick for diagnostics:
 
@@ -279,11 +341,12 @@ Wait for the result. Each save gets a new folder, `SPAppstore-logs\0001` and so 
 2. Plug it in before opening Homebrew. Homebrew copies `SPAppstore-view.log` and `SPAppstore-store.log`
    into that folder, and `SPAppstore-view-install.log` if present. It replaces those files on each copy.
 3. Leave the stick in while the unit is running. Copies can repeat every ten seconds for about two minutes
-   after opening Homebrew or detecting a prepared stick. A manual save on that stick does not stop them.
+   after opening Homebrew or detecting a prepared stick.
 4. Once the unit has shut down, take the stick to a computer. Rename or remove `SPAppstore-auto-logs`
    before using that stick for anything else. Homebrew never creates that folder itself.
 
-Earlier versions, including 1.7.0 and 1.7.29-test, copy logs to the root of every stick automatically.
+Versions 1.7.0, 1.7.29-test and 1.7.53-test can copy logs to the root of every stick automatically.
+In 1.7.53-test a successful manual save normally stops those copies, but the diagnostic folder is not required.
 
 `store.log` is the service: clock, cert roots, repositories, downloads, the
 internet attempts, update checks, reboot attempts. `view.log` is the screen:

@@ -42,6 +42,7 @@ typedef struct {
   u32 version_code, size;
   char icon[300];             /* the picture the index names, or "" */
   int has_icon;               /* a picture of it is there (icons.c) */
+  int folder; u32 folder_at;  /* is there a folder with its ID: 1 yes, 2 no, 0 not looked yet; and when that was (state.c) */
   char page[ST_PAGE_PATH], changes[ST_PAGE_PATH];      /* the Markdown files the index names, from there; or "" (page.c) */
   u32 ihu;                    /* IHU_* bits of the unit versions it is made for; IHU_ALL when the index names none */
   int lost_looked; char lost[32];     /* what lies unrecorded in its folder: 1 this app, in version "lost"; 2 something else; 0 not looked yet */
@@ -60,9 +61,12 @@ typedef struct {
   int used;                   /* it is open right now (inuse.c) */
   int prev_looked; u32 prev_code; char prev[24]; /* the version before it, if that is kept (previous.c): 1 yes, 2 no */
 } st_inst;
+/* their names are in jobs.c */
+enum { JOB_NONE, JOB_REFRESH, JOB_INSTALL, JOB_UNINSTALL, JOB_UPDATE /* queue.c */, JOB_SELFUPDATE, JOB_LEAVE, JOB_TEST /* background.c */, JOB_KINDS };
+enum { PH_NONE, PH_STARTING, PH_DOWNLOADING, PH_READING, PH_VERIFYING, PH_KEEPING, PH_UNPACKING, PH_PROGRAMS, PH_INSTALLING, PH_HANDOVER, PH_REMOVING, PH_OWN_UPDATE, PH_BRANCHES, PH_ALLOWING, PH_DONE, PH_FAILED, PHASE_COUNT };
 typedef struct {
-  char kind[16];              /* "", "refresh", "install", "uninstall", "update" (queue.c), "selfupdate", "leave" */
-  char phase[24];             /* downloading, verifying, unpacking, installing, done, failed */
+  int kind;                   /* JOB_... */
+  int phase;                  /* PH_... */
   char app[64];
   char error[200];
   u32 done, total;            /* bytes for the current phase */
@@ -111,7 +115,7 @@ typedef struct {
 extern st_state g_st;
 
 void store_init(void);
-int store_repo_add(const char *url, char *err, u32 errcap);
+int store_repo_add(const char *url, u32 instead, char *err, u32 errcap);     /* instead: it takes the place of this one, and is off if that was; ST_REPO_SELF: it is one more */
 int store_repo_remove(u32 idx);
 const char *store_repo_switch(u32 idx, int on);                /* on or off; 0, or why not */
 const char *store_repo_branch(u32 idx, const char *branch);     /* look at another branch; 0, or why not */

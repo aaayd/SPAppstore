@@ -10,7 +10,7 @@
 #include "store/store.h"
 #include "store/internal.h"
 
-#define MOST 16u
+#define MOST 64u
 #define WAS_HANS "zh-CN"                               /* what zh-Hans was called in 1.7. An update leaves that file behind */
 #define FILE_MAX (256u * 1024u)
 
@@ -82,10 +82,9 @@ void language_load(void)
 
 const char *language_set(const char *id)
 {
-  char path[300];
+  const char *why;
   if (id[0] && !st_eq(id, "en") && find(id) < 0) return "There is no such language.";
-  data_path(path, sizeof path, "language");
-  if (id[0] ? pl_write_all(path, id, st_len(id)) : pl_exists(path) && pl_delete(path)) return "The choice could not be saved.";
+  if ((why = keep_choice("language", id[0] ? id : 0)) != 0) return why;
   pl_lock(); st_copy(g_id, sizeof g_id, id); pl_unlock();
   pl_log("language: %s", id[0] ? id : "automatic");
   return 0;

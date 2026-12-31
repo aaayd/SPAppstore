@@ -27,6 +27,7 @@ jobs:
     outputs:
       name: ${{ steps.version.outputs.name }}
       letters: ${{ steps.version.outputs.letters }}
+      update: ${{ steps.version.outputs.update }}
       beta: ${{ steps.version.outputs.beta }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +55,7 @@ jobs:
         env:
           LETTERS: ${{ steps.version.outputs.letters }}
           RESCUE: ${{ steps.version.outputs.rescue }}
+          UPDATE: ${{ steps.version.outputs.update }}
           BETA: ${{ steps.version.outputs.beta }}
           # where the hardware report goes (docs/telemetry.md). Not a secret once it is in a release, but forks do not have it. A beta
           # without it asks and shows the report, and sends nothing; a release without it has no telemetry at all
@@ -61,7 +63,7 @@ jobs:
         run: |
           python build.py host
           # two VBFs: for a car without Homebrew, and for one whose Homebrew is running
-          python build.py car "$LETTERS" update
+          python build.py car "$LETTERS" update "$UPDATE"
           mv build/car/*_update.vbf build/
           python build.py car "$LETTERS"
           mv build/*_update.vbf build/car/
@@ -218,6 +220,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           NAME: ${{ needs.build.outputs.name }}
           LETTERS: ${{ needs.build.outputs.letters }}
+          UPDATE: ${{ needs.build.outputs.update }}
           BETA: ${{ needs.build.outputs.beta }}
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
@@ -227,10 +230,12 @@ jobs:
           {
             printf '%s\n\n---\n\n' "$MESSAGE"
             [ -z "$BETA" ] || printf 'A beta: it may not work. Published without the automatic tests.\n\n'
-            printf '**In a car without Homebrew:** `Homebrew_v%s.vbf` on a USB stick, see the [README](https://github.com/%s#install).\n' "$NAME" "$GITHUB_REPOSITORY"
-            printf '**In a car with Homebrew:** update inside the app. `Homebrew_v%s_update.vbf` does it from a USB stick.\n\n' "$NAME"
+            guide="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md"
+            printf '**First install:** put only `Homebrew_v%s.vbf` in the root of a FAT32 stick. The `_update.vbf` file cannot install Homebrew. Read the [installation steps and Gracenote warning](%s#install) first.\n\n' "$NAME" "$guide"
+            printf '**Already installed, missing icon or just a circle?** [Check what happened](%s#if-something-goes-wrong) before trying another file.\n\n' "$guide"
+            printf '**Homebrew already opens:** update inside the app. For USB, put `Homebrew_v%s_update.vbf` in a `Homebrew` folder and leave the root free of VBFs. Decline any Gracenote prompt. In Homebrew choose **Repositories → Install from USB → Homebrew → Update**.\n\n' "$NAME"
             printf '**A unit that keeps restarting:** `Homebrew_rescue.vbf`, see [the steps](https://github.com/%s/blob/main/docs/car-install.md#a-unit-that-keeps-restarting). Not for any other car.\n\n' "$GITHUB_REPOSITORY"
-            printf 'The `.zip` and `spappstore.json` are for cars that update themselves, the `.sha256` files are the checksums. Built from %s, USB version letters %s%s.\n' "$GITHUB_SHA" "$LETTERS" "$([ -n "$BETA" ] || echo ', tested on a PC')"
+            printf 'The `.zip` and `spappstore.json` are for cars that update themselves, the `.sha256` files are the checksums. Built from %s, USB version letters %s (update file: %s)%s.\n' "$GITHUB_SHA" "$LETTERS" "$UPDATE" "$([ -n "$BETA" ] || echo ', tested on a PC')"
           } > notes.md
           publish() { gh release create "$NAME" files/*.vbf files/*.zip files/*.sha256 "$@" --target "$GITHUB_SHA" --title "Homebrew $NAME" --notes-file notes.md; }
           if gh release view "$NAME" > /dev/null 2>&1; then

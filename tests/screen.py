@@ -21,8 +21,9 @@ import zlib
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QObject, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QWheelEvent  # noqa: E402
+from PySide6.QtQml import QQmlProperty  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 import shiboken6  # noqa: E402
@@ -68,6 +69,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["any"] = self.path.endswith("1")
         if self.path.startswith("/api/ask?"):
             svc["ask-install" if "what=install" in self.path else "ask-uninstall" if "what=uninstall" in self.path else "ask"] = self.path.endswith("1")
+        if self.path.startswith("/api/allow?on="):
+            svc["allowed"] = self.path.endswith("1")
         if self.path.startswith("/api/background"):
             svc["background"] = dict(state="first" if self.path.endswith("on=1") else "off", running=True, step="Reading the repositories", note="", off="", last="", stick="")
         if self.path.startswith("/api/auto-add"):
@@ -99,6 +102,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc.update(kind="update", until=time.time() + 60)
         if self.path.startswith("/api/refresh"):
             svc["looks"] += 1
+            if "read" in svc:                       # as the service: that the connection is back shows only when it reads again
+                svc["read"] = svc["offline"]
             svc.update(kind="refresh", until=time.time() + svc.get("long", 0.4))
         if self.path == "/api/leave":
             svc.update(kind="leave", phase="removing", until=time.time() + 60)
@@ -130,7 +135,7 @@ class Service(http.server.BaseHTTPRequestHandler):
                 svc.update(dir="My apps\\Games" if "open=" in self.path else "")
             svc["look"] = svc.get("look", 0) + 1
         if self.path == "/api/logs/save":
-            self.answer({"ok": True, "said": svc["stick"]} if svc.get("stick") else {"ok": False, "error": "No USB stick found."})
+            self.answer(svc.get("stick") or {"ok": False, "error": "No USB stick found."})
             return
         self.answer({"ok": True})
 
@@ -165,9 +170,9 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["gets"] = svc.get("gets", []) + [self.path]
             self.answer({"apps": [{"id": "0x%08X" % (0x70 + i), "name": n, "supported": not i, "summary": s} for i, (n, s) in enumerate((("Weather", "The weather where you are, told in a sentence that needs more than one line on this screen."), ("Radio", "Plays <b>radio</b>."), ("Bare", "")))]})
             return
-        bad = svc["offline"]
+        bad = svc.get("read", svc["offline"])
         self.answer({
-            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": True,
+            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
             "job": {"running": time.time() < svc["until"], "live": False, "done": svc.get("job-done", 0), "total": svc.get("job-total", 0), "kind": svc["kind"], "phase": svc.get("phase", "x"), **({"cancel": svc["cancel"]} if "cancel" in svc else {}), "app": svc.get("job-app", "A"), "error": svc.get("job-error", "") if time.time() >= svc["until"] else ""},
             "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []), "previous": svc.get("before"),
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
@@ -225,12 +230,12 @@ def main():
             bad.append("files are counted before main.cpp says so")
         root.setProperty("total", 118); root.setProperty("there", 110)
         plain.show()
-        titles = set()
+        titles = []
         for lang in [""] + langs:
             root.setProperty("language", lang)
             wait(0.1)
             drawn = all_texts(root)
-            titles.add(drawn[0].property("text"))
+            titles.append(drawn[0].property("text"))
             said = " ".join(i.property("text") for i in drawn)
             page_height, area = root.findChild(QQuickItem, "page").height(), root.findChild(QQuickItem, "page").parentItem().parentItem()
             for wrong, what in (("%" in said or "Homebrew_v%s_update.vbf" % build.version()[0] not in said, "a placeholder is left"), ("110" not in said or "118" not in said, "how far it is"), (any(i.property("contentWidth") > i.width() + 1 for i in drawn), "a text is too wide"),
@@ -239,9 +244,8 @@ def main():
                     bad.append((lang, what))
             if len(sys.argv) > 1:
                 plain.grabWindow().save(os.path.join(sys.argv[1], "unfinished-%s.png" % (lang or "en")))
-        if len(titles) != 1 + len(langs):
-            bad.append("%d titles" % len(titles))
-        for spoken, want in ((["de_CH"], "de"), (["zh-TW"], "zh-Hant"), (["zh_CN"], "zh-Hans"), (["en_GB", "de"], ""), (["xx"], ""), ([], "")):
+        bad += [(lang, "is in English") for lang, title in zip(langs, titles[1:]) if title == titles[0]]          # two languages may say the same: Croatian and Bosnian do
+        for spoken, want in ((["de_CH"], "de"), (["zh-TW"], "zh-Hant"), (["zh_CN"], "zh-Hans"), (["en_GB", "de"], ""), (["no_NO"], "nb"), (["pt_BR"], "pt"), (["xx"], ""), ([], "")):
             fresh = QQuickView()
             with open(page, "w", encoding="ascii") as f:
                 f.write(re.sub(r"property var spoken: .*", "property var spoken: %s" % json.dumps(spoken), text))
@@ -250,7 +254,7 @@ def main():
             if fresh.rootObject().property("language") != want:
                 bad.append((spoken, fresh.rootObject().property("language")))
     check("the page for an unfinished installation can be drawn, in each language, and picks that of the unit", root is not None and not plain.errors() and not warnings and
-          not lacking.search(text) and not bad, [e.toString() for e in plain.errors()] + warnings + bad)
+          not lacking.search(re.sub(r"property var words: .*", "", text)) and not bad, [e.toString() for e in plain.errors()] + warnings + bad)
     plain.hide()
     view = QQuickView()
     view.engine().warnings.connect(lambda w: warnings.extend(x.toString() for x in w))
@@ -504,7 +508,7 @@ def main():
 
     # ---- without a connection it tries again by itself
     def retry_checks():
-        svc["offline"] = True
+        svc.update(offline=True, read=False)
         n = looks()
         plane.setProperty("layoutState", 2)
         store.setProperty("lookedAt", 0)
@@ -517,6 +521,31 @@ def main():
         svc["offline"] = False
         wait(22)
         check("connection back: found", looks() == n + 3 and store.property("lookTries") == 0, looks())
+        # the car's connection can take more than five minutes: it must not give up before that (the timer is made faster here)
+        again = [t for t in store.findChildren(QObject) if t.property("interval") == 20000][0]
+        card = lambda: any("Cannot reach" in x for x in texts(plane))
+        QQmlProperty(again, "interval").write(300)
+        svc["offline"] = True
+        store.setProperty("lookTries", 1)
+        QMetaObject.invokeMethod(store, "look")
+        wait(14)
+        check("offline for long: it goes on trying", store.property("lookTries") > 7 and card(), store.property("lookTries"))
+        svc["offline"] = False
+        wait(4)
+        check("connection back after long: the message goes by itself", not card() and store.property("lookTries") == 0, texts(plane))
+        n = looks()
+        wait(3)
+        check("and then it is quiet", looks() == n, looks() - n)
+        svc["offline"] = True
+        QMetaObject.invokeMethod(store, "look")
+        wait(2)
+        check("a Refresh of the user's without a connection says so", card(), texts(plane))
+        svc["offline"] = False
+        wait(4)
+        check("and that message goes by itself, too", not card(), texts(plane))
+        QQmlProperty(again, "interval").write(20000)
+        n = looks() - 3                           # what follows counts from here
+        del svc["read"]
         svc["version"] = "2"
         wait(3)
         check("a new service version is asked to look", looks() == n + 4, looks())
@@ -737,6 +766,14 @@ def main():
     # ---- searching the apps, and the same app in several repositories
     def variant(v):
         return v.toVariant() if hasattr(v, "toVariant") else v
+
+    def after_removal():
+        # The bin takes the place of Install for a while after the next answer from the service.
+        for _ in range(40):
+            if not variant(store.property("installed")) and named("bin") is None and there("Install"):
+                return
+            wait(0.1)
+        check("Install returns after the removal animation", False, labels(plane))
 
     def listed():
         """the names of all apps in the list, also of those further down, in its order"""
@@ -998,7 +1035,7 @@ def main():
         check("a search that finds only such an app says how to see it", rows() == [] and any(t.startswith('No supported app matches "radar". 1 app is hidden') for t in texts(plane)), texts(plane))
         picture("apps-hidden")
         tap("Supported apps only")
-        check("a tap on the filter shows it, greyed out", [r[0] for r in rows()] == ["Old radar"] and there("Not supported"), rows())
+        check("a tap on the filter shows it, greyed out", [r[0] for r in rows()] == ["Old radar"] and there("Not for this IHU"), rows())
         tap("Clear search")
         picture("apps-all")
         check("then all of them are listed: what cannot be used here after the others, what is installed last", listed()[-2:] == ["Old radar", "Kept"] and len(listed()) == 7, listed())
@@ -1079,8 +1116,7 @@ def main():
         svc["apps"] = [app(r, 1, "Weather", r + 1) for r in range(3)] + [app(0, 10 + i, "App %d" % i, 1) for i in range(4)]
         for k, v in (("safeX", 8), ("safeY", 320), ("safeWidth", 748), ("safeHeight", 576), ("touchY", 499)):
             plane.setProperty(k, v)
-        wait(2)
-        p = all_of("Install")[0]
+        after_removal()
         p = all_of("Install")[0]
         check("home screen: the search and an app fit", 499 < button("Search")[1].y() < p.y() < button("Full screen")[1].y() - 40, p)
         picture("small-apps-several")
@@ -1091,6 +1127,26 @@ def main():
         tap("Cancel")
         for k in ("safeX", "safeY", "safeWidth", "safeHeight", "touchY"):
             plane.setProperty(k, 0)
+
+        # ---- Manage: the app the unit still has, even where another app has the same ID
+        svc["apps"] = [app(0, 0x50, "Player", 2, "lost", installedVersion="1.0"), app(1, 0x50, "Player", 3, "lost", installedVersion="1.0"),
+                       app(2, 0x50, "Other", 4, "foreign")]
+        wait(2)
+        tap("Installed")
+        wait(0.6)
+        n = len(installs())
+        check("Manage lists the matching app once", len(all_of("Install")) == 1 and "Player" in texts(plane) and "Other" not in texts(plane), labels(plane))
+        tap("Install")
+        check("only repositories of that app are offered for takeover", there("ann/apps  (2.0)") and there("bob/apps  (3.0)") and "Other" not in texts(plane), labels(plane))
+        if there("bob/apps  (3.0)"):
+            tap("bob/apps  (3.0)")
+            check("the chosen repository still needs confirmation", "Take over Player?" in texts(plane) and any("From: bob/apps" in t for t in texts(plane)), texts(plane))
+        tap("Cancel")
+        svc["apps"] = [app(0, 0x50, "Player", 2, "lost", installedVersion="1.0", supported=False)]
+        wait(2)
+        check("an unsupported takeover is disabled", there("Not supported") and not button_item("Not supported").property("active")
+              and not there("Install") and not there("Uninstall") and len(installs()) == n, labels(plane))
+        tap("Apps")
         svc.update(apps=None, repos=True, installed=True, newest=False)
         wait(2)
 
@@ -1145,6 +1201,9 @@ def main():
         wait(3)
         check("tiles: on its way it has a cross", named("crossBadge") is not None and there("Cancel Compass"), labels(plane))
         picture("tiles-down")
+        queue[0]["repo"] = 2                             # the user chose another repository than the list shows first
+        wait(2.5)
+        check("tiles: also when it comes from another repository", named("crossBadge") is not None and there("Cancel Compass"), labels(plane))
         off = lambda: [x for x in svc["posts"] if x.startswith("/api/queue/cancel")]
         tap("Details of Compass")
         check("tiles: beside the cross a tap opens its page then, too", page() is not None and not off(), off())
@@ -1665,6 +1724,18 @@ def main():
         wait(2)
         check("and the choice is kept", svc["posts"][n:] == ["/api/logs/keep?days=7"] and named("logDaysPage") is None, svc["posts"][n:])
 
+        # ---- the permission in the firewall: given and taken back
+        n = len(svc["posts"])
+        below()
+        tap("Allow internet access")
+        wait(2)
+        check("internet access is taken back with a tap", svc["posts"][n:] == ["/api/allow?on=0"] and "Allow internet access?" not in texts(plane), svc["posts"][n:])
+        tap("Allow internet access")
+        check("and given again after a question", "Allow internet access?" in texts(plane) and svc["posts"][n:] == ["/api/allow?on=0"], svc["posts"][n:])
+        tap("Yes")
+        wait(2)
+        check("which gives it", svc["posts"][n:n + 2] == ["/api/allow?on=0", "/api/allow?on=1"], svc["posts"][n:])
+
         # ---- Homebrew removes itself
         tap_item("settingsIcon")
         below()
@@ -1676,7 +1747,7 @@ def main():
         below()
         picture("settings-remove")
         tap("Remove")
-        check("without any it asks first, and says what goes", "Remove Homebrew?" in texts(plane) and any("your list of repositories are deleted" in t for t in texts(plane)) and svc["posts"][n:] == [], texts(plane))
+        check("without any it asks first, and says what goes and what stays", "Remove Homebrew?" in texts(plane) and any("your list of repositories are deleted" in t and "Other apps stay on the unit." in t for t in texts(plane)) and svc["posts"][n:] == [], texts(plane))
         picture("remove-homebrew")
         tap("Remove")
         wait(2)
@@ -1714,12 +1785,13 @@ def main():
         tap("Save to USB")
         wait(0.3)
         check("without a USB stick it says so", named("logsSaid").property("text") == "No USB stick found.", named("logsSaid").property("text"))
-        for i, message in enumerate(("You can take it out now.", "Leave USB plugged in for automatic logs."), 2):
-            svc["stick"] = "2 logs saved to SPAppstore-logs\\0001. " + message
+        for i, (ok, message) in enumerate(((True, "You can take it out now."), (False, "Leave USB in until shutdown.")), 2):
+            text = "2 logs saved to SPAppstore-logs\\0001. " + message
+            svc["stick"] = {"ok": ok, "said" if ok else "error": text}
             tap("Save to USB")
             wait(0.3)
             said = named("logsSaid")
-            check("the whole message fits: " + message, said.property("text") == svc["stick"] and not said.property("truncated")
+            check("the whole message fits: " + message, said.property("text") == text and not said.property("truncated") and diag.property("saved") == ok
                   and svc["posts"].count("/api/logs/save") == i, said.property("text"))
         picture("logs")
         diag.setProperty("visible", False)
@@ -1965,7 +2037,7 @@ def main():
         check("the dots bring out Versions and Uninstall, beside each other, without the app's page", len(x) == 3 and x["Versions"] + 76 < x["Uninstall"] + 1 and x["Uninstall"] + 76 < x["Fewer options"] + 1 and named("appPage") is None, x)
         picture("app-options")
         svc["apps"] = None
-        svc["icon"] = "again"
+        svc["icon"] = "/api/icon?id=0x1&v=2"             # a new picture from this test's service
         wait(2)
         check("they stay out when the list is read anew", len(buttons(plane, "Uninstall")) == 1, labels(plane))
         svc["icon"] = ""
@@ -2001,6 +2073,8 @@ def main():
         n = len(svc["posts"])
         tap("Uninstall")
         check("a tap says why, asks nothing of the service, and offers no Yes", svc["posts"][n:] == [] and "A is open" in texts(plane) and "Yes" not in labels(plane) and "Uninstall A?" not in texts(plane), texts(plane))
+        check("it explains how to close an app that is still running in the background",
+              any("in the background" in t and "switch to the radio" in t and "bars disappear" in t for t in texts(plane)), texts(plane))
         picture("open-told")
         tap("OK")
         tap("Fewer options")
@@ -2089,7 +2163,7 @@ def main():
         had, asks = svc["installed"], svc.get("ask-install", True)
         svc.update(state="lost", installed=False)               # its record went with an earlier Homebrew
         svc["ask-install"] = False
-        wait(2)
+        after_removal()
         b = buttons(plane, "Install")
         check("one that is on the unit without a record can be installed, and says why", len(b) == 1 and b[0].property("active") and any("Homebrew has no record of it" in t for t in texts(plane)), texts(plane))
         picture("app-lost")
@@ -2107,11 +2181,27 @@ def main():
         tap("Close")
         wait(1)
         check("and Cancel leaves it as it is", not any("install" in p or "queue" in p for p in svc["posts"][n:]), svc["posts"][n:])
+        tap("Installed")
+        wait(1)
+        check("Manage shows the old version with Install, without Uninstall or Versions", "Install to manage this app again." in texts(plane)
+              and "0.9" in texts(plane) and there("Install") and not there("Uninstall") and not there("Versions"), (texts(plane), labels(plane)))
+        picture("manage-lost")
+        tap("Install")
+        check("Manage asks before taking it over too", "Take over A?" in texts(plane) and not any("install" in p or "queue" in p for p in svc["posts"][n:]), texts(plane))
+        tap("Cancel")
+        svc.update(state="foreign")
+        wait(2)
+        check("Manage leaves an unrelated app out", not there("Install") and not there("Uninstall") and any("Nothing installed by the Store" in t for t in texts(plane)), texts(plane))
+        svc.update(state="lost")
+        wait(2)
         tap("Install")
         tap("Yes")
-        check("a yes says so to the service", "/api/install?repo=0&id=0x1&replace=1" in svc["posts"][n:], svc["posts"][n:])
+        check("a yes says so to the service once", [p for p in svc["posts"][n:] if "install" in p or "queue" in p] == ["/api/install?repo=0&id=0x1&replace=1"], svc["posts"][n:])
+        svc.update(state="installed", installed=mine)
         wait(2)
         [c for c in store.childItems() if c.property("selfUpdate") is not None][0].setProperty("visible", False)
+        check("after taking it over the same row offers Uninstall", len(buttons(plane, "Uninstall")) == 1 and not there("Install") and "Install to manage this app again." not in texts(plane), labels(plane))
+        tap("Apps")
         svc.update(installed=had)
         svc["ask-install"] = asks
         svc.update(state="available", newest=False)
@@ -2869,6 +2959,17 @@ def main():
         tap_item("settingsIcon")
         picture("lithuanian-settings")
         tap("Close")
+        svc["languages"] = svc["languages"] + [{"id": "nb", "name": "Norsk"}, {"id": "ro", "name": "Rom\u00e2n\u0103"}, {"id": "sl", "name": "Sloven\u0161\u010dina"}]
+        for says in ("no_NO", "nn_NO", "nb_NO"):
+            store.setProperty("spoken", [says])
+            wait(2)
+            check("automatic: Norwegian for " + says, is_in("Apper", "Kilder", "Administrer"), texts(plane))
+        for says, numbers, forms in (("ro_RO", (1, 2, 19, 20, 101, 120), ["1 aplica\u021bie", "2 aplica\u021bii", "19 aplica\u021bii", "20 de aplica\u021bii", "101 aplica\u021bii", "120 de aplica\u021bii"]),
+                                     ("sl_SI", (1, 2, 3, 5, 11, 102), ["1 aplikacija", "2 aplikaciji", "3 aplikacije", "5 aplikacij", "11 aplikacij", "102 aplikaciji"])):
+            store.setProperty("spoken", [says])
+            wait(2)
+            said = [QMetaObject.invokeMethod(store, "tr", Qt.DirectConnection, Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", "%d apps" % n)) for n in numbers]
+            check(says + ": the form of a word that goes with the number", said == forms, said)
         store.setProperty("spoken", ["de_DE"])
         wait(2)
         check("automatic: German for de_DE", is_in("Apps", "Repositorys", "Verwalten"), texts(plane))

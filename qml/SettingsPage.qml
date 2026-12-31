@@ -13,7 +13,9 @@ Rectangle {
     property var proxy: s.proxy || ({})
     property bool proxySaving: false
     property string proxyPortHint: "We recommend port 443. Other ports may not work."
-    property string before: ""                    // what the page below said already: no news here
+    property string before: ""                    // what the page below said already: no news here, until it is said again
+    property string heard: store.notice
+    onHeardChanged: before = ""
 
     visible: false
     opacity: store.compact ? 0 : 1                // the small tile shows its summary, and the page is back after it
@@ -260,6 +262,14 @@ Rectangle {
                     SettingGroup {
                         opacity: way.part(6)
                         u: settings.u; title: "This car"
+                        SettingRow {                      // core/net/allow.c
+                            u: settings.u
+                            visible: settings.s.allowed !== undefined
+                            title: "Allow internet access"
+                            about: "A permission in the unit's firewall, for when it blocks Homebrew. Updates in the background need it."
+                            on: settings.s.allowed === true; active: store.online
+                            onClicked: { if (on) store.act("/api/allow?on=0"); else store.allowAsk() }
+                        }
                         SettingRow {                      // only where the hardware leaves the version open
                             u: settings.u
                             visible: store.ihuOpen
@@ -328,10 +338,10 @@ Rectangle {
                         SettingRow {
                             u: settings.u
                             title: "Remove Homebrew"
-                            about: store.installed.length > 0 ? "Uninstall the apps first: Apps, then Manage. Without Homebrew they could not be removed any more."
+                            about: store.installed.length > 0 ? "Uninstall the apps first: Apps, then Manage."
                                                               : "Takes Homebrew off this unit, with its settings."
                             button: "Remove"; active: store.online && !store.busy && store.installed.length === 0
-                            onClicked: store.ask("Remove Homebrew?", "Homebrew, its settings and your list of repositories are deleted from the unit. It closes by itself.\n\n"
+                            onClicked: store.ask("Remove Homebrew?", "Homebrew, its settings and your list of repositories are deleted from the unit. It closes by itself. Other apps stay on the unit.\n\n"
                                                  + "To get it back you need the USB stick again.", "/api/leave", "Removing Homebrew", "Remove")
                         }
                     }

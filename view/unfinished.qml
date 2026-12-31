@@ -25,7 +25,7 @@ Item {
             var name = String(spoken[i]).replace(/_/g, "-").toLowerCase(), first = name.split("-")[0]
             if (first === "en") return ""
             if (first === "zh") first = /^zh-(hant|tw|hk|mo)/.test(name) ? "zh-hant" : "zh-hans"
-            for (var id in words) if (id.toLowerCase() === name || id.toLowerCase() === first) return id
+            for (var id in words) if (id.toLowerCase() === name || id.toLowerCase() === first || id === "nb" && (first === "no" || first === "nn")) return id
         }
         return ""
     }
