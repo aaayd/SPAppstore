@@ -6,7 +6,8 @@
 app.conf holds a version, say 1.1.0 (Version 1100), and BASE_BUILD below the number of the build that gets exactly
 that. Every later build is one higher: 1.1.1 (1101), 1.1.2 ... on main, 1.1.1-<name> on the branch beta/<name>. The USB
 version letters are as many after FIRST as the build number says, not counting those in RESERVED; from build TWO on each build
-takes two, one for Homebrew and the next for its rescue file. This writes the version into app.conf (not committed)
+takes two, one for Homebrew and the next for its rescue file. The update file has those of the rescue file of the build before:
+earlier than Homebrew's own, as a car that was given the update file by mistake would refuse the full one with the same letters. This writes the version into app.conf (not committed)
 and prints it with the letters and the beta it belongs to (none: a release), also to $GITHUB_OUTPUT. GitHub's build
 number only ever goes up, so no version and no letters come twice."""
 import os
@@ -55,7 +56,7 @@ def main():
     if step < 0:
         sys.exit("build %d comes before BASE_BUILD (%d) in tools/ci-version.py" % (n, BASE_BUILD))
     out = {"name": "%s.%s.%d" % (name.group(1), name.group(2), int(name.group(3)) + step) + ("-" + beta if beta else ""),
-           "code": str(int(code.group(1)) + step), "letters": letters(n), "rescue": letters(n, 1), "beta": beta}
+           "code": str(int(code.group(1)) + step), "letters": letters(n), "rescue": letters(n, 1), "update": letters(n - 1, 1), "beta": beta}
     # the later one first, so that the other's place stays right
     for m, start, value in sorted(((code, code.start(1), out["code"]), (name, name.start(1), out["name"])), key=lambda x: -x[1]):
         text = text[:start] + value + text[m.end():]

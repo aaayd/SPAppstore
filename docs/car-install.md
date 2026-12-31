@@ -143,7 +143,7 @@ When it was uninstalled by mistake, or does not open any more. This goes by the 
 1. If it still opens: the "i", **Versions**, goes back to the version before. If only its screen fails, open it three times and leave it open
    for two minutes each time ([updating.md](updating.md#when-the-new-version-does-not-work)).
 2. Otherwise take the full file, `Homebrew_v<version>.vbf`, of a **newer** version than the last one you put in from a stick. The car
-   refuses that very one, also after Homebrew was uninstalled. If there is no newer release yet, take that of a newer beta from the
+   refuses that very one, also after Homebrew was uninstalled. Up to 1.7.0 and in some betas after it, the car also refuses the full file after the `_update.vbf` of the same version. If there is no newer release yet, take that of a newer beta from the
    [list of releases](https://github.com/aaayd/SPAppstore/releases). Updates made inside the app do not count: the car does not notice those.
 3. Put it in as [the first time](../README.md#install), and do not open Homebrew before: one that runs cannot be written over.
 
@@ -234,7 +234,8 @@ python build.py car <XX> update   # build/car/Homebrew_v1.1.0_update.vbf
 It puts everything into `data\update`, where a downloaded update goes too, and the service puts it into place when it
 starts the next time (`core/store/update.c`): with the unit up to 1.1.2 and when an app starts with the car, else when Homebrew
 is opened. Homebrew may close by itself once then; open it again. It put 1.0.2 over a running 1.0.0 in a car (IHU 3.2). It does
-nothing on a unit without Homebrew.
+nothing on a unit without Homebrew. When it was put into such a unit by mistake, the full file comes after it, and needs later letters: `car <XX> update <WW>`
+gives the update file letters of its own, earlier than `XX`. Automatic builds do so ([releasing.md](releasing.md)).
 
 ## Building and putting it on the stick
 
