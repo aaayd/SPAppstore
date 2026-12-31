@@ -51,7 +51,13 @@ int store_save_logs(char *said, u32 cap)
     st_fmt(said, cap, "Only %u of %u logs could be saved. The USB stick may be full, or was taken out.", saved, saved + failed);
     return -1;
   }
-  st_fmt(said, cap, "%u logs saved to the USB stick, in the folder %s. You can take it out now.", saved, st_find(dir, "SPAppstore-logs"));
+  /* The screen may still be writing automatic logs, even to a second stick. */
+  for (i = 0; i < sticks.n; i++) {
+    st_fmt(to, sizeof to, "\\%s\\SPAppstore-auto-logs", sticks.names[i]);
+    if (pl_isdir(to)) break;
+  }
+  st_fmt(said, cap, "%u logs saved to %s. %s", saved, st_find(dir, "SPAppstore-logs"),
+         i < sticks.n ? "Leave USB plugged in for automatic logs." : "You can take it out now.");
   pl_log("logs: %u saved", saved);
   return 0;
 }

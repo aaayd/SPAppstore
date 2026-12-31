@@ -270,15 +270,20 @@ If the unit does not do it, Homebrew is still there and says so, at once or when
 
 ## Reading back what happened
 
-The app writes two logs and copies them to the USB stick on start (into the
-stick's root as `SPAppstore-store.log` and `SPAppstore-view.log`, and also under
-any `\UH*` folder it finds). To see what a unit did:
+**With the screen working**, plug in a single ordinary stick and tap the "i", **Logs**, **Save to USB**.
+Wait for the result. Each save gets a new folder, `SPAppstore-logs\0001` and so on. This does not turn on automatic copies.
 
-With the app running there is a button for it (since 0.1.12): the "i", **Logs**, **Save to USB**. Each time goes
-into a new folder on the stick, `SPAppstore-logs\0001` and so on. When the screen does not come up:
+**If the screen does not come up**, use a separate stick for diagnostics:
 
-1. Put the stick back in the car and let the app run once.
-2. Bring the stick to the PC and read the two logs.
+1. On a computer make an empty folder called `SPAppstore-auto-logs` at the root of the stick.
+2. Plug it in before opening Homebrew. Homebrew copies `SPAppstore-view.log` and `SPAppstore-store.log`
+   into that folder, and `SPAppstore-view-install.log` if present. It replaces those files on each copy.
+3. Leave the stick in while the unit is running. Copies can repeat every ten seconds for about two minutes
+   after opening Homebrew or detecting a prepared stick. A manual save on that stick does not stop them.
+4. Once the unit has shut down, take the stick to a computer. Rename or remove `SPAppstore-auto-logs`
+   before using that stick for anything else. Homebrew never creates that folder itself.
+
+Earlier versions, including 1.7.0 and 1.7.29-test, copy logs to the root of every stick automatically.
 
 `store.log` is the service: clock, cert roots, repositories, downloads, the
 internet attempts, update checks, reboot attempts. `view.log` is the screen:

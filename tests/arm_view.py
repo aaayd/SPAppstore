@@ -42,6 +42,46 @@ def unit(ihu, folder, **more):
     return Unit(ihu, root, port=ports[0], quiet=True, **more)
 
 
+def log_sticks(ihu, folder):
+    """An ordinary USB stick must stay as it was, even when the screen does not come up."""
+    was, Wait.fast = Wait.fast, 10
+    u = unit(ihu, folder)
+    try:
+        music, old, other, stick = [u.file(d) for d in ("\\UH10", "\\UH2", "\\UHU", "\\UH1")]
+        auto = "SPAppstore-auto-logs"
+        os.makedirs(music)
+        original = os.path.join(music, "SPAppstore-view.log")
+        open(original, "w").write("keep")
+        os.makedirs(os.path.join(old, "SPAppstore-logs", "0001"))
+        open(os.path.join(old, auto), "w").close()              # a file is not a folder
+        os.makedirs(os.path.join(other, auto))                  # not a stick
+        u.open_store()
+        u.run(20, until=lambda: any("listening on" in line for line in u.log))
+        u.run(14)                                             # the first two minutes are over
+        untouched = lambda: os.listdir(music) == ["SPAppstore-view.log"] and open(original).read() == "keep"
+        check("IHU %s: opening Homebrew leaves the music stick alone" % ihu, untouched(), os.listdir(music))
+        check("IHU %s: neither a previous save nor a file with the right name enables automatic copies" % ihu,
+              set(os.listdir(old)) == {auto, "SPAppstore-logs"} and os.listdir(other) == [auto] and not os.listdir(os.path.join(other, auto)))
+        target = os.path.join(stick, auto)
+        os.makedirs(target)
+        u.run(4)
+        logs = lambda: all(os.path.isfile(os.path.join(target, name)) and os.path.getsize(os.path.join(target, name)) > 0
+                           for name in ("SPAppstore-view.log", "SPAppstore-store.log"))
+        check("IHU %s: a second stick gets both logs in its prepared folder only" % ihu, logs() and os.listdir(stick) == [auto] and untouched(), os.listdir(stick))
+        os.rename(target, target + "-off")
+        u.run(2)
+        check("IHU %s: Homebrew does not recreate the folder or write to the root" % ihu, os.listdir(stick) == [auto + "-off"] and untouched(), os.listdir(stick))
+        os.rename(stick, stick + ".off")
+        u.run(14)
+        os.makedirs(target)
+        u.run(4)
+        check("IHU %s: automatic copies resume on a newly prepared stick with the music stick still in" % ihu, logs() and untouched(), os.listdir(target))
+    finally:
+        for p in list(u.processes):
+            u.end(p)
+        Wait.fast = was
+
+
 def screen(ihu, folder):
     says = lambda u, t: any(t in line for line in u.log)
     u = unit(ihu, folder)
@@ -364,6 +404,7 @@ if __name__ == "__main__":
                 faults(tmp)
                 continue
             try:
+                log_sticks(ihu, tmp)
                 screen(ihu, tmp)
                 way_back(ihu, tmp)
             except Crash as e:

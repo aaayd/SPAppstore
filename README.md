@@ -75,6 +75,8 @@ stop that. [How it works](docs/technical.md#repositories)
 
 If the car says *"a newer version is installed"*, see [Installing onto a real head unit](docs/car-install.md).
 
+For logs, tap the **i**, **Logs**, **Save to USB**. If the screen will not open, [prepare a stick for automatic logs](docs/car-install.md#reading-back-what-happened).
+
 ## Build it yourself
 
 You need Python 3.9 or newer, Git and an internet connection for the first build.

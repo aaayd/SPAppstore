@@ -122,8 +122,8 @@ Lessons baked into `view/main.cpp`, `view/shell.cpp` and `qml/main.qml`:
 
 ## Logs
 
-Both programs log, and copy their logs to the USB stick on start (see
-[car-install.md](car-install.md) for reading them back):
+Both programs log. The screen copies these files automatically only to an existing `SPAppstore-auto-logs`
+folder on a USB stick (see [car-install.md](car-install.md#reading-back-what-happened) for manual and automatic copies):
 
 * `SPAppstore-store.log` — the service.
 * `SPAppstore-view.log` — the screen; also mirrors Qt's own messages via

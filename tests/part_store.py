@@ -259,10 +259,21 @@ def run(certs):
         r = save()
         d = os.path.join(root, "UH10", "SPAppstore-logs")
         read = lambda *p: open(os.path.join(d, *p), encoding="utf-8", errors="replace").read()
-        check("logs: saved to the stick while they are being written", r["ok"] and "SPAppstore-logs\\0001" in r["said"] and r["said"].startswith("2 logs") and
+        check("logs: saved to the stick while they are being written", r["ok"] and "SPAppstore-logs\\0001" in r["said"] and r["said"].startswith("2 logs") and "take it out now" in r["said"] and
               text in read("0001", "view.log") and "listening on" in read("0001", "store.log") and not os.listdir(os.path.join(root, "UHU")), r)
+        auto = os.path.join(root, "UH10", "SPAppstore-auto-logs")
+        os.mkdir(auto)                                                                # a stick prepared for the screen's automatic copies
         r = save()
         check("logs: a second time gets a folder of its own", r["ok"] and sorted(os.listdir(d)) == ["0001", "0002"], r)
+        check("logs: no invitation to unplug a stick taking automatic copies", r["ok"] and "Leave USB plugged in" in r["said"] and "take it out now" not in r["said"], r)
+        shutil.rmtree(auto)
+        second = os.path.join(root, "UH2")
+        os.makedirs(os.path.join(second, "SPAppstore-auto-logs"))
+        open(os.path.join(second, "SPAppstore-logs"), "w").close()             # only UH10 can take the manual save
+        r = save()
+        check("logs: the second stick may still be written to", r["ok"] and os.path.isdir(os.path.join(d, "0003"))
+              and "Leave USB plugged in" in r["said"] and "take it out now" not in r["said"], r)
+        shutil.rmtree(second)
         if view:
             view.close()
         shutil.rmtree(d)

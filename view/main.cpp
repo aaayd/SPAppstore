@@ -1,7 +1,7 @@
 /* main.cpp - the SPAppstore's view process (SPAppstore.exe).
  *
  * QtArbiter starts this when the Store's tile is opened. It
- *   0. opens its log and copies the logs to a USB stick, so that whatever happens next can be read,
+ *   0. opens its log and copies the logs to a USB stick prepared for them, before the screen comes up,
  *   1. registers with the unit under the ID on its command line (args.h),
  *      and starts the Store service if the unit has not (stick_logs.cpp),
  *   2. shows qml\main.qml with the unit's own Qt 5.1,
