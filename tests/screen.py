@@ -738,6 +738,14 @@ def main():
     def variant(v):
         return v.toVariant() if hasattr(v, "toVariant") else v
 
+    def after_removal():
+        # The bin takes the place of Install for a while after the next answer from the service.
+        for _ in range(40):
+            if not variant(store.property("installed")) and named("bin") is None and there("Install"):
+                return
+            wait(0.1)
+        check("Install returns after the removal animation", False, labels(plane))
+
     def listed():
         """the names of all apps in the list, also of those further down, in its order"""
         todo = [plane]
@@ -1079,8 +1087,7 @@ def main():
         svc["apps"] = [app(r, 1, "Weather", r + 1) for r in range(3)] + [app(0, 10 + i, "App %d" % i, 1) for i in range(4)]
         for k, v in (("safeX", 8), ("safeY", 320), ("safeWidth", 748), ("safeHeight", 576), ("touchY", 499)):
             plane.setProperty(k, v)
-        wait(2)
-        p = all_of("Install")[0]
+        after_removal()
         p = all_of("Install")[0]
         check("home screen: the search and an app fit", 499 < button("Search")[1].y() < p.y() < button("Full screen")[1].y() - 40, p)
         picture("small-apps-several")
@@ -1091,6 +1098,26 @@ def main():
         tap("Cancel")
         for k in ("safeX", "safeY", "safeWidth", "safeHeight", "touchY"):
             plane.setProperty(k, 0)
+
+        # ---- Manage: the app the unit still has, even where another app has the same ID
+        svc["apps"] = [app(0, 0x50, "Player", 2, "lost", installedVersion="1.0"), app(1, 0x50, "Player", 3, "lost", installedVersion="1.0"),
+                       app(2, 0x50, "Other", 4, "foreign")]
+        wait(2)
+        tap("Installed")
+        wait(0.6)
+        n = len(installs())
+        check("Manage lists the matching app once", len(all_of("Install")) == 1 and "Player" in texts(plane) and "Other" not in texts(plane), labels(plane))
+        tap("Install")
+        check("only repositories of that app are offered for takeover", there("ann/apps  (2.0)") and there("bob/apps  (3.0)") and "Other" not in texts(plane), labels(plane))
+        if there("bob/apps  (3.0)"):
+            tap("bob/apps  (3.0)")
+            check("the chosen repository still needs confirmation", "Take over Player?" in texts(plane) and any("From: bob/apps" in t for t in texts(plane)), texts(plane))
+        tap("Cancel")
+        svc["apps"] = [app(0, 0x50, "Player", 2, "lost", installedVersion="1.0", supported=False)]
+        wait(2)
+        check("an unsupported takeover is disabled", there("Not supported") and not button_item("Not supported").property("active")
+              and not there("Install") and not there("Uninstall") and len(installs()) == n, labels(plane))
+        tap("Apps")
         svc.update(apps=None, repos=True, installed=True, newest=False)
         wait(2)
 
@@ -1676,7 +1703,7 @@ def main():
         below()
         picture("settings-remove")
         tap("Remove")
-        check("without any it asks first, and says what goes", "Remove Homebrew?" in texts(plane) and any("your list of repositories are deleted" in t for t in texts(plane)) and svc["posts"][n:] == [], texts(plane))
+        check("without any it asks first, and says what goes and what stays", "Remove Homebrew?" in texts(plane) and any("your list of repositories are deleted" in t and "Other apps stay on the unit." in t for t in texts(plane)) and svc["posts"][n:] == [], texts(plane))
         picture("remove-homebrew")
         tap("Remove")
         wait(2)
@@ -1962,7 +1989,7 @@ def main():
         check("the dots bring out Versions and Uninstall, beside each other, without the app's page", len(x) == 3 and x["Versions"] + 76 < x["Uninstall"] + 1 and x["Uninstall"] + 76 < x["Fewer options"] + 1 and named("appPage") is None, x)
         picture("app-options")
         svc["apps"] = None
-        svc["icon"] = "again"
+        svc["icon"] = "/api/icon?id=0x1&v=2"             # a new picture from this test's service
         wait(2)
         check("they stay out when the list is read anew", len(buttons(plane, "Uninstall")) == 1, labels(plane))
         svc["icon"] = ""
@@ -1998,6 +2025,8 @@ def main():
         n = len(svc["posts"])
         tap("Uninstall")
         check("a tap says why, asks nothing of the service, and offers no Yes", svc["posts"][n:] == [] and "A is open" in texts(plane) and "Yes" not in labels(plane) and "Uninstall A?" not in texts(plane), texts(plane))
+        check("it explains how to close an app that is still running in the background",
+              any("in the background" in t and "switch to the radio" in t and "bars disappear" in t for t in texts(plane)), texts(plane))
         picture("open-told")
         tap("OK")
         tap("Fewer options")
@@ -2086,7 +2115,7 @@ def main():
         had, asks = svc["installed"], svc.get("ask-install", True)
         svc.update(state="lost", installed=False)               # its record went with an earlier Homebrew
         svc["ask-install"] = False
-        wait(2)
+        after_removal()
         b = buttons(plane, "Install")
         check("one that is on the unit without a record can be installed, and says why", len(b) == 1 and b[0].property("active") and any("Homebrew has no record of it" in t for t in texts(plane)), texts(plane))
         picture("app-lost")
@@ -2104,11 +2133,27 @@ def main():
         tap("Close")
         wait(1)
         check("and Cancel leaves it as it is", not any("install" in p or "queue" in p for p in svc["posts"][n:]), svc["posts"][n:])
+        tap("Installed")
+        wait(1)
+        check("Manage shows the old version with Install, without Uninstall or Versions", "Install to manage this app again." in texts(plane)
+              and "0.9" in texts(plane) and there("Install") and not there("Uninstall") and not there("Versions"), (texts(plane), labels(plane)))
+        picture("manage-lost")
+        tap("Install")
+        check("Manage asks before taking it over too", "Take over A?" in texts(plane) and not any("install" in p or "queue" in p for p in svc["posts"][n:]), texts(plane))
+        tap("Cancel")
+        svc.update(state="foreign")
+        wait(2)
+        check("Manage leaves an unrelated app out", not there("Install") and not there("Uninstall") and any("Nothing installed by the Store" in t for t in texts(plane)), texts(plane))
+        svc.update(state="lost")
+        wait(2)
         tap("Install")
         tap("Yes")
-        check("a yes says so to the service", "/api/install?repo=0&id=0x1&replace=1" in svc["posts"][n:], svc["posts"][n:])
+        check("a yes says so to the service once", [p for p in svc["posts"][n:] if "install" in p or "queue" in p] == ["/api/install?repo=0&id=0x1&replace=1"], svc["posts"][n:])
+        svc.update(state="installed", installed=mine)
         wait(2)
         [c for c in store.childItems() if c.property("selfUpdate") is not None][0].setProperty("visible", False)
+        check("after taking it over the same row offers Uninstall", len(buttons(plane, "Uninstall")) == 1 and not there("Install") and "Install to manage this app again." not in texts(plane), labels(plane))
+        tap("Apps")
         svc.update(installed=had)
         svc["ask-install"] = asks
         svc.update(state="available", newest=False)

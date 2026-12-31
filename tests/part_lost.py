@@ -77,6 +77,12 @@ def run(certs):
                   [(i["name"], i["version"], i["versionCode"], i["previous"]) for i in s["installed"]] == [("Player 50", "2.0", 2, None)], (s["job"], s["installed"]))
             if live:
                 check(tag + "the unit's own app manager did it", arb.asked[-1][:2] == (1, "0x%08X" % ID) or arb.asked[-1][:2] == (0, "0x%08X" % ID), arb.asked)
+            running = os.path.join(root, "running")
+            open(running, "w").write("Hello.exe\n")       # still on another tile
+            r = api("/api/uninstall?id=0x%08X" % ID, post=True)
+            check(tag + "while its screen is open uninstall waits, and the files stay", not r["ok"] and "app that is open" in r["error"]
+                  and state()["installed"][0].get("inUse") and same(ID, 2) and mine(ID), r)
+            open(running, "w").write("Radio.exe\n")
             s = job("/api/uninstall?id=0x%08X" % ID)
             check(tag + "then it can be uninstalled like any other", s["job"]["error"] == "" and not os.path.exists(place(ID)) and app(s, ID)["state"] == "available", s["job"])
 

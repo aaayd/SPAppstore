@@ -256,15 +256,26 @@ Tested on a PC only (`tests/part_usb.py`, `tests/part_usbself.py`); not tried in
 
 ## Taking Homebrew off the unit
 
-For example before the car is sold. **Not tried in a car yet.** First uninstall the apps, under **Apps**, **Manage**: without Homebrew nobody
-could remove them any more. Then the gear, **Remove Homebrew** at the end of the list (`core/store/leave.c`).
+**Remove the apps first**, under **Apps**, **Manage**. Uninstalling an app deletes its saved data too.
+Then tap the gear and **Remove Homebrew** at the end of the list (`core/store/leave.c`). This last step has not been tried in a car yet.
+Removing Homebrew from Sensus first leaves the other apps on the unit and loses Homebrew's record of them.
+
+* **Uninstall is grey.** An app can still be open on another tile. For Android Auto+, park, disconnect the phone
+  (including wireless projection), switch to the radio and open another app or the car's navigation.
+  Wait for the moving bars to disappear, then try again. An [IHU 3.0 owner](https://github.com/aaayd/SPAppstore/issues/31#issuecomment-8225882521)
+  was able to remove Android Auto+ in Sensus after getting it out of the background.
+* **Homebrew was already removed.** If you only want to remove the remaining app, look for it in Sensus first.
+  If Homebrew is back, refresh the trusted repository that has the app. Since 1.7.29-test, **Install** in **Apps**
+  can offer to take over a matching app. This build also lists it under **Manage**. Check the source and version:
+  accepting installs that version and keeps the app's data. Cancel changes nothing. Once it is managed, you can
+  uninstall it. Leave factory apps alone. Taking over an app has only been tested on emulated units.
 
 Homebrew asks the unit's app manager for it with the request that removes any other app ([qtarbiter.md](qtarbiter.md#removing)).
 Gone then: `\HDD3\Qt\0x000000C1` with the settings, the two launcher icons, and `\HDD3\homebrew\Store`. What stays:
 
 * the logs in `\HDD3\homebrew\logs`, of Homebrew and of other apps. **Clear cache and logs** deletes all but those that are open;
 * the version letters that the unit's software download noted for part `31667039`. To put Homebrew on again, use a VBF with later letters;
-* apps that came to the unit another way than through Homebrew.
+* apps that Homebrew has no record of, including those left by an earlier installation.
 
 If the unit does not do it, Homebrew is still there and says so, at once or when it is opened after the next start of the unit.
 

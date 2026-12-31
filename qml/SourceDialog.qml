@@ -16,7 +16,7 @@ Rectangle {
     color: M.scrim
     function open(offer) {
         var i, inst = store.installedItem(offer.app.id)
-        list = inst ? offer.same : offer.all
+        list = store.sourcesOf(offer)
         mixed = false
         for (i = 1; i < list.length; i++) if (list[i].name.toLowerCase() !== list[0].name.toLowerCase()) mixed = true
         from = inst && offer.app.state !== "conflict" ? store.sourceOf(inst) : -1
