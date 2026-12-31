@@ -166,6 +166,8 @@ of the whole file, as ever.
 
 **A power cut during an installation.** The unit's app manager looks after its own. Where the Store moves the files itself, the version before waits in
 `data\tmp\old-0x<PackageID>`, and what the app lacks at the next start is moved back from there (`core/store/install.c`).
+The same when an update failed and the version before could not be moved back at once: it is, at the next start or before the next download, whichever is
+first. Until that works nothing else is installed, as the work folder is emptied for it.
 
 **Notifications.** On as shipped (`core/store/notify.c`), each kind with its own switch in the settings; the file `notify-off` keeps what is
 off. An app that is installed or updated has its own, with its icon, its name and the version: while it downloads, and then that it is there, or that

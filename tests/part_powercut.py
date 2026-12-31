@@ -128,6 +128,28 @@ def run(certs):
             check("download: it breaks off and goes on, with a server that sends %s" % ("the rest only" if status == 206 else "everything again"), s["job"]["error"] == "" and broke() == before + 1 and
                   status in asked[asked.index(200) + 1:] and tree_hash(os.path.join(root, "HDD3", "Qt", "0x%08X" % pid, "app")) == tree_hash(folder), (s["job"], asked, before, broke()))
 
+        # --- an update failed, and the version before could not be moved back: it is still aside when the next job starts
+        there, whole = os.path.join(home, "app"), tree_hash(home)
+        only = tree_hash(there)
+        os.makedirs(aside)
+        os.rename(there, os.path.join(aside, "app"))
+        open(there, "w").close()                                     # in the way
+        s = job("/api/install?repo=0&id=0x%08X" % (ID + 1))
+        check("only copy: while it cannot be put back, nothing else is installed, and it stays", "could not be put back" in s["job"]["error"] and
+              os.path.isdir(os.path.join(aside, "app")) and tree_hash(os.path.join(aside, "app")) == only, (s["job"], left()))
+        os.remove(there)
+        s = job("/api/install?repo=0&id=0x%08X" % (ID + 1))
+        check("only copy: when it can, it is back before the other app is installed", s["job"]["error"] == "" and tree_hash(home) == whole and not left(), (s["job"], left()))
+        if not os.path.isdir(there):
+            shutil.copytree(third, there)
+        os.makedirs(aside, exist_ok=True)
+        os.rename(there, os.path.join(aside, "app"))
+        s = job("/api/uninstall?id=0x%08X" % ID)
+        stop()
+        svc = start_service(root)
+        check("only copy: an app that is removed meanwhile does not come back", s["job"]["error"] == "" and [i["name"] for i in state()["installed"]] == ["Small"] and
+              not os.path.exists(home) and not left(), (s["job"], left()))
+
         # --- a new Homebrew that could not be gone back from
         stop()
         upd, own = os.path.join(WORK, "update-repo"), os.path.join(APP, "build", "pkg", "SPAppstoreService.exe") if UNIT else SVC
