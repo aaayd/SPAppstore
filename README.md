@@ -28,8 +28,14 @@ You need a USB stick formatted as **FAT32**, and about 20 minutes.
 
 1. Download `Homebrew_v<version>.vbf` from the [latest release](../../releases/latest). Not the one that ends in `_update.vbf`, which is
    for cars that have Homebrew already, and not `Homebrew_rescue.vbf`.
-2. Copy it to the **root** of the USB stick, not into a folder. Remove any other `.vbf` files from the stick. **On a Mac**, also delete the
-   hidden file that starts with `._`: the car takes it for a broken file. [How](docs/car-install.md#hidden-_-file-that-fails-the-install-with-newer-version-has-been-installed-error)
+2. Copy it to the **root** of the USB stick, not into a folder. Remove any other `.vbf` files from the stick.
+
+   **On a Mac**, do this after copying, every time. The Mac puts a hidden file that starts with `._` beside it, which the car takes for a broken one:
+   - Open the Terminal app and type `dot_clean -m` and a space.
+   - Drag the stick's icon into the Terminal window and press Enter.
+   - Eject the stick before you pull it out.
+
+   [More about it](docs/car-install.md#hidden-_-file-that-fails-the-install-with-newer-version-has-been-installed-error)
 3. Plug the stick into the car.
 4. The car offers a **Gracenote** update. That is this app: install it.
 5. **Pull the screen down and wait until nothing is installing any more**, also if the message at the top is gone.
@@ -47,7 +53,8 @@ With Python and a copy of this project, `python tools/usb-stick.py <stick> <file
 |---|---|
 | Homebrew shows only a circle, or the car goes back to another page | The installation was interrupted. Put only `Homebrew_v<version>_update.vbf` of the [latest release](../../releases/latest) on the stick and do steps 3 to 8 again. **Do not uninstall Homebrew.** This has helped two owners |
 | The icon is not there | Look through the whole list of apps, wait ten minutes, and move one of the icons. For one owner it came after installing one of Volvo's own apps. **Do not uninstall Homebrew because of it** |
-| *"Already installed"* or *"a newer version is installed"* | A hidden `._` file on the stick, or it is the version the car was given last: it does not take that a second time, also after Homebrew was uninstalled |
+| *"Already installed"* or *"a newer version is installed"* | A hidden `._` file on the stick, which a Mac makes (step 2 above), or it is the version the car was given last: it does not take that a second time, also after Homebrew was uninstalled |
+| *"Gracenote database error"* while music plays | The car takes Homebrew's file for a new music database. Volvo's own [Gracenote file](https://www.volvocars.com/uk/support/downloads/gracenote/) (2 GB) puts it right. [More about it](docs/car-install.md#gracenote-database-error) |
 | Homebrew was uninstalled, or does not open any more | [Getting Homebrew back](docs/car-install.md#getting-homebrew-back) |
 | An update does not work | Open Homebrew three times and leave it open for two minutes each time: it goes back to the version before by itself |
 | The unit keeps restarting | [A unit that keeps restarting](docs/car-install.md#a-unit-that-keeps-restarting) |
