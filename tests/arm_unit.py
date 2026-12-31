@@ -30,7 +30,7 @@ import sys
 import threading
 import time
 
-from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_ARM, Uc, UcError
+from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_ARM, UC_PROT_EXEC, UC_PROT_READ, Uc, UcError
 from unicorn.arm_const import *
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -130,7 +130,38 @@ class Process:
         for i in range(struct.unpack_from("<H", exe, pe + 6)[0]):
             vs, va, rs, ro = struct.unpack_from("<4I", exe, opt + struct.unpack_from("<H", exe, pe + 20)[0] + 40 * i + 8)
             self.uc.mem_write(base + va, exe[ro:ro + min(rs, vs)])
+        self.whole_loads(base, (size + 0xFFF) & ~0xFFF, *struct.unpack_from("<II", exe, opt + 120))
         return base, entry, stack, imports
+
+    def whole_loads(self, base, end, table, length):
+        """ldrd r0, r6, [r0, #56]: a turn can end between its two halves. The emulator then does all of it once more, with an address that the
+        first half has overwritten; a processor puts the address back. So behind the program there are two loads for each of these, the one of
+        the address last, and a jump there and back. Looked for only in the functions that the program lists (.pdata)."""
+        code, there = lambda a: struct.unpack("<H", self.uc.mem_read(base + a, 2))[0], b""
+        jump = lambda a, to: (lambda d: struct.pack("<HH", 0xF000 | (d >> 31 & 1) << 10 | d >> 12 & 0x3FF,
+                                                    0x9000 | (~(d >> 23 ^ d >> 31) & 1) << 13 | (~(d >> 22 ^ d >> 31) & 1) << 11 | d >> 1 & 0x7FF))((to - a - 4) & INVALID)
+        for i in range(length // 8):
+            at, how = struct.unpack("<II", self.uc.mem_read(base + table + 8 * i, 8))
+            at, n = at & ~1, 2 * (how >> 2 & 0x7FF if how & 3 else self.u32(base + how) & 0x3FFFF)
+            stop, it = at + n, 0                                             # it: how many more belong to an IT block
+            while at < stop:
+                a = code(at)
+                if a < 0xE800:
+                    it = 4 - (a & -a & 15).bit_length() + 1 if a & 0xFF00 == 0xBF00 and a & 15 else max(it - 1, 0)
+                    at += 2
+                    continue
+                b = code(at + 2)
+                if a & 0xFF50 == 0xE950 and a & 0x20 == 0 and a & 15 == b >> 12 and not it:
+                    rn, second, off = a & 15, b >> 8 & 15, (b & 0xFF) * 4 * (1 if a & 0x80 else -1)
+                    load = lambda r, o: struct.pack("<HH", *((0xF8D0 | rn, r << 12 | o) if o >= 0 else (0xF850 | rn, r << 12 | 0xC00 | -o)))
+                    if off >= -252:
+                        self.uc.mem_write(base + at, jump(at, end + len(there)))
+                        there += load(second, off + 4) + load(rn, off)
+                        there += jump(end + len(there), at + 4)
+                at, it = at + 4, max(it - 1, 0)
+        if there:
+            self.uc.mem_map(base + end, (len(there) + 0xFFF) & ~0xFFF, UC_PROT_READ | UC_PROT_EXEC)
+            self.uc.mem_write(base + end, there)
 
     def link(self, who, base, imports):
         """fills in where the functions are that a program or library is linked to"""
