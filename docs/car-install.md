@@ -330,9 +330,9 @@ If the unit does not do it, Homebrew is still there and says so, at once or when
 
 ## Reading back what happened
 
-**If you use 1.7.0, 1.7.29-test, 1.7.53-test or 1.7.58-test**, use an empty spare stick and wait for shutdown
+**If you use 1.7.0, 1.7.29-test, 1.7.53-test, 1.7.58-test or 1.7.61-test**, use an empty spare stick and wait for shutdown
 before removing it. These versions can replace logs with the same names in the root of any stick.
-In 1.7.53-test and 1.7.58-test a manual save normally stops automatic copies. In simulation, if the pause
+In 1.7.53-test, 1.7.58-test and 1.7.61-test a manual save normally stops automatic copies. In simulation, if the pause
 could not be recorded or a later scan failed, copies continued even after the screen said it was safe to unplug.
 
 On builds with the `SPAppstore-auto-logs` feature:

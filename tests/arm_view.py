@@ -227,6 +227,38 @@ def screen(ihu, folder):
     u.run(15, until=copied)
     check("IHU %s: the warning matters: automatic copies can still run" % ihu, copied(), u.log[-3:])
     u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)
+
+    # The logs made it to the stick, but the unit could not flush the pause marker (#94).
+    folders = os.path.join(stick, "SPAppstore-logs")
+    before_save = set(os.listdir(folders))                  # the first save could have gone to the other stick
+    calls = arm_unit.CALLS
+    create, flush = calls["CreateFileW"], calls["FlushFileBuffers"]
+    pending, failed = set(), []
+    def opened(p, t):
+        marker = p.wstr(p.arg(0)).endswith("\\data\\stick-saved.tmp")
+        handle = create(p, t)
+        if marker and handle != arm_unit.INVALID:
+            pending.add((p, handle))
+        return handle
+    def flush_marker(p, t):
+        key = (p, p.arg(0))
+        if key in pending:
+            pending.remove(key)
+            failed.append(key)
+            return arm_unit.fail(t, 112)                       # ERROR_DISK_FULL
+        return flush(p, t)
+    calls["CreateFileW"], calls["FlushFileBuffers"] = opened, flush_marker
+    try:
+        r = json.loads(post("/api/logs/save"))
+    finally:
+        calls["CreateFileW"], calls["FlushFileBuffers"] = create, flush
+    added = set(os.listdir(folders)) - before_save
+    check("IHU %s: a failed flush of the pause marker leaves the save intact and warns against unplugging" % ihu,
+          len(failed) == 1 and not r["ok"] and "Leave USB in until shutdown" in r["error"] and "take it out" not in r["error"]
+          and not os.path.exists(saved) and not os.path.exists(saved + ".tmp")
+          and len(added) == 1 and all(os.path.isfile(os.path.join(folders, d, name))
+                                      for d in added for name in ("view.log", "store.log")), (r, added))
+    u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)
     shutil.rmtree(stick)
     for i in range(40):
         change(2 + i % 3)
