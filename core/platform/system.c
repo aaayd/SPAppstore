@@ -42,14 +42,24 @@ void *pl_shared(const wchar_t *name, u32 size)
   return h ? MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, size) : 0;
 }
 
-int pl_single_instance(void)
+static HANDLE named_mutex(const wchar_t *what)
 {
-  wchar_t name[MAX_PATH + 32] = L"SPAppstoreService";
-  HANDLE h;
-  u32 n = 17, i;
+  wchar_t name[MAX_PATH + 32];
+  u32 n = 0, i;
+  for (; what[n]; n++) name[n] = what[n];
   for (i = 0; g_root[i]; i++) name[n++] = g_root[i] == L'\\' ? L'/' : g_root[i];   /* on a PC: one for each stand-in unit */
   name[n] = 0;
-  h = CreateMutexW(0, FALSE, name);
+  return CreateMutexW(0, FALSE, name);
+}
+
+/* the screen's program copies its logs to the stick by itself, and has this meanwhile (view/stick_logs.cpp) */
+static HANDLE stick_mutex(void) { static HANDLE h; if (!h) h = named_mutex(L"SPAppstoreStick"); return h; }
+int pl_stick_lock(u32 ms) { DWORD r = WaitForSingleObject(stick_mutex(), ms); return r == WAIT_OBJECT_0 || r == 0x80 /* WAIT_ABANDONED */; }
+void pl_stick_unlock(void) { ReleaseMutex(stick_mutex()); }
+
+int pl_single_instance(void)
+{
+  HANDLE h = named_mutex(L"SPAppstoreService");
   if (h && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(h); return 0; }   /* not ours: do not keep it alive */
   return 1;
 }

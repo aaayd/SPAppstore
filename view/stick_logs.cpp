@@ -21,9 +21,21 @@ static void copy_log(const wchar_t *stick, const wchar_t *name)
   CloseHandle(a);
 }
 
+/* The service saves the logs when the user asks for it, and then the screen says that the stick can be taken out (core/store/logs.c).
+ * So the two never write at the same time, and after that nothing is copied until a stick is plugged in anew. */
+static HANDLE stick_mutex()
+{
+  static HANDLE h;
+  if (!h) h = CreateMutexW(0, FALSE, L"SPAppstoreStick");      /* pl_stick_lock in core/platform/system.c */
+  return h;
+}
+static void saved_mark(wchar_t *path) { wsprintfW(path, L"%sdata\\stick-saved", g_base); }
+static bool stick_saved() { wchar_t path[320]; saved_mark(path); return ihu_file_exists(path); }
+void stick_anew() { wchar_t path[320]; saved_mark(path); DeleteFileW(path); }
+
 /* The unit shows a USB stick as a folder \UH<number>. With one plugged in, the Store's two log
  * files are copied to it: the only way to read them when nothing appears on the screen. */
-bool logs_to_stick(bool list)
+static bool copy_logs(bool list)
 {
   WIN32_FIND_DATAW fd;
   HANDLE h = FindFirstFileW(L"\\*", &fd);
@@ -38,6 +50,15 @@ bool logs_to_stick(bool list)
     }
   } while (FindNextFileW(h, &fd));
   FindClose(h);
+  return found;
+}
+
+bool logs_to_stick(bool list)
+{
+  DWORD r = WaitForSingleObject(stick_mutex(), 2000);
+  if (r != WAIT_OBJECT_0 && r != 0x80 /* WAIT_ABANDONED */) return true;      /* the service is saving to one */
+  bool found = stick_saved() || copy_logs(list);
+  ReleaseMutex(stick_mutex());
   return found;
 }
 
@@ -66,6 +87,11 @@ DWORD helper(void *)
   bool there = false;
   for (int left = 12; ; Sleep(10000)) {
     trial_look();
+    if (stick_saved()) {                             /* it may be taken out at any moment */
+      left = 0; there = true;
+      if (!stick_there()) { stick_anew(); there = false; }
+      continue;
+    }
     if (left > 0) { there = logs_to_stick(false); left--; continue; }
     bool now = stick_there();
     if (now && !there) left = 12;

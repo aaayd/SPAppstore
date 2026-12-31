@@ -116,6 +116,33 @@ def screen(ihu, folder):
     check("IHU %s: with the recovery stick in they cannot be switched on, and the unit is given nothing" % ihu, "recovery stick" in r and len(told) == 2, (r, told))
     os.remove(u.file("\\UH1\\homebrew_recovery"))
     os.rmdir(u.file("\\UH1"))
+
+    # the logs: copied to a stick by itself, but not any more once the screen has said that it can be taken out
+    stick, saved = u.file("\\UH1"), u.file("\\HDD3\\Qt\\0x000000C1\\data\\stick-saved")
+    copied = lambda: os.path.exists(os.path.join(stick, "SPAppstore-view.log"))
+    os.makedirs(stick)
+    u.run(25, until=copied)
+    check("IHU %s: the logs are copied to a stick by themselves" % ihu, copied(), u.log[-3:])
+    u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)
+    u.named["SPAppstoreStick"].owner = type("copying", (), {"done": False})      # as if the screen was in the middle of a copy
+    got = []
+    ask = urllib.request.Request("http://127.0.0.1:%d/api/logs/save" % ports[0], data=b"", method="POST")
+    threading.Thread(target=lambda: got.append(urllib.request.urlopen(ask, timeout=20).read().decode()), daemon=True).start()
+    u.run(2)
+    early = bool(got) or os.path.exists(os.path.join(stick, "SPAppstore-logs"))
+    u.named["SPAppstoreStick"].owner = None
+    u.run(10, until=lambda: got)
+    check("IHU %s: saving waits for a copy that is going on, and then says that the stick can be taken out" % ihu, not early and got and "You can take it out now" in got[0] and os.path.exists(saved), (early, got))
+    os.remove(os.path.join(stick, "SPAppstore-view.log"))
+    u.run(12)
+    check("IHU %s: after that nothing is copied to it any more" % ihu, not copied(), u.log[-3:])
+    os.rename(stick, u.file("\\taken out"))
+    u.run(12, until=lambda: not os.path.exists(saved))
+    os.rename(u.file("\\taken out"), stick)
+    u.run(25, until=copied)
+    check("IHU %s: plugged in anew they are" % ihu, copied() and not os.path.exists(saved), u.log[-3:])
+    u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)          # it still has the file open, and Windows then does not delete it
+    shutil.rmtree(stick)
     for i in range(40):
         change(2 + i % 3)
     u.run(1)

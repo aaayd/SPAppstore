@@ -586,6 +586,8 @@
   "The version of this IHU could not be read, and this application is only for some versions.": "Nepavyko nustatyti šio IHU versijos, o ši programa skirta tik kai kurioms versijoms.",
   "Could not start the job.": "Užduoties pradėti nepavyko.",
   "Plug one in, wait a few seconds and tap again.": "Prijunkite USB atmintinę, palaukite kelias sekundes ir palieskite dar kartą.",
+  "The USB stick is still being written to.": "Į USB atmintinę dar rašoma.",
+  "Leave it in, wait a moment and tap again.": "Neištraukite jos, šiek tiek palaukite ir palieskite dar kartą.",
   "The USB stick cannot be written to.": "Į USB atmintinę rašyti negalima.",
   "Only #1 of #2 logs could be saved.": "Pavyko įrašyti tik dalį žurnalų: #1 iš #2.",
   "That is too long.": "Per ilgas laikotarpis.",
