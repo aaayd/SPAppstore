@@ -227,7 +227,9 @@ jobs:
           {
             printf '%s\n\n---\n\n' "$MESSAGE"
             [ -z "$BETA" ] || printf 'A beta: it may not work. Published without the automatic tests.\n\n'
-            printf '**First install:** put only `Homebrew_v%s.vbf` in the root of a FAT32 stick. The `_update.vbf` file cannot install Homebrew. Read the [installation steps and Gracenote warning](https://github.com/%s#install) first.\n\n' "$NAME" "$GITHUB_REPOSITORY"
+            guide="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md"
+            printf '**First install:** put only `Homebrew_v%s.vbf` in the root of a FAT32 stick. The `_update.vbf` file cannot install Homebrew. Read the [installation steps and Gracenote warning](%s#install) first.\n\n' "$NAME" "$guide"
+            printf '**Already installed, missing icon or just a circle?** [Check what happened](%s#if-something-goes-wrong) before trying another file.\n\n' "$guide"
             printf '**Homebrew already opens:** update inside the app. For USB, put `Homebrew_v%s_update.vbf` in a `Homebrew` folder and leave the root free of VBFs. Decline any Gracenote prompt. In Homebrew choose **Repositories → Install from USB → Homebrew → Update**.\n\n' "$NAME"
             printf '**A unit that keeps restarting:** `Homebrew_rescue.vbf`, see [the steps](https://github.com/%s/blob/main/docs/car-install.md#a-unit-that-keeps-restarting). Not for any other car.\n\n' "$GITHUB_REPOSITORY"
             printf 'The `.zip` and `spappstore.json` are for cars that update themselves, the `.sha256` files are the checksums. Built from %s, USB version letters %s%s.\n' "$GITHUB_SHA" "$LETTERS" "$([ -n "$BETA" ] || echo ', tested on a PC')"

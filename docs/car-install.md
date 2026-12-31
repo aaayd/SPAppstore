@@ -59,7 +59,10 @@ size and CRC-32:
 Up to 0.1.15 these were two files, plus `Z_appVersion.vbf`, which raised the installed version by one
 letter. That set is proven on the car. **The single file is not car-tested yet**: its paths and fields are those
 of the two files, and several modules in one VBF is how sensus-capture's nine-module package is made.
-If the app installs without its launcher icon, the second module was not taken.
+A missing icon alone cannot tell you whether the unit copied the second module. One owner found
+[Homebrew under System before it appeared in Apps](https://github.com/aaayd/SPAppstore/issues/31#issuecomment-8191131122).
+[Another reported that it started working later](https://github.com/aaayd/SPAppstore/issues/60#issuecomment-8250818662).
+Neither report establishes how long it takes or what makes the icon appear.
 
 ## Compared with vbf-usb-pack
 

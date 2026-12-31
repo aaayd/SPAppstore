@@ -31,11 +31,11 @@ Check the version and press **Update**.
 
 > [!IMPORTANT]
 > **Do not hurry: the message at the top goes away before the installation is finished.** Pull the screen down to see whether something is still
-> installing. Until nothing is, leave the stick in and the car on. If it is interrupted, the icon is there, but Homebrew shows only a circle.
+> installing. Until nothing is, leave the stick in and the car on. If installation stops early, you may see the icon but only a circle when you open it.
 
 You need a USB stick formatted as **FAT32**, and about 20 minutes.
 
-1. Download `Homebrew_v<version>.vbf` from the [latest release](../../releases/latest). Not the one that ends in `_update.vbf`, which is
+1. Use `Homebrew_v<version>.vbf` from the release you chose ([latest stable release](../../releases/latest)). Not the one that ends in `_update.vbf`, which is
    for cars that have Homebrew already, and not `Homebrew_rescue.vbf`.
 2. Copy it to the **root** of the USB stick, not into a folder. Remove any other `.vbf` files from the stick. **On a Mac**, also delete the
    hidden file that starts with `._`: the car takes it for a broken file. [How](docs/car-install.md#hidden-_-file-that-fails-the-install-with-newer-version-has-been-installed-error)
@@ -53,6 +53,11 @@ Leave out `<file>` to check a stick you have already made.
 **A tip:** put `Homebrew_rescue.vbf` of the same release on a second stick and keep it. If the unit ever keeps restarting, there is little time.
 
 ### If something goes wrong
+
+If you see **Already installed**, note whether this was the first attempt and whether you ever saw installation progress.
+Once nothing is installing, check both **System** and the whole **Apps** list for Homebrew. The icon can appear later.
+If you need help, include what you saw in each list, the exact message, the file name and its size in bytes.
+You can check all of this without trying another file.
 
 | | |
 |---|---|
