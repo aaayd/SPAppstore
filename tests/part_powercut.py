@@ -46,12 +46,35 @@ def run(certs):
         s = state()
         check("powercut: it goes before the new files have their names: the list of apps and the repositories are there", installed(s) == [("Radio", 1)] and [r["url"] for r in s["repos"]] == [url], (s["installed"], s["repos"]))
         check("powercut: and so are the user's choices", all(os.path.isfile(f(n)) and open(f(n), "rb").read() == was[n] and not os.path.exists(f(n) + ".tmp") for n in names), sorted(os.listdir(data)))
+
+        # --- the list of apps has its name, but not all of its contents
+        stop()
+        good = open(f("installed.json"), "rb").read()
+        check("powercut: the list of apps has a copy", os.path.isfile(f("installed-copy.json")) and open(f("installed-copy.json"), "rb").read() == good, sorted(os.listdir(data)))
+        for what, b in (("half of it", good[:len(good) // 2]), ("only zeros", b"\0" * len(good)), ("nothing", b"")):
+            open(f("installed.json"), "wb").write(b)
+            svc = start_service(root)
+            s = state()
+            stop()
+            check("powercut: there is %s in the list of apps: its copy is used, and the damaged one is kept" % what, installed(s) == [("Radio", 1)] and
+                  open(f("installed.json"), "rb").read() == good and os.path.isfile(f("installed-damaged.json")) and open(f("installed-damaged.json"), "rb").read() == b, (s["installed"], sorted(os.listdir(data))))
+        if os.path.exists(f("installed-copy.json")):
+            os.remove(f("installed-copy.json"))
+        svc = start_service(root)
+        state()
+        check("powercut: a unit whose list has no copy yet gets one at the start", os.path.isfile(f("installed-copy.json")) and open(f("installed-copy.json"), "rb").read() == good, sorted(os.listdir(data)))
+
         open(index, "wb").write(second)
         job("/api/refresh")
         s = job("/api/install?repo=0&id=0x%08X" % ID)
         check("powercut: the app can still be updated", s["job"]["error"] == "" and installed(s) == [("Radio", 2)], (s["job"], s["installed"]))
         s = job("/api/uninstall?id=0x%08X" % ID)
         check("powercut: and removed", s["job"]["error"] == "" and s["installed"] == [], (s["job"], s["installed"]))
+        stop()
+        open(f("installed.json"), "wb").write(b"[")
+        svc = start_service(root)
+        s = state()
+        check("powercut: a removed app does not come back from the copy of the list", s["installed"] == [], s["installed"])
         stop()
 
         now = open(f("repos.txt"), "rb").read()
@@ -127,6 +150,28 @@ def run(certs):
             asked = [x[3] for x in Handler.log[at:] if x[2].endswith(name)]        # also by who looks for the app's picture, at the same time
             check("download: it breaks off and goes on, with a server that sends %s" % ("the rest only" if status == 206 else "everything again"), s["job"]["error"] == "" and broke() == before + 1 and
                   status in asked[asked.index(200) + 1:] and tree_hash(os.path.join(root, "HDD3", "Qt", "0x%08X" % pid, "app")) == tree_hash(folder), (s["job"], asked, before, broke()))
+
+        # --- an update failed, and the version before could not be moved back: it is still aside when the next job starts
+        there, whole = os.path.join(home, "app"), tree_hash(home)
+        only = tree_hash(there)
+        os.makedirs(aside)
+        os.rename(there, os.path.join(aside, "app"))
+        open(there, "w").close()                                     # in the way
+        s = job("/api/install?repo=0&id=0x%08X" % (ID + 1))
+        check("only copy: while it cannot be put back, nothing else is installed, and it stays", "could not be put back" in s["job"]["error"] and
+              os.path.isdir(os.path.join(aside, "app")) and tree_hash(os.path.join(aside, "app")) == only, (s["job"], left()))
+        os.remove(there)
+        s = job("/api/install?repo=0&id=0x%08X" % (ID + 1))
+        check("only copy: when it can, it is back before the other app is installed", s["job"]["error"] == "" and tree_hash(home) == whole and not left(), (s["job"], left()))
+        if not os.path.isdir(there):
+            shutil.copytree(third, there)
+        os.makedirs(aside, exist_ok=True)
+        os.rename(there, os.path.join(aside, "app"))
+        s = job("/api/uninstall?id=0x%08X" % ID)
+        stop()
+        svc = start_service(root)
+        check("only copy: an app that is removed meanwhile does not come back", s["job"]["error"] == "" and [i["name"] for i in state()["installed"]] == ["Small"] and
+              not os.path.exists(home) and not left(), (s["job"], left()))
 
         # --- a new Homebrew that could not be gone back from
         stop()

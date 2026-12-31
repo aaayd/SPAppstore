@@ -220,6 +220,7 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
 
   memset(info, 0, sizeof *info);
   data_path(tmp, sizeof tmp, "tmp");
+  if (install_back()) return "The version before of an app is still in the work folder and could not be put back. Restart the unit and try again. Nothing was installed.";
   pl_rmtree(tmp);
   if (pl_mkdirs(tmp)) return "The Store's work folder could not be created.";
   st_fmt(pkg, sizeof pkg, "%s\\package.zip", tmp);
