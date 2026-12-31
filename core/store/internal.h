@@ -41,7 +41,7 @@ int net_wanted(void);                                          /* somebody waits
 #define INSTALL_STUCK "The unit started to install the app and has not finished."
 const char *install_listed(u32 job, u32 repo, u32 id, char *err, u32 errcap);     /* within a job: what a repository lists, but not in another app's place */
 
-int install_back(void);                                        /* at the start: an app that was being replaced when the power went. -1: not possible now */
+int install_back(void);                                        /* an app that was being replaced when the power went, or whose update failed. -1: not possible now */
 
 /* queue.c */
 void queue_json(st_buf *b);                                    /* with the lock held */

@@ -166,6 +166,8 @@ of the whole file, as ever.
 
 **A power cut during an installation.** The unit's app manager looks after its own. Where the Store moves the files itself, the version before waits in
 `data\tmp\old-0x<PackageID>`, and what the app lacks at the next start is moved back from there (`core/store/install.c`).
+The same when an update failed and the version before could not be moved back at once: it is, at the next start or before the next download, whichever is
+first. Until that works nothing else is installed, as the work folder is emptied for it.
 
 **A damaged list of apps.** `installed.json` says which apps are the Store's. Each time it is written, `installed-copy.json` is written after it. If the
 first is missing or cannot be read at the start, the copy is used, and the damaged file stays as `installed-damaged.json` (`core/store/saved.c`).

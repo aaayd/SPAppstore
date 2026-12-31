@@ -33,7 +33,8 @@ void copy_icon(const char *appdir, const char *file, const char *kind, u32 id)
 }
 
 /* The old version of an app is moved to <data>\tmp\old-0x<id> while the new one takes its place. If the power goes in
- * between, it is the only copy there is of the app: at the start of the service, what the new one lacks is moved back.
+ * between, it is the only copy there is of the app: at the start of the service, what the new one lacks is moved back. And
+ * before the next download, which empties that folder, as moving it back can fail too.
  * The app's data stays where it is; versions up to 1.6 moved it too, and an update of the Store can come in between.
  * "-other" after the ID: that was another app, whose data the new one must not get. All of it is moved. */
 #define OLD_DIR "old-0x%08X%s"
@@ -48,6 +49,8 @@ static void old_one(void *ctx, const char *name, int isdir)
   app_root(target, sizeof target, id);
   st_fmt(path, sizeof path, "%s\\app", target);
   if (!pl_isdir(path)) {
+    st_fmt(from, sizeof from, "%s\\tmp\\%s\\app", g_st.data_dir, name);
+    if (!pl_isdir(from)) return;                      /* it never got here: there is nothing to put back */
     st_fmt(from, sizeof from, "%s\\data", target);
     if (pl_isdir(from)) st_fmt(from, sizeof from, "%s\\tmp\\%s\\app", g_st.data_dir, name);      /* the data never left */
     else {
@@ -79,8 +82,12 @@ int install_back(void)
 /* an app that is gone: its icons, its record, and that it starts with the car. Holds the lock on its own. */
 static void forget(u32 id)
 {
-  char path[300];
+  char path[300], name[40];
   u32 i;
+  for (i = 0; i < 2; i++) {                           /* a version that was moved aside must not come back (install_back) */
+    st_fmt(name, sizeof name, "tmp\\" OLD_DIR, id, i ? "-other" : "");
+    data_path(path, sizeof path, name); pl_rmtree(path);
+  }
   icon_path(path, sizeof path, "APPICON", id); pl_delete(path);
   icon_path(path, sizeof path, "OTAICON", id); pl_delete(path);
   previous_drop(id);
@@ -193,7 +200,10 @@ static const char *do_install(u32 job, const st_app *app, const char *repo_url, 
   if (pl_mkdirs(target) || pl_rename(stage_app, path)) {
     if (!updating || other) pl_rmtree(target);
     previous_unpack(app->id);
-    if (updating && pl_exists(old)) pl_rename(old, rel);
+    if (updating && pl_exists(old) && pl_rename(old, rel)) {
+      pl_log("0x%08X could not be moved back, its version before is in %s", app->id, old);
+      return "The app could not be moved into place, and the version before could not be put back yet. Restart the unit, then look again.";
+    }
     return other && !updating ? "The app could not be moved into place. The one that had its ID is removed." : "The app could not be moved into place. Nothing was changed.";
   }
   st_fmt(rel, sizeof rel, "%s\\data", target);
