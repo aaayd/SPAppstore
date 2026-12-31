@@ -259,7 +259,7 @@ int pl_write_all(const char *path, const void *data, u32 n)
   f = pl_open(tmp, 1);
   if (!f) return -1;
   rc = pl_write(f, data, n);
-  FlushFileBuffers((HANDLE)f);
+  if (!FlushFileBuffers((HANDLE)f)) rc = -1;          /* it may not be on the disk: the old one stays */
   pl_close(f);
   if (rc) { pl_delete(tmp); return -1; }
   pl_delete(path);

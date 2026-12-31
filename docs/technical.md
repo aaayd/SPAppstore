@@ -167,6 +167,9 @@ of the whole file, as ever.
 **A power cut during an installation.** The unit's app manager looks after its own. Where the Store moves the files itself, the version before waits in
 `data\tmp\old-0x<PackageID>`, and what the app lacks at the next start is moved back from there (`core/store/install.c`).
 
+**A damaged list of apps.** `installed.json` says which apps are the Store's. Each time it is written, `installed-copy.json` is written after it. If the
+first is missing or cannot be read at the start, the copy is used, and the damaged file stays as `installed-damaged.json` (`core/store/saved.c`).
+
 **Notifications.** On as shipped (`core/store/notify.c`), each kind with its own switch in the settings; the file `notify-off` keeps what is
 off. An app that is installed or updated has its own, with its icon, its name and the version: while it downloads, and then that it is there, or that
 it failed. That is so in the background, too. How long one stays is one of four steps of the unit, set with a slider (`notify-duration`); how many seconds they are is not known. Updates that are ready, new apps and new repositories come with Homebrew's icon, each only once: `notify-seen`

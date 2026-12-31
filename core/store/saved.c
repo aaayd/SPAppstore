@@ -223,6 +223,8 @@ static void load_update_source(void)
   pl_log("Store updates: %s", g_st.update_url[0] ? g_st.update_url : "no update source set");
 }
 
+#define INST_COPY "installed-copy.json"
+
 void save_installed(void)
 {
   st_buf b;
@@ -241,21 +243,28 @@ void save_installed(void)
   sb_str(&b, "\r\n]\r\n");
   data_path(path, sizeof path, "installed.json");
   if (b.failed || pl_write_all(path, b.p, b.len)) pl_log("could not save installed.json");
+  else {                                              /* only once that one is good: one of the two always is */
+    data_path(path, sizeof path, INST_COPY);
+    if (pl_write_all(path, b.p, b.len)) pl_log("could not save " INST_COPY);
+  }
   sb_free(&b);
 }
 
-static void load_installed(void)
+/* -1: it is not there, or cannot be read */
+static int read_installed(const char *name)
 {
   char path[300], root[300];
   u32 size = 0;
   js_arena a;
   js_node *n;
   char *text;
-  data_path(path, sizeof path, "installed.json");
+  int rc = -1;
+  data_path(path, sizeof path, name);
   text = pl_read_all(path, &size, 256u * 1024u);
-  if (!text) return;
+  if (!text) return -1;
   n = js_parse(text, size, &a);
   if (n && n->type == JS_ARR) {
+    rc = 0;
     for (n = n->child; n && g_st.ninst < ST_MAX_INSTALLED; n = n->next) {
       st_inst *s = &g_st.inst[g_st.ninst];
       u32 id;
@@ -271,8 +280,30 @@ static void load_installed(void)
       g_st.ninst++;
     }
     js_free(&a);
-  } else pl_log("installed.json could not be read; starting with an empty list");
+  } else if (n) js_free(&a);
   pl_free(text);
+  return rc;
+}
+
+static void load_installed(void)
+{
+  char path[300], bad[300];
+  int damaged;
+  if (!read_installed("installed.json")) {
+    data_path(path, sizeof path, INST_COPY);
+    if (!pl_exists(path)) save_installed();           /* the version before made none */
+    return;
+  }
+  data_path(path, sizeof path, "installed.json");
+  damaged = pl_exists(path);
+  if (damaged) {                                      /* kept aside, as the next save writes over it */
+    data_path(bad, sizeof bad, "installed-damaged.json");
+    pl_delete(bad);
+    if (pl_rename(path, bad)) pl_log("the damaged installed.json could not be kept");
+    pl_log("installed.json could not be read");
+  }
+  if (!read_installed(INST_COPY)) { pl_log("the list of installed apps is taken from its copy"); save_installed(); }
+  else if (damaged) pl_log("starting with an empty list");
 }
 
 /* The icons have an install file of their own, which may not have been applied:
@@ -307,7 +338,7 @@ static void name_back(const char *name)
 
 void store_init(void)
 {
-  static const char *const KEEP[] = { "repos.txt", "installed.json", "auto-repos.txt", "telemetry", "telemetry-sent", "telemetry-format", "notify-off", "language" };
+  static const char *const KEEP[] = { "repos.txt", "installed.json", INST_COPY, "auto-repos.txt", "telemetry", "telemetry-sent", "telemetry-format", "notify-off", "language" };
   char tmp[300];
   u32 i;
   pl_mkdirs(g_st.data_dir);

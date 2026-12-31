@@ -46,12 +46,35 @@ def run(certs):
         s = state()
         check("powercut: it goes before the new files have their names: the list of apps and the repositories are there", installed(s) == [("Radio", 1)] and [r["url"] for r in s["repos"]] == [url], (s["installed"], s["repos"]))
         check("powercut: and so are the user's choices", all(os.path.isfile(f(n)) and open(f(n), "rb").read() == was[n] and not os.path.exists(f(n) + ".tmp") for n in names), sorted(os.listdir(data)))
+
+        # --- the list of apps has its name, but not all of its contents
+        stop()
+        good = open(f("installed.json"), "rb").read()
+        check("powercut: the list of apps has a copy", os.path.isfile(f("installed-copy.json")) and open(f("installed-copy.json"), "rb").read() == good, sorted(os.listdir(data)))
+        for what, b in (("half of it", good[:len(good) // 2]), ("only zeros", b"\0" * len(good)), ("nothing", b"")):
+            open(f("installed.json"), "wb").write(b)
+            svc = start_service(root)
+            s = state()
+            stop()
+            check("powercut: there is %s in the list of apps: its copy is used, and the damaged one is kept" % what, installed(s) == [("Radio", 1)] and
+                  open(f("installed.json"), "rb").read() == good and os.path.isfile(f("installed-damaged.json")) and open(f("installed-damaged.json"), "rb").read() == b, (s["installed"], sorted(os.listdir(data))))
+        if os.path.exists(f("installed-copy.json")):
+            os.remove(f("installed-copy.json"))
+        svc = start_service(root)
+        state()
+        check("powercut: a unit whose list has no copy yet gets one at the start", os.path.isfile(f("installed-copy.json")) and open(f("installed-copy.json"), "rb").read() == good, sorted(os.listdir(data)))
+
         open(index, "wb").write(second)
         job("/api/refresh")
         s = job("/api/install?repo=0&id=0x%08X" % ID)
         check("powercut: the app can still be updated", s["job"]["error"] == "" and installed(s) == [("Radio", 2)], (s["job"], s["installed"]))
         s = job("/api/uninstall?id=0x%08X" % ID)
         check("powercut: and removed", s["job"]["error"] == "" and s["installed"] == [], (s["job"], s["installed"]))
+        stop()
+        open(f("installed.json"), "wb").write(b"[")
+        svc = start_service(root)
+        s = state()
+        check("powercut: a removed app does not come back from the copy of the list", s["installed"] == [], s["installed"])
         stop()
 
         now = open(f("repos.txt"), "rb").read()
