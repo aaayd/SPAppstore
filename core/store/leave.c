@@ -5,7 +5,7 @@
  * one that the Store started ends right after the request was taken. So nobody is left to look how it went. Should the
  * unit not do it, Homebrew is still there. A file in its data folder then tells the next service, and the user is told.
  *
- * Only while no app that the Store installed is left: without the Store nobody could remove those any more.
+ * Only while no app that the Store installed is left: its record of them goes with the Store.
  * What stays: the logs of this last run in \HDD3\homebrew\logs, which are open until the end, and the version that the unit's
  * software download keeps for the part number of the VBF. */
 #include "util/util.h"
@@ -68,7 +68,7 @@ const char *leave_start(void)
 {
   const char *why = 0;
   pl_lock();
-  if (g_st.ninst) why = "Uninstall the apps that Homebrew installed first. Without it they could not be removed any more.";
+  if (g_st.ninst) why = "Uninstall the apps that Homebrew installed first.";
   else if (g_st.update_pending) why = "An update of Homebrew is not finished yet. Restart the unit first.";
   else if (job_busy()) why = "Wait for the current job to finish.";
   pl_unlock();

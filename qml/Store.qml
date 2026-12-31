@@ -299,7 +299,11 @@ Rectangle {
     // Removes an app, after the question. The banner and the app itself show how it goes; only a failure gets the dialog.
     function uninstall(item) {
         var path = "/api/uninstall?id=" + item.id
-        if (item.inUse) { tell(item.name + " is open", "The unit does not remove an app that is open. Choose another source or app first."); return }
+        if (item.inUse) {
+            tell(item.name + " is open", "The unit does not remove an app that is open. It may still be running in the background.\n\n"
+                 + "Disconnect any phone using the app, switch to the radio and open another app. When the bars disappear, try again.")
+            return
+        }
         if (!uninstallAsk) { remove(path); return }
         ask("Uninstall " + item.name + "?", "The app and its saved data are deleted from the unit.", path, "", "",
             st.uninstallAsk !== undefined ? "/api/ask?what=uninstall&on=0" : "")       // an older service cannot keep that choice
@@ -438,9 +442,15 @@ Rectangle {
         var at = reposBy.url[item.repo], near = item.repoLabel ? reposBy.name[item.repoLabel.split("@")[0].toLowerCase()] : undefined
         return at !== undefined ? at : near !== undefined ? near : -1
     }
+    // An app left by a previous Homebrew already occupies the ID. Only offer sources
+    // the service recognises as that app, even before it has an installed record.
+    function sourcesOf(offer) {
+        if (offer.app.state === "lost") return offer.same.filter(function (a) { return a.state === "lost" })
+        return installedItem(offer.app.id) ? offer.same : offer.all
+    }
     // several repositories could give it, and none of them is the one it came from
     function hasToChoose(offer) {
-        var list = installedItem(offer.app.id) ? offer.same : offer.all, n = 0
+        var list = sourcesOf(offer), n = 0
         for (var i = 0; i < list.length; i++) if (list[i].supported !== false) n++
         return offer.from < 0 && n > 1
     }
