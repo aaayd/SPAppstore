@@ -65,8 +65,10 @@ version letters than the one that is in.
 
 ## What a release holds
 
-* `Homebrew_v<version>.vbf`: for a USB stick and a car without Homebrew.
-* `Homebrew_v<version>_update.vbf`: the same for a car whose Homebrew is running ([car-install.md](car-install.md)).
+* `Homebrew_v<version>.vbf`: the full file for a first install, alone in the root of a FAT32 stick.
+* `Homebrew_v<version>_update.vbf`: for a car with Homebrew.
+  If Homebrew opens, put either file in a `Homebrew` folder, keep VBFs out of the root and
+  [update inside Homebrew](car-install.md#once-homebrew-is-on-the-unit-installing-from-a-stick-without-the-software-download).
 * `spappstore.json` and a zip: what cars read, so leave them there. The index also lists the releases before it, as versions
   to go back to.
 * `.sha256`: the checksums. To check a download: `sha256sum -c <file>.sha256`.

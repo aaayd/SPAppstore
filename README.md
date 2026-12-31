@@ -20,6 +20,15 @@ repositories, then install, update and remove apps from the centre display.
 
 ## Install
 
+**Homebrew already opens?** Update inside the app. For an offline update, put the newer full or `_update.vbf` file
+in a **Homebrew** folder on a FAT32 stick. Leave the root free of VBFs. `python tools/usb-stick.py --in-app <stick> <file>`
+prepares the folder and checks the stick. Give it the root of the stick, for example `E:\` on Windows.
+Decline any Gracenote prompt. In Homebrew open **Repositories → Install from USB → Homebrew**.
+Check the version and press **Update**.
+
+**First install:** the car handles this as a Gracenote update. Some owners have since seen a
+[Gracenote database error](docs/car-install.md#usb-updates-and-gracenote) when changing tracks.
+
 > [!IMPORTANT]
 > **Do not hurry: the message at the top goes away before the installation is finished.** Pull the screen down to see whether something is still
 > installing. Until nothing is, leave the stick in and the car on. If it is interrupted, the icon is there, but Homebrew shows only a circle.
@@ -37,7 +46,9 @@ You need a USB stick formatted as **FAT32**, and about 20 minutes.
 7. Unlock the car and turn it back on. Check that **Homebrew** is among your apps.
 8. Open it. Once it has come up, you can take out the USB stick.
 
-With Python and a copy of this project, `python tools/usb-stick.py <stick> <file>` does step 2 and says whether the stick is ready.
+With Python and a copy of this project, `python tools/usb-stick.py --first-install <stick> <file>` does step 2.
+It checks the contents even if the file was renamed, and stops if another VBF is in the root.
+Leave out `<file>` to check a stick you have already made.
 
 **A tip:** put `Homebrew_rescue.vbf` of the same release on a second stick and keep it. If the unit ever keeps restarting, there is little time.
 
@@ -45,15 +56,15 @@ With Python and a copy of this project, `python tools/usb-stick.py <stick> <file
 
 | | |
 |---|---|
-| Homebrew shows only a circle, or the car goes back to another page | The installation was interrupted. Put only `Homebrew_v<version>_update.vbf` of the [latest release](../../releases/latest) on the stick and do steps 3 to 8 again. **Do not uninstall Homebrew.** This has helped two owners |
+| Homebrew shows only a circle, or the car goes back to another page | If installation was interrupted and Homebrew cannot open, put only `Homebrew_v<version>_update.vbf` of the [latest release](../../releases/latest) in the root (`python tools/usb-stick.py --interrupted-install <stick> <file>`) and repeat steps 3 to 8. **Do not uninstall Homebrew.** This has helped two owners |
 | The icon is not there | Look through the whole list of apps, wait ten minutes, and move one of the icons. For one owner it came after installing one of Volvo's own apps. **Do not uninstall Homebrew because of it** |
 | *"Already installed"* or *"a newer version is installed"* | A hidden `._` file on the stick, or it is the version the car was given last: it does not take that a second time, also after Homebrew was uninstalled |
 | Homebrew was uninstalled, or does not open any more | [Getting Homebrew back](docs/car-install.md#getting-homebrew-back) |
 | An update does not work | Open Homebrew three times and leave it open for two minutes each time: it goes back to the version before by itself |
 | The unit keeps restarting | [A unit that keeps restarting](docs/car-install.md#a-unit-that-keeps-restarting) |
 
-After that, Homebrew can install `.vbf` files from a USB stick by itself, its own updates included, in seconds and without
-the steps above: open **Repositories** and press **Install from USB**. The version it replaces is kept, so you can go back.
+Homebrew can also install other apps from a stick. It keeps the version it replaces when you
+[update inside the app](docs/updating.md), so you can go back.
 
 To find apps, open **Repositories** and press **Discover**: it lists public repositories on GitHub, each with an **Add** button. Touch a repository to see which apps are in it.
 [How to keep yours off that list](docs/repositories.md#being-found-or-not).
