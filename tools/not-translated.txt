@@ -33,6 +33,7 @@ Test run of updates in the background, Homebrew
 Cannot reach
 ARMv8 floating point
 Host: %s
+Host: %s:%u
 ARM level %u revision %u
 System Volume Information
 checking the programs
