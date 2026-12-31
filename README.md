@@ -41,7 +41,8 @@ You need a USB stick formatted as **FAT32**, and about 20 minutes.
 5. **Pull the screen down and wait until nothing is installing any more**, also if the message at the top is gone.
 6. Leave the USB stick in, lock the car and leave it for **10 minutes**.
 7. Unlock the car and turn it back on. Check that **Homebrew** is among your apps.
-8. Open it. Once it has come up, you can take out the USB stick.
+8. Connect the car to the internet, over Wi-Fi or a phone's hotspot: Homebrew gets its list of apps from there. Then open it. Once it has
+   come up, you can take out the USB stick.
 
 With Python and a copy of this project, `python tools/usb-stick.py <stick> <file>` does step 2 and says whether the stick is ready.
 
@@ -53,6 +54,7 @@ With Python and a copy of this project, `python tools/usb-stick.py <stick> <file
 |---|---|
 | Homebrew shows only a circle, or the car goes back to another page | The installation was interrupted. Put only `Homebrew_v<version>_update.vbf` of the [latest release](../../releases/latest) on the stick and do steps 3 to 8 again. **Do not uninstall Homebrew.** This has helped two owners |
 | The icon is not there | Look through the whole list of apps, wait ten minutes, and move one of the icons. For one owner it came after installing one of Volvo's own apps. **Do not uninstall Homebrew because of it** |
+| *"Cannot reach raw.githubusercontent.com"*, or there are no apps to install | Most likely the car has no internet. Connect it to Wi-Fi or a phone's hotspot and open Homebrew again |
 | *"Already installed"* or *"a newer version is installed"* | A hidden `._` file on the stick, which a Mac makes (step 2 above), or it is the version the car was given last: it does not take that a second time, also after Homebrew was uninstalled |
 | *"Gracenote database error"* while music plays | The car takes Homebrew's file for a new music database. Volvo's own [Gracenote file](https://www.volvocars.com/uk/support/downloads/gracenote/) (2 GB) puts it right. [More about it](docs/car-install.md#gracenote-database-error) |
 | Homebrew was uninstalled, or does not open any more | [Getting Homebrew back](docs/car-install.md#getting-homebrew-back) |
