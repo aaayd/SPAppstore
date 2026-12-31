@@ -47,7 +47,8 @@ python tools/translations.py
 ```
 
 lists the texts that a language lacks, with the place in the source, and says if a file is broken: other placeholders than in the
-English text, or the wrong number of forms. Each build runs it, and fails only for a broken file. After a push to main the
+English text, or the wrong number of forms. Each build runs it, and fails only for a broken file. For missing
+texts a pull request gets a warning, with the list in the summary of the run. After a push to main the
 [Translations](../.github/workflows/translations.yml) workflow writes what is missing into an issue, **Texts without a
 translation**, and closes it when all is there.
 

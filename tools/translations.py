@@ -4,6 +4,8 @@
   python tools/translations.py            what is missing; ends with an error only if a file is broken
   python tools/translations.py --issue F  also writes it to F, as the text of an issue; F is empty if nothing is missing
 
+On GitHub what is missing is also a warning on the pull request, with the list on the page of the run. It does not stop anything.
+
 The texts are looked for in the source: all that is in quotes and reads like words. So this is a good guess and no proof.
 What is never drawn, or stays English, is in tools/not-translated.txt."""
 import glob
@@ -111,6 +113,21 @@ def missing(lang, texts, others):
     return sorted(seen.items(), key=lambda x: x[1])
 
 
+def warn(lacking, every):
+    """for GitHub: one warning, and each text once with the languages that lack it. lacking: {(text, where): [language]}"""
+    if not lacking or not os.environ.get("GITHUB_STEP_SUMMARY"):
+        return
+    print("::warning title=Texts without a translation::%d texts are shown in English in some of the %d languages. The list is in the summary of this run, how to add them in docs/translating.md." % (len(lacking), len(every)))
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8", newline="\n") as f:
+        f.write("### Texts without a translation: %d\n\nThey are shown in English. How to add them: docs/translating.md.\n\n| Text | Where | Missing in |\n|---|---|---|\n" % len(lacking))
+        for (text, where), names in sorted(lacking.items(), key=lambda x: (-len(x[1]), x[0][1]))[:200]:
+            have = [n for n in every if n not in names]
+            missing_in = "all" if not have else "all but " + ", ".join(have) if len(have) < len(names) else ", ".join(names)
+            f.write("| `%s` | %s | %s |\n" % (text.replace("`", "'").replace("|", "\\|"), where, missing_in))
+        if len(lacking) > 200:
+            f.write("\n... and %d more\n" % (len(lacking) - 200))
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")             # Windows would stop at the Chinese name of a language
     langs = languages()
@@ -122,15 +139,17 @@ def main():
     not_these = {l for l in read(os.path.join(HERE, "tools", "not-translated.txt")).split("\n") if l and not l.startswith("# ")}
     texts = [t for t in drawn() if t[2] not in not_these]
     every = [k for lang in langs.values() for k in lang["words"]]
-    parts = []
+    parts, lacking = [], {}
     for name, lang in langs.items():
         lacks = missing(lang, texts, every)
         print("%s (%s): %d texts, %d missing" % (lang["name"], name, len(lang["words"]), len(lacks)))
         for text, where in lacks:
             print("  %s   [%s]" % (text, where))
+            lacking.setdefault((text, where), []).append(name)
         if lacks:
             parts.append("### %s (`qml/lang/%s.json`): %d\n\n" % (lang["name"], name, len(lacks)) +
                          "\n".join("- [ ] `%s` (%s)" % (text.replace("`", "'"), where) for text, where in lacks[:200]) + ("\n- ... and more" if len(lacks) > 200 else ""))
+    warn(lacking, list(langs))
     if "--issue" in sys.argv:
         with open(sys.argv[sys.argv.index("--issue") + 1], "w", encoding="utf-8", newline="\n") as f:
             if parts:
