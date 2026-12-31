@@ -162,7 +162,7 @@ Item {
                 // a sign instead of a word leaves the room to the name; the words are in the question that follows, or in the card
                 property string sign: appRow.is.sign
                 width: 2 * Math.round(38 * u); height: width
-                icon: "icon-" + sign + ".png"; iconOff: "icon-" + sign + (appRow.is.can ? "-off.png" : ".png")
+                icon: "icon-" + sign + ".png"; iconOff: "icon-" + sign + (sign === "install" || sign === "update" ? "-off.png" : ".png")
                 kind: app.state === "update" ? "good" : "info"
                 visible: !appRow.queued && appRow.item === null && (appRow.gone < 0 || appRow.gone >= 850); opacity: appRow.gone < 0 ? 1 : store.landing.part(appRow.gone, 900, 200)
                 label: appRow.is.word

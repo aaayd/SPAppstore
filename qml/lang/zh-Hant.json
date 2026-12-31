@@ -811,9 +811,9 @@
   "TLS through the HTTP proxy failed: $1": "透過 HTTP 代理伺服器建立 TLS 連線失敗：$1",
   "The app was not removed": "無法移除應用程式",
   "The app removed": "應用程式已移除",
-  "Uninstalling The app": "正在解除安裝應用程式",
+  "Uninstalling the app": "正在解除安裝應用程式",
   "The app was not installed": "應用程式安裝失敗",
   "The app installed": "應用程式已安裝",
-  "Installing The app": "正在安裝應用程式"
+  "Installing the app": "正在安裝應用程式"
  }
 }
