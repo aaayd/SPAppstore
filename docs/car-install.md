@@ -330,6 +330,13 @@ If the unit does not do it, Homebrew is still there and says so, at once or when
 
 ## Reading back what happened
 
+**If you use 1.7.0, 1.7.29-test, 1.7.53-test or 1.7.58-test**, use an empty spare stick and wait for shutdown
+before removing it. These versions can replace logs with the same names in the root of any stick.
+In 1.7.53-test and 1.7.58-test a manual save normally stops automatic copies. In simulation, if the pause
+could not be recorded or a later scan failed, copies continued even after the screen said it was safe to unplug.
+
+On builds with the `SPAppstore-auto-logs` feature:
+
 **With the screen working**, plug in a single ordinary stick and tap the "i", **Logs**, **Save to USB**.
 Wait for the result. Each save gets a new folder, `SPAppstore-logs\0001` and so on. This does not turn on automatic copies.
 Saving waits for a copy in progress. When Homebrew says you can take the stick out, automatic copies to all sticks
@@ -344,9 +351,6 @@ stop until Homebrew sees all sticks removed or you open it again. If it asks you
    after opening Homebrew or detecting a prepared stick.
 4. Once the unit has shut down, take the stick to a computer. Rename or remove `SPAppstore-auto-logs`
    before using that stick for anything else. Homebrew never creates that folder itself.
-
-Versions 1.7.0, 1.7.29-test and 1.7.53-test can copy logs to the root of every stick automatically.
-In 1.7.53-test a successful manual save normally stops those copies, but the diagnostic folder is not required.
 
 `store.log` is the service: clock, cert roots, repositories, downloads, the
 internet attempts, update checks, reboot attempts. `view.log` is the screen:
