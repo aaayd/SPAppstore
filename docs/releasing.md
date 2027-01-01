@@ -1,7 +1,8 @@
 # Automatic builds and releases
 
 GitHub builds every push (`.github/workflows/build.yml`) and publishes it. `main` only if all tests pass; a beta as soon as it is
-built, without the test jobs, so that it can be tried in a car at once:
+built, so that it can be tried in a car at once. The tests run meanwhile, and after about 25 minutes the page of the beta says
+how they went:
 
 | Push to | becomes | offered to |
 |---|---|---|
@@ -11,8 +12,8 @@ built, without the test jobs, so that it can be tried in a car at once:
 Pull requests are built and tested, no more. A push of several commits is one build; `[skip ci]` in the message of the last
 one makes none, for a change to the docs only.
 
-**A push to `main` reaches everybody's car.** The tests run on a PC, and for a beta GitHub does not run them: run
-them by hand, or open a pull request. Try a change as a beta in a car first, then merge it.
+**A push to `main` reaches everybody's car.** The tests run on a PC. Try a change as a beta in a car first, look at
+how its tests went, then merge it.
 
 ## Versions
 
