@@ -165,6 +165,94 @@ def run(certs):
         now, here = begin()
         p = packs()
         check("language: without a provider there are those that are here, and no more", not p["can"] and now == "zh-Hans" and "fr" in here and not post("/api/languages/look")["ok"] and not choose("nl"), p)
+        end()
+
+        # A USB update can start the service several times before the screen first tells it the unit's language.
+        os.remove(kept)
+        shutil.rmtree(loaded)
+        os.makedirs(old)
+        for name in ("zh-Hant", "sv"):
+            json.dump({"name": name, "words": {"Apps": name}}, open(os.path.join(old, name + ".json"), "w"))
+        both = {"zh-Hant": "zh-Hant", "sv": "sv"}
+        begin()
+        end()
+        now, here = begin()
+        check("language: Automatic still has the old files after a start without the screen", now == "" and here == both, here)
+        post("/api/shown")                             # an older screen cannot say which one it uses
+        post("/api/shown?language=unknown")
+        marker = os.path.join(data, "languages-old")
+        check("language: no cleanup until the screen identifies a language that is here", not os.path.exists(marker))
+        end()
+        # An earlier beta wrote this even when the screen had never come up.
+        open(marker, "w").write("1")
+        now, here = begin()
+        check("language: the old start marker alone does not mean a file was saved", now == "" and here == both, here)
+        end()
+        open(kept, "w").write("x" * 20)              # an unreadable manual choice is not Automatic
+        open(marker, "w").write("en")
+        now, here = begin()
+        check("language: an unreadable choice cannot confirm the previous marker", here == both and not os.path.exists(marker), here)
+        end()
+        os.remove(kept)
+        begin()
+        open(loaded, "w").close()                      # the folder for the copy cannot be made
+        post("/api/shown?language=zh-Hant")
+        check("language: a failed copy leaves the originals alone", not os.path.exists(marker) and words("zh-Hant")["name"] == "zh-Hant")
+        end()
+        os.remove(loaded)
+        now, here = begin()
+        check("language: the next start can try again", now == "" and here == both, here)
+        post("/api/shown?language=zh-Hant")
+        check("language: the marker records the file that was saved", os.path.isfile(marker) and open(marker).read() == "zh-Hant")
+        end()
+        if os.path.isfile(os.path.join(loaded, "zh-Hant.json")):
+            open(os.path.join(loaded, "zh-Hant.json"), "w").write("{")
+        now, here = begin()
+        check("language: check the copy again before deleting the originals", here == both and not os.path.exists(marker), here)
+        post("/api/shown?language=zh-Hant")            # the service can stop before the screen asks for the words
+        end()
+        now, here = begin()
+        check("language: the automatic choice survives offline without becoming a manual choice",
+              now == "" and here == {"zh-Hant": "zh-Hant"} and not os.path.exists(old) and not os.path.exists(kept) and
+              words("zh-Hant") == {"name": "zh-Hant", "words": {"Apps": "zh-Hant"}}, (now, here))
+        end()
+        os.makedirs(old, exist_ok=True)
+        json.dump({"name": "sv", "words": {}}, open(os.path.join(old, "sv.json"), "w"))
+        open(kept, "w").write("en")
+        begin()
+        check("language: switching back to Automatic cancels cleanup for the manual choice", choose("") and not os.path.exists(marker))
+        end()
+        now, here = begin()
+        check("language: Automatic can still find the unit's language", now == "" and here == both, here)
+        end()
+        # English is also the fallback when an old file temporarily cannot be read.
+        swedish = os.path.join(old, "sv.json")
+        open(swedish, "w").write("{")
+        now, here = begin()
+        post("/api/shown?language=en")
+        check("language: an incomplete list cannot confirm the English fallback",
+              now == "" and "sv" not in here and not os.path.exists(marker), here)
+        end()
+        json.dump({"name": "sv", "words": {}}, open(swedish, "w"))
+        now, here = begin()
+        check("language: a later start can read the missing language again", now == "" and here == both, here)
+        post("/api/shown?language=en")
+        end()
+        now, here = begin()
+        check("language: automatic English also releases the old folder", now == "" and not os.path.exists(old) and "sv" not in here, here)
+        end()
+
+        # A direct update from 1.7 has neither a download nor a newer file under the new name.
+        os.makedirs(old)
+        json.dump({"name": "Chinese", "words": {"Apps": "old"}}, open(os.path.join(old, "zh-CN.json"), "w"))
+        open(kept, "w").write("zh-CN")
+        now, here = begin()
+        check("language: a direct update from 1.7 keeps the only Simplified Chinese file as zh-Hans",
+              now == "zh-Hans" and "zh-CN" not in here and words("zh-Hans")["words"]["Apps"] == "old", (now, here))
+        end()
+        now, here = begin()
+        check("language: that file also survives cleanup offline", now == "zh-Hans" and not os.path.exists(old) and
+              words("zh-Hans")["words"]["Apps"] == "old", (now, here))
     finally:
         while running:
             end()

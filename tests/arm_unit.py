@@ -345,7 +345,8 @@ def real_path(p, a):
     full = p.unit.root + path
     if not os.path.exists(full.replace("\\", os.sep)) and path.lower().startswith(STORE.lower()):    # of the Store itself the stand-in unit may have only what a test needs
         mine = os.path.join(HERE, "build", "pkg", *path[len(STORE):].split("\\"))
-        if os.path.exists(mine) and not path.endswith((".tmp", ".pem", "repo.txt", "repos.txt")):
+        # Missing settings on the unit must stay missing, including when a test removes the language provider.
+        if os.path.exists(mine) and not path.endswith((".tmp", ".pem", "repo.txt", "repos.txt", "data-provider.txt")):
             return mine
     return full
 
@@ -410,7 +411,7 @@ def find_first(p, t):
 def find_next(p, t):
     fd = FindData()
     if not k32.FindNextFileW(p.unit.objects[p.arg(0)][1], ctypes.byref(fd)):
-        return fail(t, 18)
+        return fail(t, last_error())
     found(p, p.arg(1), fd)
     return 1
 

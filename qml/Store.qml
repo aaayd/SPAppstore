@@ -167,7 +167,9 @@ Rectangle {
     ServiceLink {
         id: service
         // The unit mostly hides the app instead of closing it: unseen, it asks seldom
-        every: !root.onScreen ? 5000 : root.busy || root.looking || !online || (root.discover && root.discover.looking) ? 500 : 1500
+        // Language downloads run outside the normal job, but show progress too.
+        every: !root.onScreen ? 5000 : root.busy || root.looking || !online || (root.discover && root.discover.looking)
+                                      || (root.packs && root.packs.getting) ? 500 : 1500
         onStChanged: root.st = st
         onAnswered: root.follow(first, same)
     }
@@ -175,7 +177,17 @@ Rectangle {
     // What follows from an answer of the service: the lists, how the job goes, and what the screen does by itself
     function follow(first, same) {
         var s = st
-        if (first) request("POST", "/api/shown", function (r) {})      // this screen works: an update is not on trial any more
+        if (first) {
+            // Automatic: after an update the service needs to know which of the old files to keep.
+            var used = s.language === "" ? chosen(s) : ""
+            // With a known locale but no matching file, English is the answer too.
+            // If Qt gave us no language (e.g. C or und), leave the decision for a later start.
+            if (used === "en" && !spoken.some(function (name) {
+                return /^(?!und(?:[-_]|$))[a-z]{2,3}([-_][a-z0-9]{1,8})*$/i.test(name)
+            })) used = ""
+            var query = used ? "?language=" + encodeURIComponent(used) : ""
+            request("POST", "/api/shown" + query, function (r) {})
+        }
         if (s.language !== undefined && (chosen(s) !== language || revOf(s, language) !== languageRev)) speak(chosen(s), revOf(s, chosen(s)))
         if (!offerLooked && s.language !== undefined) {
             offerLooked = true

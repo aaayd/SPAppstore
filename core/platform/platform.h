@@ -37,6 +37,7 @@ int pl_write_all(const char *path, const void *data, u32 n);
 int pl_overwrite(const char *path, const void *data, u32 n);     /* a file that is there, in one write: it is never missing, not even for a moment */
 typedef void (*pl_list_fn)(void *ctx, const char *name, int isdir);
 int pl_list(const char *dir, pl_list_fn fn, void *ctx);
+int pl_list_complete(const char *dir, pl_list_fn fn, void *ctx);  /* fail also if the listing stops early */
 int pl_written(const char *path, u32 *days, u32 *seconds);      /* when a file was last written to, as pl_now, to the minute; 0 ok */
 
 int pl_net_init(void);

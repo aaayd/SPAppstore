@@ -314,10 +314,27 @@ def screen(types):
     check("no script or import that is newer than Qt 5.1", not new, "\n      ".join(new))
 
 
+def screen_sizes():
+    """The installation page counts a file only if its size matches the table built into the program."""
+    pkg = os.path.join(HERE, "build", "pkg")
+    with open(os.path.join(HERE, "build", "ihu", "unfinished.h")) as f:
+        table = f.read().split("};", 1)[0]
+    expected = {name.replace("\\\\", "\\"): int(size) for name, size in re.findall(r'\{L"([^"]+)", (\d+)\}', table)}
+    actual = {}
+    for folder, _, files in os.walk(os.path.join(pkg, "qml")):
+        for name in files:
+            if not name.startswith("."):
+                path = os.path.join(folder, name)
+                actual[os.path.relpath(path, pkg).replace("/", "\\")] = os.path.getsize(path)
+    check("the installation page counts every screen file as packaged", actual and actual == expected,
+          sorted(actual.items() ^ expected.items()))
+
+
 def main():
     dlls, types = known()
     programs(dlls)
     screen(types)
+    screen_sizes()
     print("%d of %d checks passed" % (sum(results), len(results)))
     return 0 if all(results) else 1
 

@@ -36,7 +36,7 @@
  *                                        ?look=L&open=K: go into folder K of list L; ?up=1: into the one above
  *   POST /api/usb/install?look=L&n=K     install file K of list L; &replace=1: as above
  *   POST /api/previous?id=0x...          go back to the version that was kept when a new one took its place
- *   POST /api/shown                      the screen has come up: an updated Store is not on trial any more
+ *   POST /api/shown[?language=pl]        the screen has come up: end the trial and keep the language found for Automatic
  *   POST /api/uninstall?id=0x...         remove an app the Store installed
  *   POST /api/leave                      remove Homebrew itself, once no app that it installed is left
  *   POST /api/allow?on=1|0               permit outgoing web connections in the unit's firewall, or stop
@@ -210,7 +210,12 @@ static const char *do_usb_look(asked *r)
 }
 static const char *do_usb_install(asked *r) { return usb_install(r->a, r->b, yes(r->q, "replace")); }
 static const char *do_previous(asked *r) { return previous_start(r->a); }
-static const char *do_shown(asked *r) { (void)r; trial_shown(); return 0; }
+static const char *do_shown(asked *r)
+{
+  trial_shown();
+  if (query(r->q, "language", r->text, sizeof r->text)) language_shown(r->text);
+  return 0;
+}
 static const char *do_uninstall(asked *r) { return in_use(r->a) ? IN_USE : store_start_uninstall(r->a) ? BUSY : 0; }
 static const char *do_leave(asked *r) { (void)r; return leave_start(); }
 static const char *do_autostart(asked *r) { return autostart_set(r->a); }

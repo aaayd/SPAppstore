@@ -7,7 +7,7 @@
  *   <data>\lang               the user's own. Nothing touches them, and one with the same name takes the place of ours
  *   <data>\language           the one that was chosen, "en" for English; not there: the unit's, which the screen finds out
  *   <app>\qml\lang            up to 1.7 they all came with Homebrew, and an update leaves them behind. The one in use is
- *                             taken over, and at the start after that the folder is deleted
+ *                             taken over. languages-old names the one to check before removing the folder on a later start.
  *
  * The list names each file with its SHA-256, and a file that is not the one listed is not kept. When the list is read and
  * a file that is here has changed there, the new one is downloaded too.
@@ -35,6 +35,8 @@ typedef struct {
 static lang g_lang[MOST];
 static u32 g_n;
 static char g_id[12];
+static int g_old;                                     /* waiting to learn which of the old files the screen needs */
+static int g_old_incomplete;                          /* a missing entry may have changed the screen's automatic choice */
 static char g_base[300];                               /* the provider's address, up to its last slash; "": there is none */
 static struct { int running, look, choose, first; char id[12]; } g_todo;      /* what the thread is to do next */
 static struct { int looking, read; u32 at; char getting[12], failed[12], error[200], list_error[200]; u32 done, total; int waiting; } g_now;      /* done of total bytes: of the one that is being got */
@@ -49,8 +51,11 @@ static int id_ok(const char *id)
 
 static void lang_path(char *out, u32 cap, const char *id, int here)
 {
-  if (here == OLD) st_fmt(out, cap, "%s\\qml\\lang\\%s.json", g_st.app_dir, id);
-  else st_fmt(out, cap, "%s\\%s\\%s.json", g_st.data_dir, here == OWN ? "lang" : "languages", id);
+  if (here == OLD) {
+    st_fmt(out, cap, "%s\\qml\\lang\\%s.json", g_st.app_dir, id);
+    /* A direct update from 1.7 has only the old name. Prefer the newer file when both are there. */
+    if (st_eq(id, "zh-Hans") && !pl_exists(out)) st_fmt(out, cap, "%s\\qml\\lang\\" WAS_HANS ".json", g_st.app_dir);
+  } else st_fmt(out, cap, "%s\\%s\\%s.json", g_st.data_dir, here == OWN ? "lang" : "languages", id);
 }
 
 static int find(const char *id)
@@ -83,19 +88,26 @@ static void look_one(void *ctx, const char *file, int isdir)
   lang *l;
   if (isdir || n < 7 || n - 5 >= sizeof id || !st_ieq(file + n - 5, ".json")) return;
   st_copy(id, n - 4, file);
-  if (!id_ok(id) || st_eq(id, "en") || find(id) >= 0 || (here == OLD && st_eq(id, WAS_HANS))) return;
-  if (g_n == MOST) { pl_log("languages: there are more than %u", MOST); return; }
+  if (here == OLD && st_eq(id, WAS_HANS)) st_copy(id, sizeof id, "zh-Hans");
+  if (!id_ok(id) || st_eq(id, "en") || find(id) >= 0) return;
+  if (g_n == MOST) {
+    if (here == OLD) g_old_incomplete = 1;
+    pl_log("languages: there are more than %u", MOST);
+    return;
+  }
   lang_path(path, sizeof path, id, here);
   t = pl_read_all(path, &size, FILE_MAX);
-  if (!t) { pl_log("languages: %s cannot be read, or is too large", path); return; }
-  if (sound(t, size, name, sizeof name)) {
+  if (!t || !sound(t, size, name, sizeof name)) {
+    if (here == OLD) g_old_incomplete = 1;
+    pl_log(t ? "languages: %s is no language file" : "languages: %s cannot be read, or is too large", path);
+  } else {
     l = &g_lang[g_n++];
     memset(l, 0, sizeof *l);
     st_copy(l->id, sizeof l->id, id);
     st_copy(l->name, sizeof l->name, name);
     l->here = (u8)here;
     if (here == LOADED) sha256_hex_file(path, l->has);
-  } else pl_log("languages: %s is no language file", path);
+  }
   pl_free(t);
 }
 
@@ -185,42 +197,70 @@ static void take_old(lang *l)
   pl_log("languages: %s is taken over from the files of an older Homebrew", l->id);
 }
 
+/* With the lock held or at startup. Keep the originals if a copy or a write fails. */
+static void keep_old_language(const char *id)
+{
+  int at;
+  if (!g_old || !id_ok(id)) return;
+  if (!st_eq(id, "en")) {
+    at = find(id);
+    if (at < 0 || g_lang[at].here == NOT_HERE) return;
+    if (g_lang[at].here == OLD) take_old(&g_lang[at]);
+    if (g_lang[at].here == OLD) return;
+  }
+  if (!keep_choice("languages-old", id)) g_old = 0;
+}
+
+void language_shown(const char *id)
+{
+  pl_lock();
+  if (!g_id[0] && !g_st.restart_needed && !g_old_incomplete) keep_old_language(id);
+  pl_unlock();
+}
+
 void language_load(void)
 {
-  char path[300], old[300], *t;
+  char path[300], old[300], *t, *saved;
+  const char *choice;
   u32 n = 0;
-  int here, at;
+  int here, at, automatic;
   g_n = 0;
   read_base();
   data_path(path, sizeof path, "lang");
   here = OWN; pl_list(path, look_one, &here);          /* first: ours with the same name is then not taken */
   data_path(path, sizeof path, "languages");
   here = LOADED; pl_list(path, look_one, &here);
+  data_path(path, sizeof path, "language");
+  t = pl_read_all(path, &n, sizeof g_id - 1);
+  automatic = !t && !pl_exists(path);
+  /* The old file only has room for zh-CN. Use the longer name without writing into it. */
+  choice = t && st_eq(t, WAS_HANS) ? "zh-Hans" : t;
   st_fmt(old, sizeof old, "%s\\qml\\lang", g_st.app_dir);
-  data_path(path, sizeof path, "languages-old");       /* it is there: this is the second start with them */
+  data_path(path, sizeof path, "languages-old");
+  g_old = 0;
+  g_old_incomplete = 0;
   if (pl_isdir(old)) {
-    if (pl_exists(path)) {
+    /* A service start, or the "1" left by an older beta, says nothing about which file was saved. */
+    saved = pl_read_all(path, &n, sizeof g_id - 1);
+    if (saved && st_len(saved) == n && (automatic || (choice && st_eq(choice, saved))) && (st_eq(saved, "en") || find(saved) >= 0)) {
       pl_log("languages: the files of an older Homebrew are deleted%s", pl_rmtree(old) ? ", but not all of them" : "");
-      pl_delete(path);
     } else {
-      here = OLD; pl_list(old, look_one, &here);
-      pl_write_all(path, "1", 1);
+      here = OLD;
+      if (pl_list_complete(old, look_one, &here)) g_old_incomplete = 1;
+      g_old = 1;
     }
-  } else if (pl_exists(path)) pl_delete(path);
+    pl_free(saved);
+  }
+  if (pl_exists(path)) pl_delete(path);
+  g_id[0] = 0;
+  if (choice && (st_eq(choice, "en") || find(choice) >= 0)) {
+    st_copy(g_id, sizeof g_id, choice);
+    keep_old_language(g_id);
+  }
+  pl_free(t);
   data_path(path, sizeof path, "languages.json");
   t = pl_read_all(path, &n, LIST_MAX);
   if (t) take_list(t, n);
-  pl_free(t);
-  data_path(path, sizeof path, "language");
-  t = pl_read_all(path, &n, sizeof g_id - 1);
-  g_id[0] = 0;
-  if (t && st_eq(t, WAS_HANS)) st_copy(t, 8, "zh-Hans");
-  at = t && id_ok(t) ? find(t) : -1;
-  if (t && st_eq(t, "en")) st_copy(g_id, sizeof g_id, t);
-  else if (at >= 0 && g_lang[at].here != NOT_HERE) {
-    st_copy(g_id, sizeof g_id, t);
-    if (g_lang[at].here == OLD) take_old(&g_lang[at]);
-  }
   pl_free(t);
   for (n = 0, at = 0; (u32)at < g_n; at++) n += g_lang[at].here != NOT_HERE;
   pl_log("language: %s, %u besides English are here", g_id[0] ? g_id : "automatic", n);
@@ -449,8 +489,13 @@ const char *language_set(const char *id)
     if (at < 0) return "There is no such language.";
     if (!here) return language_get(id, 1);             /* and it is chosen once it is here */
   }
-  if ((why = keep_choice("language", id[0] ? id : 0)) != 0) return why;
   pl_lock();
+  if (!id[0] && g_id[0] && kept_choice("languages-old")) {
+    why = keep_choice("languages-old", 0);           /* forget the manual choice's marker before switching to Automatic */
+    if (!why) g_old = 1;
+  }
+  if (!why) why = keep_choice("language", id[0] ? id : 0);
+  if (why) { pl_unlock(); return why; }
   st_copy(g_id, sizeof g_id, id);
   if (g_todo.id[0]) g_todo.choose = 0;                 /* another one was on its way to be chosen */
   pl_unlock();
