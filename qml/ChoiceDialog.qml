@@ -13,6 +13,7 @@ Rectangle {
     property alias delegate: list.delegate
     property real rowWidth: list.width            // for the ChoiceRows
 
+    property string busy: ""                      // more lines are on their way: said below the last one, beside a ring that runs round
     property string sign: ""                      // the picture of the round button it opens out of; it goes along, to the title
 
     visible: false
@@ -52,6 +53,18 @@ Rectangle {
                 id: list
                 anchors.top: about.bottom; anchors.topMargin: 16 * u; anchors.bottom: cancel.top; anchors.bottomMargin: 16 * u
                 x: 12 * u; width: parent.width - 24 * u; clip: true; opacity: way.part(2)
+                footer: Item {                    // as long as there is more to come: else the lines that are there look like all there is
+                    objectName: "choiceBusy"
+                    width: list.width; height: box.busy !== "" ? 76 * u : 0; visible: box.busy !== ""
+                    Image {
+                        id: turning
+                        x: 18 * u; anchors.verticalCenter: parent.verticalCenter; width: Math.round(40 * u); height: width; smooth: true
+                        source: parent.visible ? paint.icon("icon-turning.png") : ""
+                        NumberAnimation on rotation { from: 0; to: 360; duration: 1100; loops: Animation.Infinite; running: turning.visible && box.visible }
+                    }
+                    Text { x: 72 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 90 * u; elide: Text.ElideRight
+                           text: tr(box.busy); color: paint.text2; font.pixelSize: 24 * u }
+                }
             }
             StoreButton {
                 id: cancel

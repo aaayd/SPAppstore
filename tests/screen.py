@@ -3160,6 +3160,26 @@ def main():
         def pack(name, title, english, size, here=False):
             return {"id": name, "code": name, "name": title, "english": english, "size": size, "here": here}
         offer = lambda: named("languageOffer")
+        svc.update(languages=[], language="en", posts=[], packs={"can": True, "read": False, "loading": True, "ask": False, "getting": "", "failed": "", "error": "", "listError": "", "list": []})
+        store.setProperty("spoken", ["en_GB"])
+        wait(2)
+        change()
+        ring = named("choiceBusy")
+        check("while the list of languages is on its way, a ring runs round below English and says so", ring is not None and ring.height() > 40 and "Looking for more languages..." in texts(page()) and
+              "English" in texts(page()), texts(page()))
+        turn = [c for c in ring.childItems() if c.property("rotation") is not None and c.property("source") is not None][0]
+        a = turn.property("rotation"); wait(0.2)
+        check("and it does run", turn.property("rotation") != a, a)
+        picture("languages-looking")
+        svc["packs"] = dict(svc["packs"], read=True, loading=False, list=[pack("de", "Deutsch", "German", 68014)])
+        wait(2)
+        check("once the list is there the ring is gone, and the languages are in its place", named("choiceBusy") is None and "Deutsch" in texts(page()) and "Looking for more languages..." not in texts(page()), texts(page()))
+        svc["packs"] = dict(svc["packs"], read=False, list=[], listError="No connection.")
+        wait(2)
+        check("a list that cannot be read says why, and no ring runs for ever", named("choiceBusy") is None and "No connection." in texts(page()), texts(page()))
+        QMetaObject.invokeMethod(page(), "close")
+        wait(0.3)
+        tap("Close")
         svc.update(languages=[{"id": "pl", "name": "Polski", "own": False, "rev": "111111"}], language="en", posts=[],
                    packs={"can": True, "read": True, "loading": False, "ask": True, "getting": "", "failed": "", "error": "", "listError": "",
                           "list": [pack("pl", "Polski", "Polish", 67000, True), pack("de", "Deutsch", "German", 68014), pack("sv", "Svenska", "Swedish", 64000), pack("nl", "Nederlands", "Dutch", 66000)]})
