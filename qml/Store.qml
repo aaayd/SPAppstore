@@ -849,7 +849,7 @@ Rectangle {
     }
 
     // not in the place on the home screen: the unit's own banner has the name there, and every line counts
-    StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onLanguageAsked: languages.open(); onSettingsAsked: settings.open(button); onWarningsAsked: root.showWarnings(sign) }
+    StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onLanguageAsked: languages.open(button); onSettingsAsked: settings.open(button); onWarningsAsked: root.showWarnings(sign) }
 
     Item {
         id: page

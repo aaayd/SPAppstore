@@ -17,7 +17,8 @@ ChoiceDialog {
         return l
     }
 
-    function open() { waiting = ""; show(0); if (packs && packs.can) store.request("POST", "/api/languages/look", function (r) {}) }
+    sign: "icon-language.png"
+    function open(button) { waiting = ""; show(0, button); if (packs && packs.can) store.request("POST", "/api/languages/look", function (r) {}) }
     onNowChanged: if (waiting !== "" && now === waiting) { waiting = ""; close() }
     title: "Choose a language"
     explains: "Names of apps, what their authors wrote, notifications and logs stay as they are." + (packs && packs.listError ? "\n" + packs.listError : "")

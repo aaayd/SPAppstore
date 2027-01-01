@@ -40,10 +40,10 @@ Rectangle {
         anchors.right: gear.left; anchors.rightMargin: 10 * u; anchors.verticalCenter: parent.verticalCenter
         onClicked: header.warningsAsked(sign)
     }
-    LanguageButton {                              // only where there is a choice: as the line "Language" of the settings
+    LanguageButton {                              // always there: whoever ended up in a language they cannot read finds it without a word
         id: icon
         u: store.u
-        visible: !store.compact && !!store.st && !!store.st.languages && (store.st.languages.length > 0 || (!!store.packs && store.packs.can))
+        visible: !store.compact
         anchors.right: parent.right; anchors.rightMargin: 20 * u; anchors.verticalCenter: parent.verticalCenter
         onClicked: header.languageAsked(icon)
     }

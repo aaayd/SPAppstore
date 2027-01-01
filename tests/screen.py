@@ -441,7 +441,7 @@ def main():
         return out
 
     def tap_item(name):
-        if name == "settingsIcon" and named("settingsPage") is not None:      # they are open: where the gear is, they have the "i" when the header has no globe
+        if name == "settingsIcon" and named("settingsPage") is not None:      # they are open, and a tap there would go to what they have at that place
             return
         i = named(name)
         QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, i.mapToScene(QPointF(i.width() / 2, i.height() / 2)).toPoint())
@@ -3072,12 +3072,23 @@ def main():
         globe, gear = named("languageIcon"), named("settingsIcon")
         check("the header has a globe at its right end, beside the gear", globe is not None and 0 < globe.mapToScene(QPointF(0, 0)).x() - gear.mapToScene(QPointF(gear.width(), 0)).x() < 40 and
               abs(globe.mapToScene(QPointF(0, 0)).y() - gear.mapToScene(QPointF(0, 0)).y()) < 2)
-        tap_item("languageIcon")
-        check("which opens the choice of the language, with no word to read on the way", named("languagePage") is not None and "English" in texts(plane), texts(plane))
+        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, globe.mapToScene(QPointF(globe.width() / 2, globe.height() / 2)).toPoint())
+        way = [c for c in named("languagePage").childItems() if c.property("shown") is not None][0]
+        seen = [way.property("shown")] + [way.property("shown") for _ in range(30) if wait(0.02) is None]
+        check("the choice of the language grows out of it, as the box of the i does out of its button", seen[0] < 0.5 and seen == sorted(seen) and seen[-1] == 1, seen)
+        check("with no word to read on the way there", named("languagePage") is not None and "English" in texts(plane), texts(plane))
         picture("language-from-header")
         QMetaObject.invokeMethod(named("languagePage"), "close")
+        wait(0.05)
+        half = way.property("shown")
         wait(0.5)
-        check("and it can be put away", named("languagePage") is None)
+        check("and goes back into it", 0 < half < 1 and named("languagePage") is None, half)
+        QMetaObject.invokeMethod(way.parentItem(), "open", Q_ARG("QVariant", None))      # as its line in the settings does: there is no round button
+        wait(0.05)
+        check("without a button it is there at once", named("languagePage") is not None and way.property("shown") == 1 and "English" in texts(plane), way.property("shown"))
+        QMetaObject.invokeMethod(named("languagePage"), "close")
+        wait(0.05)
+        check("and gone at once", named("languagePage") is None)
         svc["languages"] = svc["languages"] + [{"id": "nb", "name": "Norsk"}, {"id": "ro", "name": "Rom\u00e2n\u0103"}, {"id": "sl", "name": "Sloven\u0161\u010dina"}]
         for says in ("no_NO", "nn_NO", "nb_NO"):
             store.setProperty("spoken", [says])
