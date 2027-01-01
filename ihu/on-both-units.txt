@@ -5,8 +5,8 @@
 # Component and Loader were added on 29 December 2026, from the meta-objects in applications 32141790AB and 32343706AA.
 # QNetworkAccessManager's network access was added on 29 December 2026, from the export tables in the same two.
 # toolhelp.dll was added on 30 December 2026, from the systems 32141792AB and 32442622AA.
-# The colour of the mood light and setApplicationVersion were added on 31 December 2026, from applications 32141790 and 32343706.
-# The driver's record (NStorageLib.dll) and the other settings of the lights were added on 1 January 2027, from the same two and systems 32141792 and 32442622.
+# setApplicationVersion was added on 31 December 2026, from applications 32141790 and 32343706.
+# OpenProcess and ReadProcessMemory were added on 1 January 2027, from the systems 32141792 and 32442622.
 # An IHU 3.1 has not been looked at.
 @dll appsettinglib.dll
 ??0APS_SystemSetting@@QAA@XZ
@@ -18,11 +18,6 @@
 ?GetGearbox@APS_SharedMemoryCarConfigGetter@@QAAEXZ
 ?GetHeadUpDisplay@APS_SharedMemoryCarConfigGetter@@QAAEXZ
 ?GetIHULevel@APS_SharedMemoryCarConfigGetter@@QAAEXZ
-?GetAmbienceLightLevelTemperatureSetting@APS_UserDataSetting@@QAAEXZ
-?GetAmbiencelightIntensitySetting@APS_UserDataSetting@@QAAEXZ
-?GetMoodLightIntensitySetting@APS_UserDataSetting@@QAAEXZ
-?GetMoodlightColorTemperature@APS_UserDataSetting@@QAAEXZ
-?GetProfileKeyID@APS_UserDataSetting@@QAAEXZ
 ?GetPropulsionType@APS_SharedMemoryCarConfigGetter@@QAAEXZ
 ?GetRadioAmpAndSpeakerSystem@APS_SharedMemoryCarConfigGetter@@QAAEXZ
 ?GetSteeringWheelPosition@APS_SharedMemoryCarConfigGetter@@QAAEXZ
@@ -64,8 +59,10 @@ LocalFree
 MapViewOfFile
 MoveFileW
 MultiByteToWideChar
+OpenProcess
 OutputDebugStringW
 ReadFile
+ReadProcessMemory
 ReleaseMutex
 RemoveDirectoryW
 SetFilePointer
@@ -107,13 +104,6 @@ GetAdaptersInfo
 
 @dll nstandardlib.dll
 ??0NString@@QAA@PB_W@Z
-
-@dll nstoragelib.dll
-??0NBackupData@@QAA@XZ
-??1NBackupData@@UAA@XZ
-?CloseKey@NBackupData@@UAAHXZ
-?OpenKey@NBackupData@@UAAHPBD@Z
-?Read@NBackupData@@UAAHPAXK@Z
 
 @dll qt5core.dll
 ??0QCoreApplication@@QAA@AAHPAPADH@Z

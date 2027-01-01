@@ -1,76 +1,116 @@
 /* mood.cpp - the colour that the car's mood light is set to, for the colours of the screen (qml/Material.js).
  *
- * The unit keeps it in two parts. Among the user's settings is how the light gets its colour: 0 by the temperature, 1 by the colour
- * chosen in the menu. Which one that is, 2 to 8 in the order of the menu, its settings program (VehicleFunction.exe) has for itself
- * alone. It writes it into the driver's record in the unit's store (NBackupData) when the unit goes off or the driver changes, so a
- * colour chosen now is seen after the next time that the car was off. Both are only read here, never set.
+ * Only the unit's settings program, VehicleFunction.exe, knows it: it keeps every setting as a number in one list in its memory.
+ * Number 16 is how the light gets its colour (0 by the temperature, 1 the colour chosen in the menu), number 158 which colour that
+ * is, 2 to 8 in the order of the menu. Both are read from there, as they are at that moment. Nothing is ever written.
  *
- * The record has a byte or more for each of 187 settings (3577 bytes), two pieces of 0x250 and 0x190 bytes, then 0x802 bytes, of which
- * the second is the colour. Read from the unit's programs of an IHU 3.0 and 3.2; no car has confirmed it, so the numbers are in the log.
+ * Where the list is differs from version to version, so it is looked for by the small function that gives number 158 to the menu:
+ * the same instructions, once each, in the programs of an IHU 3.0 and 3.2. Where they are not found the colours are the usual ones.
  *
- * The unit's functions wait for locks, with no end, and nobody has seen them in every car. So this runs beside the start of Qt in a
- * thread, and when it does not answer the screen comes in its usual colours. Should it end the program, a mark is left: after two of
- * those this version does not ask again. */
+ * Two ways before this one: AppSettingLib.dll has number 16 only, and said 0 in a car whose light was purple by choice. The driver's
+ * record in the unit's store (NStorageLib.dll) has both, but from the last time that the unit went off, and after the version that
+ * read it was closed it did not open again. Do not load that library here.
+ *
+ * It runs beside the start of Qt in a thread, and when it takes long the screen comes in its usual colours. Should it end the
+ * program, a mark is left: after two of those this version does not ask again. */
 #include "view.h"
 
-#define RECORD (3577 + 0x250 + 0x190 + 0x802)
-#define HOW_AT 17                                          /* how the light got its colour when the record was written */
-#define COLOUR_AT (RECORD - 0x802 + 1)
+#define TEXT 0x11000u                                      /* where the code of every program of the unit begins */
+#define TEXT_MAX 0x200000u
+#define PAGE 0x1000u
+#define HOW 16u
+#define COLOUR 158u
 
 static const wchar_t *const NAMES[] = { L"Frosty White", L"Toscana White", L"Ember Gold", L"Sunset", L"Rainforest", L"Glacier Blue", L"Grape Yard" };
-enum { HOW, LEVEL, AMBIENCE, AMBIENCE_LEVEL, DRIVER, ASKED };
-static const wchar_t *const ASK[ASKED] = {
-  L"?GetMoodlightColorTemperature@APS_UserDataSetting@@QAAEXZ", L"?GetMoodLightIntensitySetting@APS_UserDataSetting@@QAAEXZ",
-  L"?GetAmbienceLightLevelTemperatureSetting@APS_UserDataSetting@@QAAEXZ", L"?GetAmbiencelightIntensitySetting@APS_UserDataSetting@@QAAEXZ",
-  L"?GetProfileKeyID@APS_UserDataSetting@@QAAEXZ" };
+static const wchar_t *g_why = L"not asked";
 static HANDLE g_asking;
-static int g_said[ASKED] = { -1, -1, -1, -1, -1 }, g_record = -1, g_kept_how = -1, g_kept = -1;
+static int g_how = -1, g_colour = -1;
 
-static void ask_settings()
+/* PROCESSENTRY32 of tlhelp32.h, as in core/platform/unit_ihu.c */
+struct Program { unsigned size, usage, id, heap, module, threads, parent; int prio; unsigned flags; wchar_t name[260]; unsigned base, key; };
+static_assert(sizeof(Program) == 564, "tlhelp32.h");
+
+static BOOL (*g_read)(HANDLE, const void *, void *, DWORD, DWORD *);
+
+static bool same(const wchar_t *a, const wchar_t *b)       /* b in small letters */
 {
-  static unsigned room[256];                               /* the unit's object, about 120 bytes */
-  HANDLE m = LoadLibraryW(L"AppSettingLib.dll");
-  if (!m) return;
-  void *(*make)(void *) = (void *(*)(void *))GetProcAddressW(m, L"??0APS_UserDataSetting@@QAA@XZ");
-  void (*drop)(void *) = (void (*)(void *))GetProcAddressW(m, L"??1APS_UserDataSetting@@UAA@XZ");
-  if (!make || !drop) return;
-  make(room);
-  for (int i = 0; i < ASKED; i++) {
-    unsigned (*get)(void *) = (unsigned (*)(void *))GetProcAddressW(m, ASK[i]);
-    if (get) g_said[i] = (int)(get(room) & 0xFF);
-  }
-  drop(room);
+  for (; *a && *b; a++, b++) if ((*a >= L'A' && *a <= L'Z' ? *a + 32 : *a) != *b) return false;
+  return *a == *b;
 }
 
-/* the record of the driver who is logged in: 1 to 12, 13 is the guest */
-static void ask_record(int driver)
+static unsigned program_id(const wchar_t *name)
 {
-  static unsigned room[256];                               /* the unit's object, about 40 bytes */
-  static unsigned char record[RECORD + 64];
-  char key[32] = "APS_PROFILE_GUEST";
-  if (driver < 1 || driver > 13) return;
-  if (driver < 13) {
-    int n = 12;
-    if (driver > 9) key[n++] = '1';
-    key[n++] = (char)('0' + driver % 10);
-    key[n] = 0;
+  static Program p;
+  HANDLE m = LoadLibraryW(L"toolhelp.dll");
+  if (!m) return 0;
+  HANDLE (*list)(unsigned, unsigned) = (HANDLE (*)(unsigned, unsigned))GetProcAddressW(m, L"CreateToolhelp32Snapshot");
+  BOOL (*first)(HANDLE, Program *) = (BOOL (*)(HANDLE, Program *))GetProcAddressW(m, L"Process32First");
+  BOOL (*next)(HANDLE, Program *) = (BOOL (*)(HANDLE, Program *))GetProcAddressW(m, L"Process32Next");
+  BOOL (*end)(HANDLE) = (BOOL (*)(HANDLE))GetProcAddressW(m, L"CloseToolhelp32Snapshot");
+  if (!list || !first || !next || !end) return 0;
+  HANDLE h = list(0x40000002u, 0);                         /* the programs, without their heaps */
+  if (!h || h == INVALID_HANDLE_VALUE) return 0;
+  unsigned id = 0;
+  int n = 0;
+  p.size = sizeof p;
+  if (first(h, &p)) do {
+    p.name[259] = 0;
+    if (same(p.name, name)) id = p.id;
+    p.size = sizeof p;
+  } while (!id && ++n < 400 && next(h, &p));
+  end(h);
+  return id;
+}
+
+static bool words(HANDLE of, unsigned at, unsigned *to, unsigned n)
+{
+  DWORD got = 0;
+  return !(at & 3) && g_read(of, (const void *)at, to, 4 * n, &got) && got == 4 * n;
+}
+
+static unsigned called(unsigned at, unsigned bl) { return at + 8 + (unsigned)((int)(bl << 8) >> 6); }
+
+/* where the program keeps the address of its list; 0: not found */
+static unsigned list_at(HANDLE of)
+{
+  /* push {lr}; sub sp, #4; bl the list; mov r2, #158; add r1, sp, #0; bl the number; ldr r0, [sp]; add sp, #4; pop {pc} */
+  static const unsigned GIVE[9] = { 0xE52DE004, 0xE24DD004, 0, 0xE3A02000 | COLOUR, 0xE28D1000, 0, 0xE59D0000, 0xE28DD004, 0xE49DF004 };
+  static unsigned w[8 + PAGE / 4];                         /* the end of the page before, and one page */
+  for (unsigned i = 0; i < 8; i++) w[i] = 0;
+  for (unsigned at = TEXT; at < TEXT + TEXT_MAX; at += PAGE) {
+    if (!words(of, at, w + 8, PAGE / 4)) return 0;         /* behind the code */
+    for (unsigned k = 0; k + 9 <= 8 + PAGE / 4; k++) {
+      unsigned i = 0;
+      while (i < 9 && (GIVE[i] ? w[k + i] == GIVE[i] : w[k + i] >> 24 == 0xEB)) i++;
+      if (i < 9) continue;
+      unsigned f[8], from = called(at + 4 * k - 32 + 8, w[k + 2]), to;
+      /* the list: ldr r4, [pc, #n]; ldr r0, [r4]; cmp r0, #0 */
+      if (!words(of, from, f, 8) || f[4] >> 12 != 0xE59F4 || f[5] != 0xE5940000 || f[6] != 0xE3500000) return 0;
+      return words(of, from + 16 + 8 + (f[4] & 0xFFF), &to, 1) ? to : 0;
+    }
+    for (unsigned i = 0; i < 8; i++) w[i] = w[PAGE / 4 + i];
   }
-  HANDLE m = LoadLibraryW(L"NStorageLib.dll");
-  if (!m) return;
-  void *(*make)(void *) = (void *(*)(void *))GetProcAddressW(m, L"??0NBackupData@@QAA@XZ");
-  void (*drop)(void *) = (void (*)(void *))GetProcAddressW(m, L"??1NBackupData@@UAA@XZ");
-  int (*open)(void *, const char *) = (int (*)(void *, const char *))GetProcAddressW(m, L"?OpenKey@NBackupData@@UAAHPBD@Z");
-  int (*read)(void *, void *, unsigned) = (int (*)(void *, void *, unsigned))GetProcAddressW(m, L"?Read@NBackupData@@UAAHPAXK@Z");
-  int (*close)(void *) = (int (*)(void *))GetProcAddressW(m, L"?CloseKey@NBackupData@@UAAHXZ");
-  if (!make || !drop || !open || !read || !close) return;
-  make(room);
-  g_record = 0;
-  if (open(room, key) == 1) {
-    g_record = read(room, record, RECORD) == 1 ? 2 : 1;
-    close(room);
-  }
-  drop(room);
-  if (g_record == 2) { g_kept_how = record[HOW_AT]; g_kept = record[COLOUR_AT]; }
+  return 0;
+}
+
+static const wchar_t *ask()
+{
+  HANDLE core = LoadLibraryW(L"coredll.dll");
+  if (!core) return L"no coredll.dll";
+  HANDLE (*open)(DWORD, BOOL, DWORD) = (HANDLE (*)(DWORD, BOOL, DWORD))GetProcAddressW(core, L"OpenProcess");
+  g_read = (BOOL (*)(HANDLE, const void *, void *, DWORD, DWORD *))GetProcAddressW(core, L"ReadProcessMemory");
+  if (!open || !g_read) return L"the unit cannot do that";
+  unsigned id = program_id(L"vehiclefunction.exe"), at, list, how, colour;
+  if (!id) return L"the settings program does not run";
+  HANDLE of = open(0x0410 /* to ask and to read */, 0, id);
+  if (!of) return L"the settings program cannot be opened";
+  const wchar_t *why = 0;
+  if (!(at = list_at(of))) why = L"this settings program is another one";
+  else if (!words(of, at, &list, 1) || !list) why = L"its list is not there";
+  else if (!words(of, list + 4 * HOW, &how, 1) || !words(of, list + 4 * COLOUR, &colour, 1)) why = L"its list cannot be read";
+  else { g_how = (int)how; g_colour = (int)colour; }
+  CloseHandle(of);
+  return why;
 }
 
 /* one byte for each time that it was asked and has not answered */
@@ -84,9 +124,10 @@ static DWORD asking(void *)
   int before = (int)SetFilePointer(h, 0, 0, FILE_END);
   if (before < 2) WriteFile(h, "1", 1, &put, 0);
   CloseHandle(h);
-  if (before >= 2) { ihu_log(L"[store] mood light: asking for it did not end well twice, so it is left out"); return 0; }
-  ask_settings();
-  ask_record(g_said[DRIVER]);
+  if (before >= 2) { g_why = L"asking for it did not end well twice, so it is left out"; return 0; }
+  DWORD t = GetTickCount();
+  g_why = ask();
+  ihu_log(L"[store] mood light: asked for %u ms", GetTickCount() - t);
   DeleteFileW(mark);
   return 0;
 }
@@ -97,18 +138,15 @@ void mood_ask()
   g_asking = CreateThread(0, 0, asking, 0, 0, &tid);
 }
 
-static bool a_colour(int n) { return n >= 2 && n <= 8; }
-
 /* what Material.js looks at when it is loaded: it comes before every item of the screen */
 void mood_tell()
 {
   if (g_asking && WaitForSingleObject(g_asking, 800) != WAIT_OBJECT_0) { ihu_log(L"[store] mood light: no answer; the usual colours"); return; }
-  /* 2 is also what the record has when nobody has ever chosen a colour: with a light that follows the temperature it says nothing */
-  int n = a_colour(g_said[HOW]) ? g_said[HOW] : a_colour(g_kept) && (g_said[HOW] == 1 || g_kept != 2) ? g_kept : 0;
-  ihu_log(L"[store] mood light: %d (%s); by %d, level %d, ambience %d, level %d; driver %d, record %d: by %d, colour %d", n, n ? NAMES[n - 2] : L"the usual colours",
-          g_said[HOW], g_said[LEVEL], g_said[AMBIENCE], g_said[AMBIENCE_LEVEL], g_said[DRIVER], g_record, g_kept_how, g_kept);
-  if (!n) return;
+  if (g_why) { ihu_log(L"[store] mood light: %s; the usual colours", g_why); return; }
+  bool known = g_colour >= 2 && g_colour <= 8;
+  ihu_log(L"[store] mood light: by %d, colour %d (%s)", g_how, g_colour, known ? NAMES[g_colour - 2] : L"unknown");
+  if (g_how != 1 || !known) return;
   wchar_t text[16];
-  wsprintfW(text, L"mood %d", n);
+  wsprintfW(text, L"mood %d", g_colour);
   QCoreApplication::setApplicationVersion(QString::fromWCharArray((const ushort_t *)text, 6));
 }
