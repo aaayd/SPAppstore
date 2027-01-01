@@ -188,6 +188,7 @@ static void take_old(lang *l)
 void language_load(void)
 {
   char path[300], old[300], *t;
+  const char *choice;
   u32 n = 0;
   int here, at;
   g_n = 0;
@@ -214,11 +215,12 @@ void language_load(void)
   data_path(path, sizeof path, "language");
   t = pl_read_all(path, &n, sizeof g_id - 1);
   g_id[0] = 0;
-  if (t && st_eq(t, WAS_HANS)) st_copy(t, 8, "zh-Hans");
-  at = t && id_ok(t) ? find(t) : -1;
-  if (t && st_eq(t, "en")) st_copy(g_id, sizeof g_id, t);
+  /* The old file only has room for zh-CN. Use the longer name without writing into it. */
+  choice = t && st_eq(t, WAS_HANS) ? "zh-Hans" : t;
+  at = choice && id_ok(choice) ? find(choice) : -1;
+  if (choice && st_eq(choice, "en")) st_copy(g_id, sizeof g_id, choice);
   else if (at >= 0 && g_lang[at].here != NOT_HERE) {
-    st_copy(g_id, sizeof g_id, t);
+    st_copy(g_id, sizeof g_id, choice);
     if (g_lang[at].here == OLD) take_old(&g_lang[at]);
   }
   pl_free(t);
