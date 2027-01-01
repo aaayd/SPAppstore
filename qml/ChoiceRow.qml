@@ -9,14 +9,16 @@ Item {
     property string about: ""                     // a second line, or ""
     property string label: name + (note !== "" ? "  (" + note + ")" : "")
     property bool current: false
+    property bool suggested: false                // not chosen, but the likely one: a rim in the colour of the theme, which is that of the mood light
     property bool active: true
     property string mark: ""                      // a small picture at the right end, or ""
     property real progress: -1                    // 0 to 1: a bar along the bottom that says how far it is; below 0: none
     signal clicked()
 
     height: (about !== "" ? 92 : 72) * u
-    Rectangle { anchors.fill: parent; radius: 16 * u; color: paint.primary; opacity: touch.pressed ? 0.18 : row.current ? 0.1 : 0
+    Rectangle { anchors.fill: parent; radius: 16 * u; color: paint.primary; opacity: touch.pressed ? 0.18 : row.current ? 0.1 : row.suggested ? 0.05 : 0
                 Behavior on opacity { NumberAnimation { duration: 140 } } }
+    Rectangle { anchors.fill: parent; radius: 16 * u; visible: row.suggested && !row.current; color: "transparent"; border.color: paint.primary; border.width: Math.max(1, Math.round(2 * u)); opacity: 0.7 }
     Rectangle {
         x: 18 * u; anchors.verticalCenter: parent.verticalCenter; width: 34 * u; height: 34 * u; radius: 17 * u
         color: "transparent"; border.color: row.current ? paint.primary : row.active ? paint.text2 : paint.line; border.width: 3 * u
