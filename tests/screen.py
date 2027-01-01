@@ -2465,8 +2465,8 @@ def main():
         for b in ("Apps", "Manage installed apps", "Repositories", "Full screen"):
             places[b] = button(b)[1].y()
         i = named("languageIcon")
-        if i is not None:
-            places["language"] = i.mapToScene(QPointF(0, 0)).y()
+        places["language"] = i.mapToScene(QPointF(0, 0)).y()
+        check("home screen: no i beside the gear, a globe", named("infoIcon") is None and i.mapToScene(QPointF(0, 0)).x() > named("settingsIcon").mapToScene(QPointF(0, 0)).x())
         places["settings"] = named("settingsIcon").mapToScene(QPointF(0, 0)).y()
         check("home screen: everything to tap is below the unit's banner", all(499 < y < 896 for y in places.values()), places)
         t = named("bannerTitle")
@@ -2513,6 +2513,14 @@ def main():
         check("home screen: the info page fits", 499 < p < 880 and "About this unit" in texts(plane), p)
         picture("small-info")
         tap("Close")
+        tap_item("languageIcon")
+        wait(0.5)
+        p = button("Cancel")[1].y()
+        check("home screen: the globe opens the choice of the language, and it fits", named("languagePage") is not None and 499 < p < 890 and "English" in texts(plane), p)
+        picture("small-language")
+        tap("Cancel")
+        wait(0.5)
+        check("home screen: and it goes away again", named("languagePage") is None)
         svc["can"] = "3.1, 3.2"
         wait(2)
         tap_item("settingsIcon")

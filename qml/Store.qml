@@ -879,16 +879,16 @@ Rectangle {
             z: 2
             u: root.u
             visible: !header.visible
-            anchors.right: infoButton.left; anchors.rightMargin: 10 * u; anchors.verticalCenter: tabs.verticalCenter
+            anchors.right: smallGlobe.left; anchors.rightMargin: 10 * u; anchors.verticalCenter: tabs.verticalCenter
             onClicked: settings.open(smallGear)
         }
-        InfoButton {
-            id: infoButton
+        LanguageButton {                          // as in the header: the "i" is at the top right of the settings
+            id: smallGlobe
             z: 2
             u: root.u
             visible: !header.visible
             anchors.right: parent.right; anchors.rightMargin: 20 * u; anchors.verticalCenter: tabs.verticalCenter
-            onClicked: info.open(infoButton)
+            onClicked: languages.open(smallGlobe)
         }
         Item {                                    // over the first rows of the list; it goes up with the scroll, and is cut off at the bar
             id: strip
