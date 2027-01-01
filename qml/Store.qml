@@ -175,7 +175,14 @@ Rectangle {
     // What follows from an answer of the service: the lists, how the job goes, and what the screen does by itself
     function follow(first, same) {
         var s = st
-        if (first) request("POST", "/api/shown", function (r) {})      // this screen works: an update is not on trial any more
+        if (first) {
+            // Automatic: after an update the service needs to know which of the old files to keep.
+            var used = s.language === "" ? chosen(s) : ""
+            // English may just be a fallback if the locale or its file could not be read.
+            if (used === "en" && !Words.pick(spoken.slice(0, 1), ["en"])) used = ""
+            var query = used ? "?language=" + encodeURIComponent(used) : ""
+            request("POST", "/api/shown" + query, function (r) {})
+        }
         if (s.language !== undefined && (chosen(s) !== language || revOf(s, language) !== languageRev)) speak(chosen(s), revOf(s, chosen(s)))
         if (!offerLooked && s.language !== undefined) {
             offerLooked = true

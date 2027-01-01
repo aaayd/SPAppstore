@@ -29,8 +29,11 @@ Where the list and the files come from is one line in `data-provider.txt`, next 
 as `user/repo` or `user/repo@branch`, or the web address of a folder. The list, `languages/index.json`, names each file with
 its SHA-256, and Homebrew does not keep a file that is not the one listed.
 
-Up to 1.7 all languages came with Homebrew, in `app\qml\lang`, and an update leaves those files there. The newer Homebrew
-takes over the one that is in use, and deletes the folder at the start after that.
+Through 1.7.66-test Homebrew included language files in `app\qml\lang`, and an update leaves those files there.
+Homebrew keeps the language you chose. With **Automatic** it waits for the screen to tell it which one the unit uses,
+even if the service restarts before you open Homebrew. At the next start it checks that the language named in
+`data\languages-old` is available without the old folder before removing that folder. The choice stays **Automatic**.
+On a direct update from 1.7, Homebrew can keep `zh-CN.json` as `zh-Hans.json` if the newer file is missing.
 
 ## The file
 
