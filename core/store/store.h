@@ -128,6 +128,7 @@ const char *language_get(const char *id, int choose);  /* downloads one; choose:
 const char *language_look(int again);                  /* reads the list of those that can be downloaded, in the background */
 const char *language_cancel(void);                     /* the download that runs is not wanted any more */
 const char *language_no(void);                         /* the language of the unit is not offered any more */
+void language_wake(void);                              /* the screen is there: a chosen language that did not come is tried again */
 void language_shown(const char *id);                   /* which language the screen found for Automatic */
 void *language_file(const char *id, u32 *n);          /* what it is made of, to be freed; 0: there is none */
 const char *store_details(int on);                    /* more about each app in the state, or not; 0, or why not */

@@ -6,6 +6,9 @@
  *   <data>\languages.json     the list as it was read last, so that it is there at once and without a connection
  *   <data>\lang               the user's own. Nothing touches them, and one with the same name takes the place of ours
  *   <data>\language           the one that was chosen, "en" for English; not there: the unit's, which the screen finds out
+ *   <data>\language-wanted    one that was chosen and is not here yet: the connection went, or the car was switched off, before
+ *                             it was downloaded. It is tried again by itself, also after a new start, until it is here - or until
+ *                             something else is chosen, or the download is called off
  *   <app>\qml\lang            up to 1.7 they all came with Homebrew, and an update leaves them behind. The one in use is
  *                             taken over. languages-old names the one to check before removing the folder on a later start.
  *
@@ -22,6 +25,8 @@
 #define WAS_HANS "zh-CN"                               /* what zh-Hans was called in 1.7 */
 #define FILE_MAX (256u * 1024u)
 #define LIST_MAX (64u * 1024u)
+#define RETRY_FIRST 3000u                              /* ms: how soon a chosen language that did not come is tried again, */
+#define RETRY_MOST 300000u                             /* and how seldom in the end: each time it waits twice as long */
 #define LIST_AGE 600000u                               /* ms: a list that was read is not read again sooner, unless asked for */
 
 enum { NOT_HERE, LOADED, OWN, OLD };                   /* where its file is */
@@ -41,6 +46,7 @@ static char g_base[300];                               /* the provider's address
 static struct { int running, look, choose, first; char id[12]; } g_todo;      /* what the thread is to do next */
 static struct { int looking, read; u32 at; char getting[12], failed[12], error[200], list_error[200]; u32 done, total; int waiting; } g_now;      /* done of total bytes: of the one that is being got */
 static volatile int g_cancel;                          /* the user does not want it any more */
+static char g_want[12];                                /* chosen, and not here yet: it is downloaded as soon as that works */
 
 static int id_ok(const char *id)
 {
@@ -197,6 +203,14 @@ static void take_old(lang *l)
   pl_log("languages: %s is taken over from the files of an older Homebrew", l->id);
 }
 
+/* with the lock held: the language that was chosen and still has to come, also after a new start; "": none any more */
+static void want(const char *id)
+{
+  if (st_eq(g_want, id)) return;
+  st_copy(g_want, sizeof g_want, id);
+  if (keep_choice("language-wanted", id[0] ? id : 0)) pl_log("languages: that %s is still wanted could not be saved", id[0] ? id : "nothing");
+}
+
 /* With the lock held or at startup. Keep the originals if a copy or a write fails. */
 static void keep_old_language(const char *id)
 {
@@ -262,8 +276,23 @@ void language_load(void)
   t = pl_read_all(path, &n, LIST_MAX);
   if (t) take_list(t, n);
   pl_free(t);
+  /* one that was chosen before the connection went or the car was switched off; and the chosen one whose file is gone or
+   * damaged, as after a power cut while it was written: both are downloaded again (language_thread) */
+  g_want[0] = 0;
+  data_path(path, sizeof path, "language-wanted");
+  t = pl_read_all(path, &n, sizeof g_id - 1);
+  if (t && id_ok(t) && g_base[0]) st_copy(g_want, sizeof g_want, t);
+  else if (t) pl_delete(path);
+  pl_free(t);
+  data_path(path, sizeof path, "language");
+  t = pl_read_all(path, &n, sizeof g_id - 1);
+  if (t && !g_want[0] && !g_id[0] && g_base[0] && id_ok(t)) {
+    at = find(st_eq(t, WAS_HANS) ? "zh-Hans" : t);
+    if (at >= 0 && g_lang[at].offered && g_lang[at].here == NOT_HERE) st_copy(g_want, sizeof g_want, g_lang[at].id);
+  }
+  pl_free(t);
   for (n = 0, at = 0; (u32)at < g_n; at++) n += g_lang[at].here != NOT_HERE;
-  pl_log("language: %s, %u besides English are here", g_id[0] ? g_id : "automatic", n);
+  pl_log("language: %s, %u besides English are here%s%s", g_id[0] ? g_id : "automatic", n, g_want[0] ? "; still to be downloaded: " : "", g_want);
 }
 
 /* ---- the thread: reads the list, and downloads ------------------------------------- */
@@ -355,7 +384,7 @@ static void get(const char *id, int choose)
   const char *why = 0;
   lang l;
   u32 n = 0;
-  int at, shown;
+  int at, shown, gone = 0;
   u8 *p;
   memset(&l, 0, sizeof l);
   pl_lock();
@@ -365,7 +394,7 @@ static void get(const char *id, int choose)
   if (shown) { g_now.done = 0; g_now.total = l.size; }
   else if (!g_now.read) st_copy(err, sizeof err, g_now.list_error);      /* nobody knows what there is */
   pl_unlock();
-  if (at < 0 || (!l.offered && l.here == NOT_HERE)) why = err[0] ? err : "There is no such language.";
+  if (at < 0 || (!l.offered && l.here == NOT_HERE)) { why = err[0] ? err : "There is no such language."; gone = !err[0]; }
   else if (l.here == OWN || (l.here == LOADED && st_ieq(l.has, l.sha))) { /* it is here */ }
   else {
     st_fmt(ref, sizeof ref, "languages/%s", l.file);
@@ -391,7 +420,10 @@ static void get(const char *id, int choose)
   pl_lock();
   at = find(id);
   if (!why && at >= 0 && sha[0] && g_lang[at].here != OWN) { g_lang[at].here = LOADED; st_copy(g_lang[at].has, sizeof g_lang[0].has, sha); }
+  if (st_eq(g_want, id)) choose = 1;                   /* however it came: it was chosen */
   if (!why && choose && (why = keep_choice("language", id)) == 0) st_copy(g_id, sizeof g_id, id);
+  /* it is wanted until it is here: not any more when it was called off, or when the list was read and does not have it */
+  if (st_eq(g_want, id) && (!why || !why[0] || (gone && g_now.read))) want("");
   if (shown) { g_now.getting[0] = 0; g_now.done = g_now.total = 0; g_now.waiting = 0; g_cancel = 0; }
   if (why && !why[0]) why = "it was called off";       /* which the user knows */
   else if (why || st_eq(g_now.failed, id)) {
@@ -405,11 +437,28 @@ static void get(const char *id, int choose)
 static void language_thread(void *arg)
 {
   char tried[12] = "";                                 /* the one for which the list was read, once */
+  u32 pause = RETRY_FIRST, waited;
   (void)arg;
   for (;;) {
     char id[12];
-    int want_list, choose, known;
+    int want_list, choose, known, other = 0;
     pl_lock();
+    if (!g_todo.look && !g_todo.id[0] && g_want[0] && g_base[0] && !g_st.quit) {
+      /* nothing is asked for, and the language that was chosen is not here yet: once more after a while, which gets longer.
+       * Whatever is asked for in between goes first, and then the wait begins anew */
+      pl_unlock();
+      for (waited = 0; waited < pause && !other; waited += 250) {
+        pl_sleep(250);
+        pl_lock(); other = g_st.quit || g_todo.look || g_todo.id[0] || !g_want[0]; pl_unlock();
+      }
+      pl_lock();
+      if (other) pause = RETRY_FIRST;
+      else if (g_want[0]) {
+        pause = pause < 15000u ? 15000u : pause * 2 > RETRY_MOST ? RETRY_MOST : pause * 2;
+        st_copy(g_todo.id, sizeof g_todo.id, g_want); g_todo.choose = 1;
+        tried[0] = 0;                                  /* the list is read for it again, if it never was */
+      }
+    }
     want_list = g_todo.look; choose = g_todo.choose;
     st_copy(id, sizeof id, g_todo.id);
     known = id[0] && find(id) >= 0 && g_lang[find(id)].offered;
@@ -487,7 +536,12 @@ const char *language_set(const char *id)
     if (at >= 0 && g_lang[at].here == OLD) take_old(&g_lang[at]);
     pl_unlock();
     if (at < 0) return "There is no such language.";
-    if (!here) return language_get(id, 1);             /* and it is chosen once it is here */
+    if (!here) {                                       /* and it is chosen once it is here: also when that takes a new start */
+      pl_lock(); want(id); pl_unlock();
+      why = language_get(id, 1);
+      if (why) { pl_lock(); want(""); pl_unlock(); }
+      return why;
+    }
   }
   pl_lock();
   if (!id[0] && g_id[0] && kept_choice("languages-old")) {
@@ -497,6 +551,7 @@ const char *language_set(const char *id)
   if (!why) why = keep_choice("language", id[0] ? id : 0);
   if (why) { pl_unlock(); return why; }
   st_copy(g_id, sizeof g_id, id);
+  want("");
   if (g_todo.id[0]) g_todo.choose = 0;                 /* another one was on its way to be chosen */
   pl_unlock();
   pl_log("language: %s", id[0] ? id : "automatic");
@@ -508,8 +563,17 @@ const char *language_cancel(void)
 {
   pl_lock();
   if (g_now.getting[0]) g_cancel = 1;
+  else want("");                                       /* the one that waits for its next try */
   pl_unlock();
   return 0;
+}
+
+/* the screen has come up: if a chosen language still has to come, now is the time */
+void language_wake(void)
+{
+  pl_lock();
+  if (g_want[0] && g_base[0]) begin();
+  pl_unlock();
 }
 
 /* the unit's language is offered once, and this is the answer no */
@@ -552,6 +616,7 @@ void language_json(st_buf *b)
   sb_fmt(b, "],\"languagePacks\":{\"can\":%s,\"read\":%s,\"loading\":%s,\"ask\":%s,\"getting\":\"%s\",\"failed\":\"%s\",\"error\":",
          g_base[0] ? "true" : "false", g_now.read ? "true" : "false", g_now.looking ? "true" : "false", kept_choice("language-no") ? "false" : "true", g_now.getting, g_now.failed);
   sb_json(b, g_now.error);
+  sb_fmt(b, ",\"wanted\":\"%s\"", g_want);
   sb_fmt(b, ",\"done\":%u,\"total\":%u,\"waiting\":%s", g_now.done, g_now.total, g_now.getting[0] && g_now.waiting ? "true" : "false");
   sb_str(b, ",\"listError\":"); sb_json(b, g_now.list_error);
   sb_str(b, ",\"list\":[");

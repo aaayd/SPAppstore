@@ -213,6 +213,7 @@ static const char *do_previous(asked *r) { return previous_start(r->a); }
 static const char *do_shown(asked *r)
 {
   trial_shown();
+  language_wake();
   if (query(r->q, "language", r->text, sizeof r->text)) language_shown(r->text);
   return 0;
 }

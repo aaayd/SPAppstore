@@ -67,7 +67,8 @@ def walk(code, start, end):
         elif b is not None and a == 0xE8DF and b & 0xFFE0 == 0xF000:        # tbb, tbh: the table that follows, up to where its first jump goes
             wide, base, first, i = b >> 4 & 1, at + 4, end, 0
             while base + i < first:
-                first = min(first, base + 2 * (struct.unpack_from("<H", code, base + i)[0] if wide else code[base + i]))
+                jump = struct.unpack_from("<H", code, base + i)[0] if wide else code[base + i]
+                first = min(first, base + 2 * jump) if jump else first          # a 0 goes nowhere: it is the byte that fills a table of an odd length, and taken for a jump it ended the table at its start
                 i += 1 + wide
             to, n = base, first - base
         else:

@@ -109,6 +109,52 @@ def run(certs):
         look(True)
         check("language: and it comes when it is tried again", choose("de") and until(lambda: state()["language"] == "de") and packs()["failed"] == "" and words("de") == on_web("de"), packs())
 
+        # a language that is chosen while the connection is gone, or just before the car is switched off, is not forgotten
+        choose("")
+        os.remove(os.path.join(loaded, "de.json"))
+        wanted = os.path.join(data, "language-wanted")
+        end()
+        begin()
+        look()
+        os.rename(os.path.join(there, "de-DE.json"), os.path.join(there, "away.json"))
+        check("language: one is chosen and cannot be downloaded: that is said, the choice is as it was, and it stays wanted", choose("de") and until(lambda: packs()["failed"] == "de") and state()["language"] == "" and
+              packs()["wanted"] == "de" and open(wanted).read() == "de", packs())
+        os.rename(os.path.join(there, "away.json"), os.path.join(there, "de-DE.json"))
+        check("language: it comes by itself when that works again, and is the language then", until(lambda: state()["language"] == "de", 40) and open(kept).read() == "de" and words("de") == on_web("de") and
+              packs()["wanted"] == "" and packs()["failed"] == "" and not os.path.exists(wanted), packs())
+        choose("")
+        os.remove(os.path.join(loaded, "de.json"))
+        end()
+        begin()
+        look()
+        os.rename(os.path.join(there, "de-DE.json"), os.path.join(there, "away.json"))
+        check("language: chosen again without a connection", choose("de") and until(lambda: packs()["failed"] == "de") and packs()["wanted"] == "de", packs())
+        end()                                            # the car is switched off
+        os.rename(os.path.join(there, "away.json"), os.path.join(there, "de-DE.json"))
+        now, here = begin()
+        check("language: after a new start it is still wanted, and not yet the language", now == "" and packs()["wanted"] == "de" and "de" not in here, (now, here))
+        post("/api/shown")
+        check("language: and it comes once the screen is there", until(lambda: state()["language"] == "de", 40) and not os.path.exists(wanted) and words("de") == on_web("de"), packs())
+        os.rename(os.path.join(there, "de-DE.json"), os.path.join(there, "away.json"))
+        choose(""); os.remove(os.path.join(loaded, "de.json"))
+        end()
+        begin()
+        check("language: something else is chosen in the meantime: it is not wanted any more", choose("de") and until(lambda: packs()["failed"] == "de") and packs()["wanted"] == "de" and choose("en") and
+              packs()["wanted"] == "" and not os.path.exists(wanted) and state()["language"] == "en", packs())
+        check("language: and calling it off ends it too", choose("de") and until(lambda: packs()["failed"] == "de") and packs()["wanted"] == "de" and post("/api/language/cancel")["ok"] and
+              packs()["wanted"] == "" and not os.path.exists(wanted), packs())
+        os.rename(os.path.join(there, "away.json"), os.path.join(there, "de-DE.json"))
+        time.sleep(4)
+        check("language: nothing comes after that", state()["language"] == "en" and not os.path.exists(os.path.join(loaded, "de.json")))
+        choose("de")
+        check("language: the chosen one whose file is damaged, as after a power cut, is downloaded again", until(lambda: state()["language"] == "de"))
+        end()
+        open(os.path.join(loaded, "de.json"), "w").write('{"name": "Deu')
+        now, here = begin()
+        check("language: it is not there at the start", now == "" and "de" not in here and packs()["wanted"] == "de", (now, here))
+        post("/api/shown")
+        check("language: and is the language again by itself", until(lambda: state()["language"] == "de", 40) and words("de") == on_web("de") and open(kept).read() == "de", packs())
+
         choose("")
         os.remove(os.path.join(loaded, "de.json"))       # once more, with a server that takes its time
         end()

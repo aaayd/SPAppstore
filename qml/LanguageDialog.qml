@@ -28,6 +28,8 @@ ChoiceDialog {
     delegate: ChoiceRow {
         property bool getting: modelData.id !== "" && !!languages.packs && languages.packs.getting === modelData.id
         property bool failed: modelData.id !== "" && !!languages.packs && languages.packs.failed === modelData.id && !getting
+        // chosen, and it could not be downloaded: the service tries again by itself, also after a new start (core/store/language.c)
+        property bool wanted: modelData.id !== "" && !!languages.packs && languages.packs.wanted === modelData.id && !getting && !modelData.here
         u: languages.u
         width: languages.rowWidth; current: modelData.id === languages.now
         name: modelData.id === "" ? tr(modelData.name) : modelData.name
@@ -36,7 +38,7 @@ ChoiceDialog {
         mark: getting ? paint.icon("icon-clear.png") : modelData.here ? "" : paint.icon("icon-install.png")       // a tap on one that is on its way calls it off
         note: getting ? (part > 0 ? Math.round(part * 100) + " %" : "Downloading") : modelData.here ? "" : Math.max(1, Math.round(modelData.size / 1024)) + " kB"
         progress: getting ? part : -1
-        about: failed ? tr(languages.packs.error) : !modelData.here ? modelData.english
+        about: wanted ? (failed ? tr(languages.packs.error) + " " : "") + tr("Homebrew tries again by itself.") : failed ? tr(languages.packs.error) : !modelData.here ? modelData.english
              : modelData.id !== "" ? "" : tr(store.spoken.length ? "The unit says: " + store.spoken.join(", ") : "The unit does not say which language it has.")
         onClicked: {
             if (getting) { languages.waiting = ""; store.request("POST", "/api/language/cancel", function (r) {}); return }

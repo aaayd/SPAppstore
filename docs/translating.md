@@ -29,6 +29,12 @@ Where the list and the files come from is one line in `data-provider.txt`, next 
 as `user/repo` or `user/repo@branch`, or the web address of a folder. The list, `languages/index.json`, names each file with
 its SHA-256, and Homebrew does not keep a file that is not the one listed.
 
+A language that is chosen is kept in `data\language` and is there after every start, with or without a connection: its
+file is on the unit. One that is chosen and cannot be downloaded, because the connection went or the car was switched
+off, is noted in `data\language-wanted`. Homebrew tries again by itself, a few seconds later and then less and less often
+(at most every five minutes), also after a new start, until it is there and becomes the language. Choosing something else
+or calling the download off ends that. A chosen language whose file is gone or damaged is downloaded again the same way.
+
 Through 1.7.66-test Homebrew included language files in `app\qml\lang`, and an update leaves those files there.
 Homebrew keeps the language you chose. With **Automatic** it waits for the screen to tell it which one the unit uses,
 even if the service restarts before you open Homebrew. If the unit reports a language and none of the files match,
