@@ -3231,7 +3231,7 @@ def main():
                     plane.setProperty(k, v if place else 0)
                 for i in ids:                           # English comes last, and stays for the way to the next page
                     svc["language"] = i
-                    QMetaObject.invokeMethod(store, "speak", Q_ARG("QVariant", i))
+                    QMetaObject.invokeMethod(store, "speak", Q_ARG("QVariant", i), Q_ARG("QVariant", ""))
                     wait(0.3)
                     bad = no_room(plane)
                     for t in dict.fromkeys(bad):
