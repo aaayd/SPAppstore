@@ -49,6 +49,7 @@ void queue_json(st_buf *b);                                    /* with the lock 
 /* logs.c */
 void language_load(void);
 void language_json(st_buf *b);                                 /* with the lock held */
+int language_first(void);                                      /* a language is being fetched: a refresh lets it go first, as a page */
 void logs_load(void);
 void logs_clear(void);                                         /* all in the folder the apps share, but for those that are open */
 

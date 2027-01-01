@@ -1,20 +1,41 @@
-// SPAppstore - the language of the screen: English, and those the service found a file for (core/store/language.c).
+// SPAppstore - the language of the screen: English, those that are on the unit, and those that can be downloaded (core/store/language.c).
+// One that is not here is downloaded when it is tapped, and chosen as soon as it is there.
 import QtQuick 2.0
 
 ChoiceDialog {
     id: languages
     objectName: "languagePage"
-    property var list: [{ "id": "", "name": "Automatic" }, { "id": "en", "name": "English" }].concat(store.st && store.st.languages ? store.st.languages : [])
+    property var packs: store.packs
+    property string waiting: ""                   // the one that was tapped, and is on its way
+    property string now: store.st && store.st.language ? store.st.language : ""
+    property var list: {
+        var l = [{ "id": "", "name": "Automatic", "here": true }, { "id": "en", "name": "English", "here": true }], have = {}, i
+        var here = store.st && store.st.languages ? store.st.languages : [], more = packs && packs.can ? packs.list : []
+        for (i = 0; i < here.length; i++) { have[here[i].id] = true; l.push({ "id": here[i].id, "name": here[i].name, "here": true }) }
+        for (i = 0; i < more.length; i++) if (!have[more[i].id]) l.push({ "id": more[i].id, "name": more[i].name, "here": false, "english": more[i].english, "size": more[i].size })
+        return l
+    }
 
-    function open() { show(0) }
+    function open() { waiting = ""; show(0); if (packs && packs.can) store.request("POST", "/api/languages/look", function (r) {}) }
+    onNowChanged: if (waiting !== "" && now === waiting) { waiting = ""; close() }
     title: "Choose a language"
-    explains: "Names of apps, what their authors wrote, notifications and logs stay as they are."
+    explains: "Names of apps, what their authors wrote, notifications and logs stay as they are." + (packs && packs.listError ? "\n" + packs.listError : "")
     model: list
     delegate: ChoiceRow {
+        property bool getting: modelData.id !== "" && !!languages.packs && languages.packs.getting === modelData.id
+        property bool failed: modelData.id !== "" && !!languages.packs && languages.packs.failed === modelData.id && !getting
         u: languages.u
-        width: languages.rowWidth; current: modelData.id === (store.st && store.st.language ? store.st.language : "")
+        width: languages.rowWidth; current: modelData.id === languages.now
         name: modelData.id === "" ? tr(modelData.name) : modelData.name
-        about: modelData.id !== "" ? "" : tr(store.spoken.length ? "The unit says: " + store.spoken.join(", ") : "The unit does not say which language it has.")
-        onClicked: { languages.close(); if (!current) store.act("/api/language?id=" + modelData.id) }
+        label: name
+        mark: modelData.here || getting ? "" : paint.icon("icon-install.png")
+        note: getting ? "Downloading" : modelData.here ? "" : Math.max(1, Math.round(modelData.size / 1024)) + " kB"
+        about: failed ? tr(languages.packs.error) : !modelData.here ? modelData.english
+             : modelData.id !== "" ? "" : tr(store.spoken.length ? "The unit says: " + store.spoken.join(", ") : "The unit does not say which language it has.")
+        onClicked: {
+            if (current) { languages.close(); return }
+            if (modelData.here) languages.close(); else languages.waiting = modelData.id
+            store.act("/api/language?id=" + modelData.id)
+        }
     }
 }

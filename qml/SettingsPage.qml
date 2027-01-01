@@ -97,7 +97,7 @@ Rectangle {
 
                     SettingGroup {
                         u: settings.u; title: "Language"
-                        visible: !!settings.s.languages && settings.s.languages.length > 0
+                        visible: !!settings.s.languages && (settings.s.languages.length > 0 || (!!store.packs && store.packs.can))
                         SettingRow {                      // core/store/language.c; it says so in English too, for whoever ends up in the wrong one
                             u: settings.u
                             title: tr("Language") + (store.language !== "en" ? " / Language" : "")

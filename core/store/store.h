@@ -123,7 +123,10 @@ const char *store_repo_branch(u32 idx, const char *branch);     /* look at anoth
 const char *store_set_ihu(const char *version);       /* the user says which one it is; 0, or why not */
 void discover_apps_json(st_buf *b, const char *full);  /* the apps of one that was found */
 const char *ask_set(const char *what, int on);        /* ask before "add" (a repository from Discover) or "install" (an app), or not; 0, or why not */
-const char *language_set(const char *id);              /* of the screen, "": the unit's; 0, or why not */
+const char *language_set(const char *id);              /* of the screen, "": the unit's; 0, or why not. One that is not here is downloaded first */
+const char *language_get(const char *id, int choose);  /* downloads one; choose: and it is the language of the screen then */
+const char *language_look(int again);                  /* reads the list of those that can be downloaded, in the background */
+const char *language_no(void);                         /* the language of the unit is not offered any more */
 void *language_file(const char *id, u32 *n);          /* what it is made of, to be freed; 0: there is none */
 const char *store_details(int on);                    /* more about each app in the state, or not; 0, or why not */
 const char *store_mood(int on);                       /* the colour of the car's mood light for the screen, or not */

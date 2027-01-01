@@ -9,7 +9,10 @@ they are programs for the head unit.
 
     python build.py host           once, and after changing the service
     python tools/preview.py        [--demo] [--fresh] [--ihu 3.0] [--slow] [--widget] [--mood 5] [--screenshot FILE]
-                                   [--repo FOLDER] [--open "App name" [--had 1.0.0]]
+                                   [--repo FOLDER] [--open "App name" [--had 1.0.0]] [--speaks pl_PL]
+
+  --speaks pl_PL     the unit says that this is its language. With "Automatic" Homebrew then asks, in that language, whether it
+                     is to be downloaded
 
   --demo             GitHub and its search are played by this PC, with made-up repositories: to try Discover with more
                      of them than there are, and with some that must not show up. Always starts empty; needs openssl
@@ -42,6 +45,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
 ROOT = os.path.join(APP, "build", "preview", "unit")
 STORE = os.path.join(ROOT, "HDD3", "Qt", "0x000000C1", "app")
 SVC = os.path.join(APP, "build", "host", "storesvc.exe")
@@ -111,8 +115,17 @@ def demo():
             f.write(part_branches.refs("main", ["main"] + branches))
     part_discover.answer(web, [r[0] for r in repos] + ["gone/was-deleted"])
     port = 47150                                    # not one of the self-test's: that may run at the same time
+    provider(web)
     harness.serve_repo(web, port, certs)
     return ["--web", str(port)], os.path.join(certs, "good-ca.pem")
+
+
+def provider(web):
+    """the data provider, played by this PC too: the languages as they are in its folder here (tools/dataprovider.py)"""
+    import dataprovider
+    with open(os.path.join(APP, "data-provider.txt"), encoding="utf-8") as f:
+        name = [l.strip() for l in f if l.strip() and not l.startswith("#")][0].split("@")[0]
+    shutil.copytree(os.path.join(dataprovider.folder(), "languages"), os.path.join(web, *name.split("/"), "HEAD", "languages"))
 
 
 PAGE = """# Hello Sensus
@@ -180,6 +193,7 @@ def own(folder):
     certs = os.path.join(work, "certs")
     harness.make_certs(certs)
     shutil.copytree(folder, os.path.join(work, "web", "your", "repository", "main"), ignore=shutil.ignore_patterns(".git", "sources", "upload"))
+    provider(os.path.join(work, "web"))
     harness.serve_repo(os.path.join(work, "web"), 47151, certs)
     return ["--web", "47151"], os.path.join(certs, "good-ca.pem")
 
@@ -208,7 +222,7 @@ def prepare(fresh, authority=None, repos="demo/starter\ndemo/second\n"):
     sys.path.insert(0, APP)
     import build
     shutil.copy(authority or build.cacert(), os.path.join(STORE, "cacert.pem"))
-    for name in ("default-repos.txt", "update-repo.txt"):
+    for name in ("default-repos.txt", "update-repo.txt", "data-provider.txt"):
         shutil.copy(os.path.join(APP, name), STORE)
     if authority:                                   # the demo: a list of its own, and no updates
         with open(os.path.join(STORE, "default-repos.txt"), "w") as f:
@@ -279,13 +293,13 @@ def main():
     if "--demo" in args:
         demo_installed()
     be_unit(args[args.index("--ihu") + 1] if "--ihu" in args else "3.2")
-    words = os.path.join(STORE, "qml", "lang")      # as they are now, so that a changed translation is there when the preview is opened again
-    shutil.rmtree(words, ignore_errors=True)
-    shutil.copytree(os.path.join(APP, "qml", "lang"), words)
     open(os.path.join(ROOT, "boot"), "w").close()   # each time the preview is opened, the car has just been started
     subprocess.Popen([os.path.join(STORE, EXE), "--root", ROOT, "--quick"] + options + (["--slow"] if "--slow" in args else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     app = QGuiApplication(sys.argv[:1])
+    if "--speaks" in args:
+        from PySide6.QtCore import QLocale
+        QLocale.setDefault(QLocale(args[args.index("--speaks") + 1]))
     if "--mood" in args:
         light = int(args[args.index("--mood") + 1])
     app.setFont(QFont("Segoe UI"))                  # about as wide as the unit's own

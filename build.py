@@ -125,14 +125,12 @@ def build_tag(out):
 
 
 def unfinished_text():
-    """view/unfinished.qml, the page that is shown when files of the screen are missing, with the version and with what qml/lang has
-    of its texts: those files may be missing too"""
+    """view/unfinished.qml, the page that is shown when files of the screen are missing, with the version and with its texts in each
+    language: view/unfinished-words.json, which tools/translations.py --bundle writes from the language files of the data provider"""
     with open(os.path.join(HERE, "view", "unfinished.qml"), encoding="ascii") as f:
         page = f.read()
-    words = {}
-    for path in sorted(glob.glob(os.path.join(HERE, "qml", "lang", "*.json"))):
-        with open(path, encoding="utf-8") as f:
-            words[os.path.basename(path)[:-5]] = {k: v for k, v in json.load(f)["words"].items() if '"%s"' % k in page}
+    with open(os.path.join(HERE, "view", "unfinished-words.json"), encoding="utf-8") as f:
+        words = json.load(f)
     return page.replace("$VERSION", version()[0]).replace("property var words: ({})", "property var words: (%s)" % json.dumps(words))
 
 
@@ -237,6 +235,7 @@ def package():
     shutil.copy(cacert(), os.path.join(pkg, "cacert.pem"))
     shutil.copy(os.path.join(HERE, "default-repos.txt"), pkg)
     shutil.copy(os.path.join(HERE, "update-repo.txt"), pkg)
+    shutil.copy(os.path.join(HERE, "data-provider.txt"), pkg)
     for f in ("LICENSE.md", "THIRD-PARTY.md"):               # both must go with every copy
         shutil.copy(os.path.join(HERE, f), pkg)
     manifest.write_manifest(manifest.read_conf(CONF), os.path.join(pkg, "ManifestFile.ini"))

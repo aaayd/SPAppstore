@@ -7,7 +7,8 @@ When it looks for updates by itself, what works while a refresh hangs, and the b
 bottom. All of it takes about four minutes; the parts can run at the same time. Needs PySide6, and without
 a part the port 47110, so close the preview.
 
-The part "room" only runs when it is asked for: it lists the words of each language in qml/lang that are cut off or run into others."""
+The part "room" only runs when it is asked for: it lists the words of each language that are cut off or run into others.
+The languages are those of the data provider, checked out on this PC (tools/dataprovider.py)."""
 import http.server
 import json
 import os
@@ -29,6 +30,8 @@ from PySide6.QtTest import QTest  # noqa: E402
 import shiboken6  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+import dataprovider  # noqa: E402  (the language files)
 import part_pages  # noqa: E402  (its pictures)
 
 QML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "qml", "main.qml")
@@ -80,8 +83,26 @@ class Service(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/api/notify?what="):
             what, on = re.fullmatch(r"/api/notify\?what=(\w+)&on=([01])", self.path).groups()
             svc["notify"] = dict(svc.get("notify", TELLS), why="", **{what: on == "1"})
-        if self.path.startswith("/api/language?id="):
-            svc["language"] = self.path.split("=")[1]
+        if self.path.startswith("/api/language?id=") or self.path.startswith("/api/language/get?id="):
+            name, choose = self.path.split("=")[1], "/get" not in self.path
+            pack = [p for p in (svc.get("packs") or {}).get("list", []) if p["id"] == name and not p["here"]]
+            if not pack and choose:
+                svc["language"] = name
+            elif pack:                              # as the service: it is downloaded first, which takes a moment or fails
+                svc["packs"] = dict(svc["packs"], getting=name, failed="", error="")
+
+                def over():
+                    if svc.get("pack-fails"):
+                        svc["packs"] = dict(svc["packs"], getting="", failed=name, error=svc["pack-fails"])
+                        return
+                    pack[0]["here"] = True
+                    svc["packs"] = dict(svc["packs"], getting="")
+                    svc["languages"] = svc.get("languages", []) + [{"id": name, "name": pack[0]["name"], "own": False, "rev": "abc123"}]
+                    if choose:
+                        svc["language"] = name
+                threading.Timer(svc.get("pack-takes", 1.5), over).start()
+        if self.path == "/api/language/no":
+            svc["packs"] = dict(svc["packs"], ask=False)
         if self.path.startswith("/api/details"):
             svc["details"] = self.path.endswith("1")
         if self.path.startswith("/api/mood"):
@@ -151,7 +172,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             self.wfile.write(data)
             return
         if self.path.startswith("/api/language?id="):
-            self.answer(json.load(open(os.path.join(os.path.dirname(QML), "lang", self.path.split("=")[1] + ".json"), encoding="utf-8")))
+            self.answer(json.load(open(dataprovider.files()[self.path.split("=")[1]], encoding="utf-8")))
             return
         if self.path.startswith("/api/page/picture"):
             data = part_pages.png(400, 300, 40 + 50 * int(re.search(r"n=(\d+)", self.path).group(1)))
@@ -174,7 +195,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             return
         bad = svc.get("read", svc["offline"])
         self.answer({
-            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "mood": svc.get("mood", True), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
+            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "languagePacks": svc.get("packs"), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "mood": svc.get("mood", True), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
             "job": {"running": time.time() < svc["until"], "live": False, "done": svc.get("job-done", 0), "total": svc.get("job-total", 0), "kind": svc["kind"], "phase": svc.get("phase", "x"), **({"cancel": svc["cancel"]} if "cancel" in svc else {}), "app": svc.get("job-app", "A"), "error": svc.get("job-error", "") if time.time() >= svc["until"] else ""},
             "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []), "previous": svc.get("before"),
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
@@ -253,7 +274,7 @@ def main():
     with open(page, "w", encoding="ascii") as f:
         f.write(text)
     plain.setSource(QUrl.fromLocalFile(page))
-    root, langs, bad = plain.rootObject(), [f[:-5] for f in sorted(os.listdir(os.path.join(os.path.dirname(QML), "lang")))], []
+    root, langs, bad = plain.rootObject(), sorted(json.load(open(os.path.join(os.path.dirname(os.path.dirname(QML)), "view", "unfinished-words.json"), encoding="utf-8"))), []
     if root:
         for k, v in (("safeX", 8), ("safeY", 320), ("safeWidth", 748), ("safeHeight", 576)):
             root.setProperty(k, v)
@@ -3064,7 +3085,67 @@ def main():
         check("English goes over what the unit says", svc["posts"][-1] == "/api/language?id=en", svc["posts"][-2:])
         tap("Close")
         check("and all is English again", is_in("Apps", "Repositories", "Manage"), texts(plane))
-        svc.update(languages=[], language="en")
+
+        # only English comes with Homebrew: the others are downloaded when they are chosen
+        def pack(name, title, english, size, here=False):
+            return {"id": name, "code": name, "name": title, "english": english, "size": size, "here": here}
+        offer = lambda: named("languageOffer")
+        svc.update(languages=[{"id": "pl", "name": "Polski", "own": False, "rev": "111111"}], language="en", posts=[],
+                   packs={"can": True, "read": True, "loading": False, "ask": True, "getting": "", "failed": "", "error": "", "listError": "",
+                          "list": [pack("pl", "Polski", "Polish", 67000, True), pack("de", "Deutsch", "German", 68014), pack("sv", "Svenska", "Swedish", 64000), pack("nl", "Nederlands", "Dutch", 66000)]})
+        store.setProperty("spoken", ["en_GB"])
+        wait(2)
+        change()
+        seen = texts(page())
+        check("the languages that can be downloaded are listed, with their English name and their size", "/api/languages/look" in svc["posts"] and all(t in seen for t in ("Polski", "Deutsch", "German", "66 kB", "Svenska", "Swedish")) and "Polish" not in seen, seen)
+        picture("languages-download")
+        svc["pack-takes"] = 2.5
+        tap("Deutsch")
+        wait(1)
+        check("one of them that is tapped is downloaded, and the list says so", svc["posts"][-1] == "/api/language?id=de" and page() is not None and "Downloading" in texts(page()), (svc["posts"][-2:], texts(page()) if page() else ""))
+        picture("languages-downloading")
+        wait(4)
+        check("and it is there once it has come", page() is None and any(t.endswith(" / Language") for t in texts(plane)) and "Deutsch" in texts(plane), texts(plane))
+        tap("Close")
+        check("on the other pages too", is_in("Apps", "Repositorys", "Verwalten"), texts(plane))
+        svc.update({"language": "en", "pack-fails": "Cannot reach raw.githubusercontent.com (no connection).", "pack-takes": 0.5})
+        wait(2)
+        change()
+        tap("Svenska")
+        wait(2.5)
+        check("one that does not come says why, and the language stays", page() is not None and any("raw.githubusercontent.com" in t for t in texts(page())) and svc["language"] == "en", texts(page()) if page() else "")
+        picture("languages-failed")
+        tap("Cancel")
+        tap("Close")
+        del svc["pack-fails"]
+
+        # the unit speaks a language that is not on it: the question comes once, in that language
+        def unit_says(name):
+            svc.update(language="", posts=[])
+            store.setProperty("spoken", [name])
+            wait(2)
+            store.setProperty("offerLooked", False)
+            wait(2)
+        unit_says("en_GB")
+        check("an English unit is not asked anything", offer() is None)
+        unit_says("pl_PL")
+        check("nor one whose language is here", offer() is None and is_in("Aplikacje"), texts(plane))
+        unit_says("fi_FI")
+        check("a unit that speaks Finnish is asked in Finnish", offer() is not None and "Suomi" in texts(offer()), texts(offer()) if offer() else "")
+        tap("Ei")
+        wait(1)
+        check("a no is told to the service", offer() is None and svc["posts"][-1] == "/api/language/no" and not svc["packs"]["ask"], svc["posts"][-2:])
+        unit_says("sv_SE")
+        check("and after it nobody is asked again", offer() is None)
+        svc["packs"] = dict(svc["packs"], ask=True)
+        unit_says("sv_SE")
+        seen = texts(offer()) if offer() else []
+        check("a unit that speaks Swedish is asked in Swedish whether it is to be downloaded", "Svenska" in seen and any(t.startswith("Vi har identifierat ditt spr") for t in seen) and "Installera" in seen and "Nej" in seen, seen)
+        picture("language-offer")
+        tap("Installera")
+        wait(4)
+        check("a yes downloads it, and it is the language of the screen without a choice", offer() is None and "/api/language/get?id=sv" in svc["posts"] and svc["language"] == "" and is_in("Appar", "Hantera"), (svc["posts"], texts(plane)))
+        svc.update(languages=[], language="en", packs=None)
         wait(2)
 
     # ---- the words of the other languages, on the pages with little room for them
@@ -3088,7 +3169,7 @@ def main():
         return out
 
     def room_checks():
-        ids = sorted(f[:-5] for f in os.listdir(os.path.join(os.path.dirname(QML), "lang")) if f.endswith(".json")) + ["en"]
+        ids = sorted(dataprovider.files()) + ["en"]
         found = {i: {} for i in ids}                    # the texts, with the pages they were seen on
 
         def app(n, state, **more):

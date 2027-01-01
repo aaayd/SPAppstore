@@ -6,7 +6,11 @@
  *   GET  /api/state[?have=TAG]           everything the view shows, and a "tag" for it. With the tag of what the view has already:
  *                                        only {"same":true} if nothing has changed
  *   GET  /api/language?id=pl             the words of a language (store/language.c)
- *   POST /api/language?id=pl             the language of the screen from now on; en: English, an empty id: that of the unit
+ *   POST /api/language?id=pl             the language of the screen from now on; en: English, an empty id: that of the unit.
+ *                                        One that is not on the unit is downloaded first: "languagePacks" in the state
+ *   POST /api/language/get?id=pl         downloads it, and leaves the choice as it is
+ *   POST /api/language/no                the unit's language is not offered for download again
+ *   POST /api/languages/look             reads the list of the languages that can be downloaded; ?again=1: also if that was done a short while ago
  *   POST /api/refresh[?auto=1]           reads the repositories; auto: nobody asked, so what hardly changes is not read again
  *   POST /api/cache/clear                forgets all that can be read again, and deletes the logs in the shared folder
  *   GET  /api/discover/apps?full=user/repo  the apps of a repository that Discover found
@@ -227,6 +231,9 @@ static const char *do_telemetry_look(asked *r) { (void)r; return telemetry_look(
 static const char *do_telemetry_asked(asked *r) { (void)r; return telemetry_asked(); }
 static const char *do_telemetry_again(asked *r) { (void)r; return telemetry_again(); }
 static const char *do_language(asked *r) { return language_set(r->text); }
+static const char *do_language_get(asked *r) { return language_get(r->text, 0); }
+static const char *do_language_no(asked *r) { (void)r; return language_no(); }
+static const char *do_languages_look(asked *r) { return language_look(yes(r->q, "again")); }
 static const char *do_details(asked *r) { return store_details(r->a != 0); }
 static const char *do_mood(asked *r) { return store_mood(r->a != 0); }
 static const char *do_view(asked *r) { return store_view(r->text); }
@@ -283,6 +290,9 @@ static const struct { const char *path, *a, *b, *text, *missing; const char *(*r
   { "/api/mood", "on", 0, 0, 0, do_mood },
   { "/api/view", 0, 0, "as", "List, names or pictures?", do_view },
   { "/api/language", 0, 0, "id", "Which language?", do_language },
+  { "/api/language/get", 0, 0, "id", "Which language?", do_language_get },
+  { "/api/language/no", 0, 0, 0, 0, do_language_no },
+  { "/api/languages/look", 0, 0, 0, 0, do_languages_look },
   { "/api/logs/keep", "days", 0, 0, "How many days?", do_logs_keep },
   { "/api/logs/save", 0, 0, 0, 0, do_logs_save },
   { "/api/telemetry", "on", 0, 0, 0, do_telemetry },

@@ -132,7 +132,7 @@ has the rules and a C file that does it for you.
 * [Updating the app](docs/updating.md)
 * [Updates in the background](docs/background.md)
 * [What Homebrew shares, if you say yes](docs/telemetry.md): the full list, and what is never sent
-* [Translating Homebrew](docs/translating.md), or adding a language of your own
+* [Translating Homebrew](docs/translating.md), or adding a language of your own: the languages are downloaded from [SPAppstore_DataProvider](https://github.com/aaayd/SPAppstore_DataProvider)
 * [Automatic builds and releases](docs/releasing.md)
 * [Technical notes](docs/technical.md): how it works, what is tested and what is still open
 

@@ -1,0 +1,42 @@
+// SPAppstore - the one question that Homebrew can ask in every language without having its words: the unit speaks it, and
+// its file is not on the unit. Written by tools/translations.py --bundle from the files of the data provider: change it there.
+.pragma library
+
+var list = [
+    {"id": "be", "name": "Беларуская", "text": "Мы вызначылі вашу мову, але моўны пакет не ўсталяваны. Усталяваць яго?", "yes": "Усталяваць", "no": "Не"},
+    {"id": "bg", "name": "Български", "text": "Разпознахме вашия език, но езиковият пакет не е инсталиран. Искате ли да го инсталирате?", "yes": "Инсталирай", "no": "Не"},
+    {"id": "bs", "name": "Bosanski", "text": "Prepoznali smo vaš jezik, ali jezički paket nije instaliran. Želite li ga instalirati?", "yes": "Instaliraj", "no": "Ne"},
+    {"id": "cs", "name": "Čeština", "text": "Rozpoznali jsme váš jazyk, ale jazykový balíček není nainstalován. Chcete jej nainstalovat?", "yes": "Instalovat", "no": "Ne"},
+    {"id": "da", "name": "Dansk", "text": "Vi har registreret dit sprog, men sprogpakken er ikke installeret. Vil du installere den?", "yes": "Installer", "no": "Nej"},
+    {"id": "de", "name": "Deutsch", "text": "Wir haben Ihre Sprache erkannt, aber das Sprachpaket ist nicht installiert. Möchten Sie es installieren?", "yes": "Installieren", "no": "Nein"},
+    {"id": "el", "name": "Ελληνικά", "text": "Εντοπίσαμε τη γλώσσα σας, αλλά το πακέτο γλώσσας δεν είναι εγκατεστημένο. Θέλετε να το εγκαταστήσετε;", "yes": "Εγκατάσταση", "no": "Όχι"},
+    {"id": "es", "name": "Español", "text": "Hemos detectado su idioma, pero el paquete de idioma no está instalado. ¿Desea instalarlo?", "yes": "Instalar", "no": "No"},
+    {"id": "et", "name": "Eesti", "text": "Tuvastasime teie keele, kuid keelepakett pole installitud. Kas soovite selle installida?", "yes": "Installi", "no": "Ei"},
+    {"id": "fi", "name": "Suomi", "text": "Tunnistimme kielesi, mutta kielipakettia ei ole asennettu. Haluatko asentaa sen?", "yes": "Asenna", "no": "Ei"},
+    {"id": "fr", "name": "Français", "text": "Nous avons détecté votre langue, mais le pack de langue n'est pas installé. Voulez-vous l'installer ?", "yes": "Installer", "no": "Non"},
+    {"id": "ga", "name": "Gaeilge", "text": "Bhraitheamar do theanga, ach níl an pacáiste teanga suiteáilte. Ar mhaith leat é a shuiteáil?", "yes": "Suiteáil", "no": "Ní hea"},
+    {"id": "hr", "name": "Hrvatski", "text": "Prepoznali smo vaš jezik, ali jezični paket nije instaliran. Želite li ga instalirati?", "yes": "Instaliraj", "no": "Ne"},
+    {"id": "hu", "name": "Magyar", "text": "Felismertük a nyelvét, de a nyelvi csomag nincs telepítve. Szeretné telepíteni?", "yes": "Telepítés", "no": "Nem"},
+    {"id": "is", "name": "Íslenska", "text": "Við greindum tungumálið þitt, en tungumálapakkinn er ekki uppsettur. Viltu setja hann upp?", "yes": "Setja upp", "no": "Nei"},
+    {"id": "it", "name": "Italiano", "text": "Abbiamo rilevato la tua lingua, ma il pacchetto lingua non è installato. Vuoi installarlo?", "yes": "Installa", "no": "No"},
+    {"id": "ja", "name": "日本語", "text": "お使いの言語を検出しましたが、言語パックがインストールされていません。インストールしますか？", "yes": "インストール", "no": "いいえ"},
+    {"id": "lt", "name": "Lietuvių", "text": "Aptikome jūsų kalbą, tačiau kalbos paketas neįdiegtas. Ar norite jį įdiegti?", "yes": "Įdiegti", "no": "Ne"},
+    {"id": "lv", "name": "Latviešu", "text": "Mēs noteicām jūsu valodu, taču valodas pakotne nav instalēta. Vai vēlaties to instalēt?", "yes": "Instalēt", "no": "Nē"},
+    {"id": "mk", "name": "Македонски", "text": "Го препознавме вашиот јазик, но јазичниот пакет не е инсталиран. Дали сакате да го инсталирате?", "yes": "Инсталирај", "no": "Не"},
+    {"id": "mt", "name": "Malti", "text": "Sibna l-lingwa tiegħek, iżda l-pakkett tal-lingwa mhuwiex installat. Trid tinstallah?", "yes": "Installa", "no": "Le"},
+    {"id": "nb", "name": "Norsk", "text": "Vi har oppdaget språket ditt, men språkpakken er ikke installert. Vil du installere den?", "yes": "Installer", "no": "Nei"},
+    {"id": "nl", "name": "Nederlands", "text": "We hebben uw taal herkend, maar het taalpakket is niet geïnstalleerd. Wilt u het installeren?", "yes": "Installeren", "no": "Nee"},
+    {"id": "pl", "name": "Polski", "text": "Wykryliśmy Twój język, ale pakiet językowy nie jest zainstalowany. Czy chcesz go zainstalować?", "yes": "Zainstaluj", "no": "Nie"},
+    {"id": "pt", "name": "Português", "text": "Detetámos o seu idioma, mas o pacote de idioma não está instalado. Pretende instalá-lo?", "yes": "Instalar", "no": "Não"},
+    {"id": "ro", "name": "Română", "text": "Am detectat limba dvs., dar pachetul lingvistic nu este instalat. Doriți să îl instalați?", "yes": "Instalează", "no": "Nu"},
+    {"id": "ru", "name": "Русский", "text": "Мы определили ваш язык, но языковой пакет не установлен. Установить его?", "yes": "Установить", "no": "Нет"},
+    {"id": "sk", "name": "Slovenčina", "text": "Rozpoznali sme váš jazyk, ale jazykový balík nie je nainštalovaný. Chcete ho nainštalovať?", "yes": "Inštalovať", "no": "Nie"},
+    {"id": "sl", "name": "Slovenščina", "text": "Zaznali smo vaš jezik, vendar jezikovni paket ni nameščen. Ga želite namestiti?", "yes": "Namesti", "no": "Ne"},
+    {"id": "sq", "name": "Shqip", "text": "Kemi zbuluar gjuhën tuaj, por paketa e gjuhës nuk është instaluar. Dëshironi ta instaloni?", "yes": "Instalo", "no": "Jo"},
+    {"id": "sr", "name": "Српски", "text": "Препознали смо ваш језик, али језички пакет није инсталиран. Желите ли да га инсталирате?", "yes": "Инсталирај", "no": "Не"},
+    {"id": "sv", "name": "Svenska", "text": "Vi har identifierat ditt språk, men språkpaketet är inte installerat. Vill du installera det?", "yes": "Installera", "no": "Nej"},
+    {"id": "tr", "name": "Türkçe", "text": "Dilinizi algıladık, ancak dil paketi yüklü değil. Yüklemek ister misiniz?", "yes": "Yükle", "no": "Hayır"},
+    {"id": "uk", "name": "Українська", "text": "Ми визначили вашу мову, але мовний пакет не встановлено. Встановити його?", "yes": "Встановити", "no": "Ні"},
+    {"id": "zh-Hans", "name": "简体中文", "text": "已检测到您的语言，但尚未安装语言包。要安装吗？", "yes": "安装", "no": "否"},
+    {"id": "zh-Hant", "name": "繁體中文", "text": "已偵測到您的語言，但尚未安裝語言套件。要安裝嗎？", "yes": "安裝", "no": "否"}
+]

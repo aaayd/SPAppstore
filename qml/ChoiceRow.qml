@@ -10,6 +10,7 @@ Item {
     property string label: name + (note !== "" ? "  (" + note + ")" : "")
     property bool current: false
     property bool active: true
+    property string mark: ""                      // a small picture at the right end, or ""
     signal clicked()
 
     height: (about !== "" ? 92 : 72) * u
@@ -20,11 +21,13 @@ Item {
         color: "transparent"; border.color: row.current ? paint.primary : row.active ? paint.text2 : paint.line; border.width: 3 * u
         Rectangle { visible: row.current; anchors.centerIn: parent; width: 17 * u; height: 17 * u; radius: 8.5 * u; color: paint.primary }
     }
-    Text { x: 72 * u; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: row.about !== "" ? -16 * u : 0; width: parent.width - 90 * u - (hint.text !== "" ? hint.width + 16 * u : 0); elide: Text.ElideMiddle
+    Text { x: 72 * u; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: row.about !== "" ? -16 * u : 0; width: parent.width - 90 * u - (row.mark !== "" ? 46 * u : 0) - (hint.text !== "" ? hint.width + 16 * u : 0); elide: Text.ElideMiddle
            textFormat: Text.PlainText; text: row.name; color: row.active ? paint.text : paint.text3; font.pixelSize: 26 * u }
-    Text { x: 72 * u; y: 50 * u; visible: row.about !== ""; width: parent.width - 90 * u - (hint.text !== "" ? hint.width + 16 * u : 0); elide: Text.ElideRight
+    Text { x: 72 * u; y: 50 * u; visible: row.about !== ""; width: parent.width - 90 * u - (row.mark !== "" ? 46 * u : 0) - (hint.text !== "" ? hint.width + 16 * u : 0); elide: Text.ElideRight
            textFormat: Text.PlainText; text: row.about; color: row.active ? paint.text2 : paint.text3; font.pixelSize: 21 * u }
-    Text { id: hint; anchors.right: parent.right; anchors.rightMargin: 18 * u; anchors.verticalCenter: parent.verticalCenter
+    Image { id: sign; visible: row.mark !== ""; source: row.mark; smooth: true; width: 34 * u; height: 34 * u; opacity: row.active ? 1 : 0.4
+            anchors.right: parent.right; anchors.rightMargin: 18 * u; anchors.verticalCenter: parent.verticalCenter }
+    Text { id: hint; anchors.right: parent.right; anchors.rightMargin: (row.mark !== "" ? 64 : 18) * u; anchors.verticalCenter: parent.verticalCenter
            textFormat: Text.PlainText; text: tr(row.note); color: row.active ? paint.text2 : paint.text3; font.pixelSize: 21 * u }
     MouseArea { id: touch; anchors.fill: parent; enabled: row.active; onClicked: row.clicked() }
 }

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""SPAppstore - are the files in qml/lang sound, and which texts have no translation yet? See docs/translating.md.
+"""SPAppstore - are the language files sound, and which texts have no translation yet? See docs/translating.md.
+The files are in the data provider, which has to be checked out on this PC (tools/dataprovider.py).
 
   python tools/translations.py            what is missing; ends with an error only if a file is broken
   python tools/translations.py --issue F  also writes it to F, as the text of an issue; F is empty if nothing is missing
+  python tools/translations.py --bundle   writes the few texts that are in Homebrew itself for every language, from those files:
+                                          qml/Offers.js (the question whether the unit's language is to be downloaded) and
+                                          view/unfinished-words.json (the page for an installation that was interrupted)
 
 On GitHub what is missing is also a warning on the pull request, with the list on the page of the run. It does not stop anything.
 
@@ -13,6 +17,8 @@ import json
 import os
 import re
 import sys
+
+import dataprovider
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARK = re.compile(r"[#%$]\d")
@@ -27,12 +33,27 @@ def read(path):
 
 
 def languages():
-    return {os.path.basename(p)[:-5]: json.loads(read(p)) for p in sorted(glob.glob(os.path.join(HERE, "qml", "lang", "*.json")))}
+    return dataprovider.languages()
+
+
+def bundled(langs):
+    """(the text of qml/Offers.js, the text of view/unfinished-words.json): what is in Homebrew itself of each language"""
+    page = read(os.path.join(HERE, "view", "unfinished.qml"))
+    offers = [{"id": name, "name": lang["title"], "text": lang["offer"], "yes": lang["words"].get("Install", "Install"), "no": lang["words"].get("No", "No")}
+              for name, lang in sorted(langs.items()) if lang.get("offer")]
+    js = ("// SPAppstore - the one question that Homebrew can ask in every language without having its words: the unit speaks it, and\n"
+          "// its file is not on the unit. Written by tools/translations.py --bundle from the files of the data provider: change it there.\n"
+          ".pragma library\n\nvar list = [\n%s\n]\n" % ",\n".join("    " + json.dumps(o, ensure_ascii=False) for o in offers))
+    words = {name: {k: v for k, v in lang["words"].items() if '"%s"' % k in page} for name, lang in sorted(langs.items())}
+    return js, json.dumps(words, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+
+
+BUNDLE = (os.path.join(HERE, "qml", "Offers.js"), os.path.join(HERE, "view", "unfinished-words.json"))
 
 
 def faults(name, lang):
     """what would be wrong on the screen"""
-    bad = [] if lang.get("name") and isinstance(lang.get("words"), dict) else ["it needs a name and words"]
+    bad = [] if lang.get("title") and isinstance(lang.get("words"), dict) else ["it needs a title and words"]
     rule = lang.get("plural", "")
     forms = len(rule) + 1 if isinstance(rule, list) else FORMS.get(rule, 2)
     if isinstance(rule, list):
@@ -55,7 +76,7 @@ def faults(name, lang):
                 bad.append("%r: is empty" % key)
             elif sorted(set(MARK.findall(text))) != marks:
                 bad.append("%r: has other placeholders than %r" % (text, key))
-    return ["%s.json: %s" % (name, b) for b in bad]
+    return ["%s: %s" % (name, b) for b in bad]
 
 
 def sentences(text):
@@ -136,24 +157,33 @@ def main():
         print("BROKEN  " + b)
     if bad:
         return 1
+    if "--bundle" in sys.argv:
+        for path, text in zip(BUNDLE, bundled(langs)):
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            print("written: " + os.path.relpath(path, HERE))
+        return 0
+    for path, text in zip(BUNDLE, bundled(langs)):
+        if not os.path.isfile(path) or read(path) != text:
+            print("NOTE    %s is not what the data provider has now: python tools/translations.py --bundle" % os.path.relpath(path, HERE))
     not_these = {l for l in read(os.path.join(HERE, "tools", "not-translated.txt")).split("\n") if l and not l.startswith("# ")}
     texts = [t for t in drawn() if t[2] not in not_these]
     every = [k for lang in langs.values() for k in lang["words"]]
     parts, lacking = [], {}
     for name, lang in langs.items():
         lacks = missing(lang, texts, every)
-        print("%s (%s): %d texts, %d missing" % (lang["name"], name, len(lang["words"]), len(lacks)))
+        print("%s (%s): %d texts, %d missing" % (lang["title"], name, len(lang["words"]), len(lacks)))
         for text, where in lacks:
             print("  %s   [%s]" % (text, where))
             lacking.setdefault((text, where), []).append(name)
         if lacks:
-            parts.append("### %s (`qml/lang/%s.json`): %d\n\n" % (lang["name"], name, len(lacks)) +
+            parts.append("### %s (`languages/%s.json`): %d\n\n" % (lang["title"], lang["code"], len(lacks)) +
                          "\n".join("- [ ] `%s` (%s)" % (text.replace("`", "'"), where) for text, where in lacks[:200]) + ("\n- ... and more" if len(lacks) > 200 else ""))
     warn(lacking, list(langs))
     if "--issue" in sys.argv:
         with open(sys.argv[sys.argv.index("--issue") + 1], "w", encoding="utf-8", newline="\n") as f:
             if parts:
-                f.write("These texts are shown in English, because the language files have no translation of them. How to add one: docs/translating.md.\n\n" + "\n\n".join(parts) +
+                f.write("These texts are shown in English, because the language files in [SPAppstore_DataProvider](https://github.com/aaayd/SPAppstore_DataProvider) have no translation of them. How to add one: docs/translating.md.\n\n" + "\n\n".join(parts) +
                         "\n\nThis list is written by `.github/workflows/translations.yml` at each push to main, and the issue is closed when nothing is missing. "
                         "A text that is never shown belongs in `tools/not-translated.txt`.\n")
     return 0

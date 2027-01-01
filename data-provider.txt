@@ -1,0 +1,4 @@
+# Where this build of Homebrew gets what is not in the app itself: the languages of its screen, but for English.
+# A GitHub repository as user/repo or user/repo@branch, or the web address of a folder. It has languages/index.json
+# and a file for each language (see docs/translating.md). With no address here, there is only English.
+aaayd/SPAppstore_DataProvider

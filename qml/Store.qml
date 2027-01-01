@@ -5,6 +5,7 @@ import QtQuick 2.0
 import "Phases.js" as Phases
 import "Search.js" as Search
 import "Words.js" as Words
+import "Offers.js" as Offers
 
 Rectangle {
     id: root
@@ -137,14 +138,27 @@ Rectangle {
     property var spoken: { var l = [], q; try { q = Qt.locale(); if (q.uiLanguages) l = l.concat([].slice.call(q.uiLanguages)); if (q.name) l.push(q.name) } catch (e) {} return l }
     function chosen(s) { return s.language !== "" ? s.language : Words.pick(spoken, (s.languages || []).map(function (l) { return l.id })) || "en" }
     function tr(text) { return dictionary ? Words.say(dictionary, text) : text }
-    function speak(id) {
-        language = id
+    property string languageRev: ""               // which file of it: a newer one may be downloaded while it is shown
+    function revOf(s, id) { var l = s.languages || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].rev || ""; return "" }
+    function speak(id, rev) {
+        language = id; languageRev = rev
         if (id === "en") { dictionary = null; return }
         request("GET", "/api/language?id=" + id, function (r) {
             if (language !== id) return
             if (r && r.words) dictionary = Words.read(r)
             else language = "?"                   // the next poll tries again
         })
+    }
+    // Only English comes with Homebrew. The others are downloaded (core/store/language.c): "languagePacks" of the state, null with a service
+    // that knows nothing of that. When the unit speaks one of them and it is not here, the user is asked once, in that language: Offers.js
+    property var packs: (st && st.languagePacks) ? st.languagePacks : null
+    property bool offerLooked: false
+    property string offerGot: ""                  // the one that is downloaded because the user said yes
+    function offerOf(s) {
+        if (!s.languagePacks || !s.languagePacks.can || !s.languagePacks.ask || s.language !== "" || chosen(s) !== "en") return null
+        var ids = ["en"].concat(Offers.list.map(function (o) { return o.id })), id = Words.pick(spoken, ids)
+        for (var i = 0; i < Offers.list.length; i++) if (Offers.list[i].id === id) return Offers.list[i]
+        return null
     }
 
     // ---- talking to the service ------------------------------------------------
@@ -162,7 +176,16 @@ Rectangle {
     function follow(first, same) {
         var s = st
         if (first) request("POST", "/api/shown", function (r) {})      // this screen works: an update is not on trial any more
-        if (s.language !== undefined && chosen(s) !== language) speak(chosen(s))
+        if (s.language !== undefined && (chosen(s) !== language || revOf(s, language) !== languageRev)) speak(chosen(s), revOf(s, chosen(s)))
+        if (!offerLooked && s.language !== undefined) {
+            offerLooked = true
+            var o = offerOf(s)
+            if (o) languageOffer.ask(o)
+        }
+        if (offerGot !== "" && s.languagePacks && s.languagePacks.getting !== offerGot) {
+            if (s.languagePacks.failed === offerGot) notice = s.languagePacks.error
+            offerGot = ""
+        }
         if (!same) {
             var k = JSON.stringify(s.apps)
             hold(k !== appsKey)               // before the lists change
@@ -917,6 +940,13 @@ Rectangle {
     InfoDialog { id: info; anchors.fill: parent; store: root; onLogsAsked: logs.open(); onVersionsAsked: versionChoice.open(root.ownVersions); onShareAsked: share.askAgain() }
     LogDaysDialog { id: logDays; anchors.fill: parent; store: root }
     LanguageDialog { id: languages; anchors.fill: parent; store: root }
+    LanguageOffer {
+        id: languageOffer; anchors.fill: parent; u: root.u
+        onAnswered: {
+            if (yes) offerGot = id
+            request("POST", yes ? "/api/language/get?id=" + id : "/api/language/no", function (r) { if (r && !r.ok) notice = r.error })
+        }
+    }
     TelemetryDialog { id: share; anchors.fill: parent; store: root }
     Diagnostics { id: logs; anchors.fill: parent; u: root.u; store: root }
     Keyboard {

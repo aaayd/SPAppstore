@@ -1,19 +1,42 @@
-"""The languages: what is found, what is chosen and kept, the user's own files, and files that are none."""
+"""The languages: the list of the data provider, what is downloaded, chosen and kept, a file that is not the one listed, one that changes
+there, the user's own files, and those that Homebrew came with up to 1.7."""
 from harness import *
+
+PROVIDER = "aaayd/SPAppstore_DataProvider"
 
 
 def run(certs):
     root, app = make_unit("unit", certs)
     data = os.path.join(app, "..", "data")
-    ours, own, kept = os.path.join(app, "qml", "lang"), os.path.join(data, "lang"), os.path.join(data, "language")
-    shutil.copytree(os.path.join(APP, "qml", "lang"), ours)
-    real = json.load(open(os.path.join(ours, "pl.json"), encoding="utf-8"))
-    bundled = {"de": "Deutsch", "es": "Español", "fr": "Français", "ja": "日本語", "nl": "Nederlands", "pl": "Polski",
-               "ru": "Русский", "sv": "Svenska", "tr": "Türkçe", "zh-Hans": "简体中文", "zh-Hant": "繁體中文"}
+    loaded, own, kept, old = os.path.join(data, "languages"), os.path.join(data, "lang"), os.path.join(data, "language"), os.path.join(app, "qml", "lang")
+    web = os.path.join(WORK, "web")
+    there = os.path.join(web, *PROVIDER.split("/"), "HEAD", "languages")
+    os.makedirs(there)
+    open(os.path.join(app, "data-provider.txt"), "w").write("# where the languages come from\n%s\n" % PROVIDER)
+    files = {"pl": ("pl-PL", "Polski", "Polish", {"Apps": "Aplikacje", "#1 apps": ["#1 aplikacja", "#1 aplikacje", "#1 aplikacji"]}),
+             "de": ("de-DE", "Deutsch", "German", {"Apps": "Apps", "Installed": "Installiert"}),
+             "zh-Hans": ("zh-CN", "简体中文", "Chinese (Simplified)", {"Apps": "应用"})}
+
+    def publish(broken=()):
+        """the files and their list; broken: the list names another file than the one that is there"""
+        entries = [{"id": "en", "code": "en-GB", "title": "English", "english": "English", "file": "en-GB.json", "size": 2, "sha256": "0" * 64, "bundled": True},
+                   {"id": "../x", "code": "xx-XX", "title": "No id", "english": "None", "file": "x.json", "size": 2, "sha256": "0" * 64},
+                   {"id": "yy", "code": "yy-YY", "title": "Elsewhere", "english": "None", "file": "../../x.json", "size": 2, "sha256": "0" * 64}]
+        for name, (code, title, english, words) in files.items():
+            raw = json.dumps({"id": name, "code": code, "title": title, "english": english, "offer": "?", "words": words}, ensure_ascii=False).encode("utf-8")
+            open(os.path.join(there, code + ".json"), "wb").write(raw)
+            entries.append({"id": name, "code": code, "title": title, "english": english, "file": code + ".json", "size": len(raw), "sha256": hashlib.sha256(raw + (b"x" if name in broken else b"")).hexdigest()})
+        json.dump({"format": 1, "languages": entries}, open(os.path.join(there, "index.json"), "w", encoding="utf-8"), ensure_ascii=False)
+
+    def on_web(name):
+        return json.load(open(os.path.join(there, files[name][0] + ".json"), encoding="utf-8"))
+
+    publish()
+    serve_repo(web, WEB_PORT, certs)
     running = []
 
     def begin():
-        running.append(start_service(root))
+        running.append(start_service(root, "--web", str(WEB_PORT)))
         s = state()
         return s["language"], {l["id"]: l["name"] for l in s["languages"]}
 
@@ -21,50 +44,114 @@ def run(certs):
         svc = running.pop()
         svc.terminate(); svc.wait()
 
+    def packs():
+        return asked("/api/state")["languagePacks"]
+
+    def offered():
+        return {l["id"]: l["here"] for l in packs()["list"]}
+
+    def until(what, limit=30):
+        end_at = time.time() + limit
+        while time.time() < end_at:
+            if what():
+                return True
+            time.sleep(0.1)
+        return False
+
     def words(name):
         try:
             return api("/api/language?id=" + name)
         except urllib.error.HTTPError as e:
             return e.code
 
+    def post(path):
+        return api(path, post=True)
+
     def choose(name):
-        return api("/api/language?id=" + name, post=True)["ok"]
+        return post("/api/language?id=" + name)["ok"]
+
+    def look(again=False):
+        post("/api/languages/look" + ("?again=1" if again else ""))
+        return until(lambda: not packs()["loading"])
     try:
-        folder = os.path.join(APP, "qml", "lang")              # a new language is a new file, and no change here
-        bundled = {f[:-5]: json.load(open(os.path.join(folder, f), encoding="utf-8"))["name"] for f in os.listdir(folder)}
-        now, there = begin()
-        check("language: nothing chosen, that is the unit's own", now == "" and not os.path.exists(kept), now)
-        check("language: those that come with Homebrew are found", there == bundled, there)
-        check("language: its words come as they are in the file", words("pl") == real)
-        check("language: one that is not there", words("xx") == 404 and words("..%5C..%5Cdata") == 404 and not choose("xx") and state()["language"] == "")
-        check("language: one is chosen", choose("zh-Hans") and state()["language"] == "zh-Hans" and open(kept).read() == "zh-Hans")
+        now, here = begin()
+        p = packs()
+        check("language: nothing chosen, that is the unit's own, and only English is there", now == "" and not os.path.exists(kept) and here == {}, (now, here))
+        check("language: others can be downloaded, and the list is not read before somebody asks", p["can"] and not p["read"] and p["list"] == [] and p["ask"], p)
+        os.rename(os.path.join(there, "index.json"), os.path.join(there, "gone.json"))
+        check("language: one is asked for, and the list cannot be read: that is said, and it is not tried for ever", post("/api/language/get?id=pl")["ok"] and until(lambda: packs()["failed"] == "pl") and
+              packs()["error"] != "" and packs()["getting"] == "" and not packs()["loading"] and not packs()["read"], packs())
+        os.rename(os.path.join(there, "gone.json"), os.path.join(there, "index.json"))
+        check("language: one that is not known", words("pl") == 404 and words("..%5C..%5Cdata") == 404 and not choose("xx") and not choose("..%5Cx"))
+        check("language: the list is read", look() and packs()["read"] and offered() == {"pl": False, "de": False, "zh-Hans": False} and packs()["listError"] == "", packs())
+        p = {l["id"]: l for l in packs()["list"]}["zh-Hans"]
+        check("language: with what each one is called, and how large it is", p["name"] == "简体中文" and p["code"] == "zh-CN" and p["english"] == "Chinese (Simplified)" and p["size"] == os.path.getsize(os.path.join(there, "zh-CN.json")), p)
+        check("language: it is not here until it is chosen", words("pl") == 404 and state()["languages"] == [] and not os.path.exists(loaded))
+        check("language: one is chosen, and downloaded for that", choose("pl") and until(lambda: state()["language"] == "pl") and open(kept).read() == "pl" and
+              json.load(open(os.path.join(loaded, "pl.json"), encoding="utf-8")) == on_web("pl") and offered()["pl"] and packs()["getting"] == "" and packs()["failed"] == "", packs())
+        check("language: its words come as they are in the file", words("pl") == on_web("pl") and [l["name"] for l in state()["languages"]] == ["Polski"])
+        check("language: one is downloaded, and the choice stays", post("/api/language/get?id=zh-Hans")["ok"] and until(lambda: offered()["zh-Hans"]) and state()["language"] == "pl" and words("zh-Hans") == on_web("zh-Hans"))
+        before = len(Handler.asked)
+        check("language: one that is here is chosen at once, and not downloaded again", choose("zh-Hans") and state()["language"] == "zh-Hans" and len(Handler.asked) == before, Handler.asked[before:])
         end()
-        check("language: and it is kept", begin()[0] == "zh-Hans")
+        now, here = begin()
+        check("language: the choice is kept, and the list is there without reading it", now == "zh-Hans" and here == {"pl": "Polski", "zh-Hans": "简体中文"} and offered() == {"pl": True, "de": False, "zh-Hans": True} and not packs()["read"], (now, here, packs()))
         check("language: English can be chosen, whatever the unit speaks", choose("en") and state()["language"] == "en")
         end()
         check("language: that is kept too", begin()[0] == "en")
         check("language: back to the unit's", choose("") and state()["language"] == "" and not os.path.exists(kept))
-        choose("pl")
-        end()
 
-        # from 1.7, where Simplified Chinese was zh-CN: an update does not delete the file
-        shutil.copy(os.path.join(ours, "zh-Hans.json"), os.path.join(ours, "zh-CN.json"))
-        open(kept, "w").write("zh-CN")
-        now, there = begin()
-        check("language: the choice of 1.7 goes on under the new name, and the old file is not listed", now == "zh-Hans" and there == bundled, (now, there))
+        publish(broken=["de"])                           # the list names another file than the one that is there
+        look(True)
+        check("language: a file that is not the one listed is not kept, and the choice stays", choose("de") and until(lambda: packs()["failed"] == "de") and packs()["error"] != "" and state()["language"] == "" and
+              not os.path.exists(os.path.join(loaded, "de.json")) and words("de") == 404, packs())
+        publish()
+        look(True)
+        check("language: and it comes when it is tried again", choose("de") and until(lambda: state()["language"] == "de") and packs()["failed"] == "" and words("de") == on_web("de"), packs())
+
+        rev = {l["id"]: l["rev"] for l in state()["languages"]}
+        files["de"][3]["Installed"] = "Vorhanden"        # a translation is changed: the unit takes the new file when it reads the list
+        publish()
+        look(True)
+        check("language: one that has changed is downloaded anew with the list", until(lambda: words("de") == on_web("de")) and on_web("de")["words"]["Installed"] == "Vorhanden" and
+              {l["id"]: l["rev"] for l in state()["languages"]}["de"] != rev["de"] and {l["id"]: l["rev"] for l in state()["languages"]}["pl"] == rev["pl"], state()["languages"])
+        check("language: the unit's language is offered once", packs()["ask"] and post("/api/language/no")["ok"] and not packs()["ask"])
         choose("pl")
         end()
 
         os.makedirs(own)
-        for name, text in (("pl", '{"name": "Mine", "words": {"Apps": "Moje"}}'), ("eo", '{"name": "Esperanto", "words": {}}'), ("en", '{"name": "Other", "words": {}}'), ("xx", '{"name": "Fran'), ("it", '{"name": "Italiano"}'), ("zz", ""), ("much-too-long-a-name", '{"name": "Long", "words": {}}'), ("n0", '{"name": "Digit", "words": {}}')):
+        for name, text in (("pl", '{"name": "Mine", "words": {"Apps": "Moje"}}'), ("eo", '{"title": "Esperanto", "words": {}}'), ("en", '{"name": "Other", "words": {}}'), ("xx", '{"name": "Fran'), ("it", '{"name": "Italiano"}'), ("zz", ""), ("much-too-long-a-name", '{"name": "Long", "words": {}}'), ("n0", '{"name": "Digit", "words": {}}')):
             open(os.path.join(own, name + ".json"), "w").write(text)
-        now, there = begin()
-        check("language: the user's own file goes before ours, and files that are none are left out", there == dict(bundled, pl="Mine", eo="Esperanto"), there)
-        check("language: with the user's words", now == "pl" and words("pl")["words"] == {"Apps": "Moje"}, now)
+        now, here = begin()
+        check("language: the user's own file goes before ours, and files that are none are left out", here == {"pl": "Mine", "eo": "Esperanto", "de": "Deutsch", "zh-Hans": "简体中文"}, here)
+        check("language: with the user's words, and the no is kept", now == "pl" and words("pl")["words"] == {"Apps": "Moje"} and not packs()["ask"], now)
         check("language: the user's own language can be chosen", choose("eo") and state()["language"] == "eo")
         end()
         os.remove(os.path.join(own, "eo.json"))
         check("language: a chosen one that is gone is not chosen any more", begin()[0] == "")
+        end()
+
+        # an update from 1.7, which had all languages in its own folder, and Simplified Chinese as zh-CN: the update leaves the files there
+        shutil.rmtree(own); shutil.rmtree(loaded)
+        os.remove(os.path.join(data, "languages.json"))
+        os.makedirs(old)
+        for name, title in (("zh-Hans", "简体中文"), ("zh-CN", "简体中文"), ("fr", "Français"), ("sv", "Svenska")):
+            json.dump({"name": title, "words": {"Apps": name}}, open(os.path.join(old, name + ".json"), "w", encoding="utf-8"))
+        open(kept, "w").write("zh-CN")
+        now, here = begin()
+        check("language: the choice of 1.7 goes on under the new name, and its file is taken over", now == "zh-Hans" and here == {"zh-Hans": "简体中文", "fr": "Français", "sv": "Svenska"} and
+              os.path.isfile(os.path.join(loaded, "zh-Hans.json")) and words("zh-Hans")["words"] == {"Apps": "zh-Hans"}, (now, here))
+        check("language: another one of them is taken over when the screen uses it", not os.path.exists(os.path.join(loaded, "fr.json")) and words("fr")["words"] == {"Apps": "fr"} and os.path.isfile(os.path.join(loaded, "fr.json")))
+        end()
+        now, here = begin()
+        check("language: at the next start the files of 1.7 are gone, and those that were used are not", not os.path.exists(old) and now == "zh-Hans" and here == {"zh-Hans": "简体中文", "fr": "Français"} and words("sv") == 404, (now, here))
+        check("language: the rest can be downloaded", look() and offered() == {"pl": False, "de": False, "zh-Hans": True}, packs())
+        end()
+
+        os.remove(os.path.join(app, "data-provider.txt"))
+        now, here = begin()
+        p = packs()
+        check("language: without a provider there are those that are here, and no more", not p["can"] and now == "zh-Hans" and "fr" in here and not post("/api/languages/look")["ok"] and not choose("nl"), p)
     finally:
         while running:
             end()

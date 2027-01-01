@@ -488,11 +488,11 @@ void page_first(int (*stopped)(void))
 {
   u32 i;
   int wants;
-  pl_lock(); wants = g_first; pl_unlock();
+  pl_lock(); wants = g_first || language_first(); pl_unlock();
   if (!wants) return;
   http_background(0);
   net_end();
-  for (i = 0; wants && i < 400 && !stopped(); i++) { pl_sleep(50); pl_lock(); wants = g_first; pl_unlock(); }
+  for (i = 0; wants && i < 400 && !stopped(); i++) { pl_sleep(50); pl_lock(); wants = g_first || language_first(); pl_unlock(); }
   net_begin();
   http_background(stopped);
 }

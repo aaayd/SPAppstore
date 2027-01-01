@@ -1,6 +1,6 @@
 // SPAppstore - shown when the screen's own files are not all on the unit, which is what an installation that was interrupted
 // leaves. It cannot be one of those files, so it is inside the program (build.py, view/main.cpp). It uses no other file:
-// build.py puts its version and the translations of qml/lang into the two lines below.
+// build.py puts its version and the translations (view/unfinished-words.json) into the two lines below.
 import QtQuick 2.0
 
 Item {

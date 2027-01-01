@@ -1,0 +1,362 @@
+{
+ "be": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Ёсць %1 з %2 файлаў. Пакуль гэты лік расце, аўтамабіль яшчэ ўсталёўвае: проста пачакайце. Потым Homebrew адкрыецца сам.",
+  "Homebrew is not completely installed": "Homebrew усталяваны не цалкам",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Не вымаючы флэшкі, замкніце аўтамабіль і пачакайце 10 хвілін.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "На камп’ютары запішыце на USB-флэшку (FAT32) толькі гэты файл: %1 або файл навейшай версіі. Ён знаходзіцца тут: %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Адкрыйце Homebrew і пачакайце хвіліну. Калі гэта старонка ўсё яшчэ тут, яшчэ раз замкніце аўтамабіль на 10 хвілін, потым адкрыйце Homebrew зноў.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Калі ласка, не выдаляйце Homebrew: пасля гэтага аўтамабіль можа адхіліць тую ж версію.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Устаўце флэшку і прыміце абнаўленне. Пацягніце экран уніз і пачакайце, пакуль нічога больш не будзе ўсталёўвацца, нават калі паведамленне ўверсе знікла.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Некаторых яго файлаў не хапае. Верагодна, усталяванне было перапынена да завяршэння. Каб гэта выправіць:"
+ },
+ "bg": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Налице са %1 от %2 файла. Докато това число расте, колата още инсталира: просто изчакайте. След това Homebrew ще се отвори сам.",
+  "Homebrew is not completely installed": "Homebrew не е инсталиран напълно",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Оставете флашката включена, заключете колата и изчакайте 10 минути.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "На компютър запишете на USB флашка (FAT32) само този файл: %1 или същия файл от по-нова версия. Ще го намерите на %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Отворете Homebrew и изчакайте една минута. Ако тази страница още е тук, заключете колата за още 10 минути и след това го отворете отново.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Моля, не деинсталирайте Homebrew: след това колата може да откаже същата версия.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Включете флашката и приемете обновлението. Дръпнете екрана надолу и изчакайте, докато вече нищо не се инсталира, дори ако съобщението горе е изчезнало.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Някои от файловете му липсват. Инсталирането вероятно е било прекъснато, преди да завърши. За да поправите това:"
+ },
+ "bs": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Postavljeno je %1 od %2 fajlova. Dok taj broj raste, automobil još instalira: samo sačekajte. Homebrew će se zatim sam otvoriti.",
+  "Homebrew is not completely installed": "Homebrew nije potpuno instaliran",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Ostavite stick priključen, zaključajte automobil i sačekajte 10 minuta.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Na računaru stavite na USB stick (FAT32) samo ovaj fajl: %1 ili onaj novije verzije. Nalazi se na %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Otvorite Homebrew i sačekajte minutu. Ako je ova stranica još tu, ponovo zaključajte automobil na 10 minuta, a zatim opet otvorite Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Nemojte deinstalirati Homebrew: automobil bi nakon toga mogao odbiti istu verziju.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Priključite stick i prihvatite ažuriranje. Povucite ekran nadolje i sačekajte da se više ništa ne instalira, čak i ako je poruka na vrhu nestala.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Neki njegovi fajlovi nedostaju. Instalacija je vjerovatno prekinuta prije kraja. Da to ispravite:"
+ },
+ "cs": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Přeneseno souborů: %1 z %2. Dokud toto číslo roste, auto stále instaluje: jen počkejte. Homebrew se pak otevře sám.",
+  "Homebrew is not completely installed": "Homebrew není úplně nainstalovaný",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Nechte USB disk připojený, zamkněte auto a počkejte 10 minut.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Na počítači nahrajte na USB disk (FAT32) pouze tento soubor: %1, nebo soubor novější verze. Najdete ho na %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Otevřete Homebrew a počkejte minutu. Pokud tu tato stránka stále je, zamkněte auto ještě jednou na 10 minut a pak Homebrew znovu otevřete.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Homebrew prosím neodinstalovávejte: auto by pak mohlo stejnou verzi odmítnout.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Připojte USB disk a potvrďte aktualizaci. Potáhněte shora obrazovky dolů a počkejte, až se nebude nic instalovat, i když zpráva nahoře už zmizela.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Některé jeho soubory chybějí. Instalace byla pravděpodobně přerušena před dokončením. Náprava:"
+ },
+ "da": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 af %2 filer er på plads. Så længe tallet stiger, er bilen stadig ved at installere: Bare vent. Homebrew åbner derefter af sig selv.",
+  "Homebrew is not completely installed": "Homebrew er ikke installeret helt",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Lad USB-nøglen sidde i, lås bilen, og vent 10 minutter.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Læg på en computer kun denne fil på en USB-nøgle (FAT32): %1, eller filen til en nyere version. Den findes på %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Åbn Homebrew, og vent et minut. Hvis denne side stadig vises, så lås bilen i 10 minutter mere, og åbn derefter Homebrew igen.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Afinstaller ikke Homebrew: Bilen afviser måske den samme version bagefter.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Sæt USB-nøglen i, og accepter opdateringen. Træk skærmen ned, og vent, indtil intet længere installeres, også selvom meddelelsen øverst er væk.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Nogle af filerne mangler. Installationen blev sandsynligvis afbrudt, før den var færdig. Sådan løser du det:"
+ },
+ "de": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 von %2 Dateien sind da. Solange diese Zahl steigt, installiert das Auto noch: Bitte einfach warten. Homebrew öffnet sich dann von selbst.",
+  "Homebrew is not completely installed": "Homebrew ist nicht vollständig installiert",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Lassen Sie den Stick stecken, verriegeln Sie das Auto und warten Sie 10 Minuten.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Kopieren Sie am Computer nur diese Datei auf einen USB-Stick (FAT32): %1, oder die einer neueren Version. Sie finden sie unter %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Öffnen Sie Homebrew und warten Sie eine Minute. Wenn diese Seite immer noch erscheint, verriegeln Sie das Auto noch einmal für 10 Minuten und öffnen Sie Homebrew dann erneut.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Bitte deinstallieren Sie Homebrew nicht: Das Auto nimmt dieselbe Version danach vielleicht nicht mehr an.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Stecken Sie den Stick ein und nehmen Sie das Update an. Ziehen Sie den Bildschirm nach unten und warten Sie, bis nichts mehr installiert wird, auch wenn die Meldung oben schon weg ist.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Einige Dateien fehlen. Die Installation wurde wahrscheinlich vor dem Ende unterbrochen. So beheben Sie das:"
+ },
+ "el": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Υπάρχουν %1 από τα %2 αρχεία. Όσο αυτός ο αριθμός αυξάνεται, το αυτοκίνητο συνεχίζει την εγκατάσταση: απλώς περιμένετε. Το Homebrew θα ανοίξει έπειτα μόνο του.",
+  "Homebrew is not completely installed": "Το Homebrew δεν έχει εγκατασταθεί πλήρως",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Αφήστε το στικ συνδεδεμένο, κλειδώστε το αυτοκίνητο και περιμένετε 10 λεπτά.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Σε έναν υπολογιστή, βάλτε μόνο αυτό το αρχείο σε ένα στικ USB (FAT32): %1 ή το αντίστοιχο μιας νεότερης έκδοσης. Θα το βρείτε στη διεύθυνση %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Ανοίξτε το Homebrew και περιμένετε ένα λεπτό. Αν αυτή η σελίδα εμφανίζεται ακόμη, κλειδώστε το αυτοκίνητο για άλλα 10 λεπτά και έπειτα ανοίξτε ξανά το Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Μην απεγκαταστήσετε το Homebrew: το αυτοκίνητο ίσως αρνηθεί έπειτα την ίδια έκδοση.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Συνδέστε το στικ και αποδεχτείτε την ενημέρωση. Σύρετε την οθόνη προς τα κάτω και περιμένετε μέχρι να μην εγκαθίσταται πλέον τίποτα, ακόμη και αν το μήνυμα στο επάνω μέρος έχει εξαφανιστεί.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Λείπουν ορισμένα από τα αρχεία του. Η εγκατάσταση πιθανότατα διακόπηκε πριν ολοκληρωθεί. Για να διορθωθεί:"
+ },
+ "es": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Hay %1 de %2 archivos. Mientras este número aumente, el coche sigue instalando: solo hay que esperar. Después Homebrew se abre solo.",
+  "Homebrew is not completely installed": "Homebrew no está instalado por completo",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Deja la memoria USB conectada, cierra el coche con llave y espera 10 minutos.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "En un ordenador, copia solo este archivo en una memoria USB (FAT32): %1, o el de una versión más reciente. Está en %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Abre Homebrew y espera un minuto. Si esta página sigue apareciendo, cierra el coche con llave otros 10 minutos y vuelve a abrir Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "No desinstales Homebrew: puede que después el coche rechace la misma versión.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Conecta la memoria USB y acepta la actualización. Desliza la pantalla hacia abajo y espera hasta que ya no se instale nada, aunque el mensaje de arriba haya desaparecido.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Faltan algunos de sus archivos. Probablemente la instalación se interrumpió antes de terminar. Para solucionarlo:"
+ },
+ "et": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Faile on kohal %1/%2. Kuni see arv kasvab, auto alles installib: lihtsalt oodake. Seejärel avaneb Homebrew ise.",
+  "Homebrew is not completely installed": "Homebrew pole täielikult installitud",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Jätke mälupulk ühendatuks, lukustage auto ja oodake 10 minutit.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Kopeerige arvutis USB-mälupulgale (FAT32) ainult see fail: %1 või uuema versiooni fail. Selle leiate aadressilt %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Avage Homebrew ja oodake minut. Kui see leht on ikka alles, lukustage auto veel kord 10 minutiks ja avage see siis uuesti.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Ärge palun Homebrewi desinstallige: auto võib sama versiooni pärast seda tagasi lükata.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Ühendage mälupulk ja nõustuge värskendusega. Tõmmake ekraan alla ja oodake, kuni enam midagi ei installita, ka siis, kui ülaosas olev teade on kadunud.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Mõni selle fail on puudu. Installimine katkes tõenäoliselt enne lõppu. Nii saate selle korda:"
+ },
+ "fi": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Tiedostoja on paikallaan %1/%2. Niin kauan kuin luku kasvaa, auto asentaa yhä: odota vain. Sen jälkeen Homebrew avautuu itsestään.",
+  "Homebrew is not completely installed": "Homebrew’ta ei ole asennettu kokonaan",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Jätä tikku paikalleen, lukitse auto ja odota 10 minuuttia.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Kopioi tietokoneella USB-tikulle (FAT32) vain tämä tiedosto: %1, tai uudemman version tiedosto. Se löytyy osoitteesta %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Avaa Homebrew ja odota minuutti. Jos tämä sivu näkyy yhä, lukitse auto vielä kerran 10 minuutiksi ja avaa Homebrew sitten uudelleen.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Älä poista Homebrew’n asennusta: auto saattaa sen jälkeen kieltäytyä asentamasta samaa versiota.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Kytke tikku ja hyväksy päivitys. Vedä näyttö alas ja odota, kunnes mitään ei enää asenneta, myös siinä tapauksessa, että yläreunan ilmoitus on hävinnyt.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Osa sen tiedostoista puuttuu. Asennus luultavasti keskeytyi ennen loppua. Näin korjaat asian:"
+ },
+ "fr": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 fichiers sur %2 sont présents. Tant que ce nombre augmente, la voiture est encore en train d'installer : patientez. Homebrew s'ouvrira ensuite tout seul.",
+  "Homebrew is not completely installed": "Homebrew n'est pas complètement installé",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Laissez la clé branchée, verrouillez la voiture et attendez 10 minutes.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Sur un ordinateur, copiez uniquement ce fichier sur une clé USB (FAT32) : %1, ou celui d'une version plus récente. Il se trouve sur %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Ouvrez Homebrew et attendez une minute. Si cette page est toujours là, verrouillez encore la voiture pendant 10 minutes, puis rouvrez-le.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Ne désinstallez pas Homebrew : la voiture pourrait ensuite refuser la même version.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Branchez la clé et acceptez la mise à jour. Faites glisser l'écran vers le bas et attendez que plus rien ne s'installe, même si le message du haut a disparu.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Certains de ses fichiers manquent. L'installation a probablement été interrompue avant la fin. Pour y remédier :"
+ },
+ "ga": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Comhaid atá ann: %1 as %2. Fad atá an uimhir seo ag méadú, tá an carr fós ag suiteáil: níl le déanamh ach fanacht. Osclóidh Homebrew uaidh féin ansin.",
+  "Homebrew is not completely installed": "Níl Homebrew suiteáilte go hiomlán",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Fág an mhéaróg istigh, cuir an carr faoi ghlas agus fan 10 nóiméad.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Ar ríomhaire, ná cuir ach an comhad seo ar mhéaróg USB (FAT32): %1, nó comhad leagain níos nuaí. Tá sé ar fáil ag %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Oscail Homebrew agus fan nóiméad. Má tá an leathanach seo fós ann, cuir an carr faoi ghlas ar feadh 10 nóiméad uair amháin eile, ansin oscail arís é.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Ná díshuiteáil Homebrew, le do thoil: b’fhéidir go ndiúltódh an carr don leagan céanna ina dhiaidh sin.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Cuir an mhéaróg isteach agus glac leis an nuashonrú. Tarraing an scáileán anuas agus fan go dtí nach mbeidh aon rud á shuiteáil a thuilleadh, fiú má tá an teachtaireacht ag an mbarr imithe.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Tá cuid dá chomhaid ar iarraidh. Is dócha gur cuireadh isteach ar an tsuiteáil sula raibh sí críochnaithe. Chun é a chur ina cheart:"
+ },
+ "hr": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Postavljeno je %1 od %2 datoteka. Dok taj broj raste, automobil još instalira: samo pričekajte. Homebrew će se zatim sam otvoriti.",
+  "Homebrew is not completely installed": "Homebrew nije potpuno instaliran",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Ostavite stick priključen, zaključajte automobil i pričekajte 10 minuta.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Na računalu stavite na USB stick (FAT32) samo ovu datoteku: %1 ili onu novije verzije. Nalazi se na %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Otvorite Homebrew i pričekajte minutu. Ako je ova stranica još tu, ponovno zaključajte automobil na 10 minuta, a zatim opet otvorite Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Nemojte deinstalirati Homebrew: automobil bi nakon toga mogao odbiti istu verziju.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Priključite stick i prihvatite ažuriranje. Povucite zaslon prema dolje i pričekajte da se više ništa ne instalira, čak i ako je poruka na vrhu nestala.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Neke njegove datoteke nedostaju. Instalacija je vjerojatno prekinuta prije kraja. Da biste to ispravili:"
+ },
+ "hu": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "A fájlokból %1 / %2 van meg. Amíg ez a szám nő, az autó még telepít: csak várjon. A Homebrew ezután magától megnyílik.",
+  "Homebrew is not completely installed": "A Homebrew telepítése hiányos",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Hagyja csatlakoztatva a pendrive-ot, zárja be az autót, és várjon 10 percet.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Egy számítógépen csak ezt a fájlt másolja egy pendrive-ra (FAT32): %1, vagy egy újabb verzió megfelelő fájlját. Itt található: %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Nyissa meg a Homebrew-t, és várjon egy percet. Ha még mindig ez az oldal látható, zárja be az autót újabb 10 percre, majd nyissa meg újra a Homebrew-t.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Kérjük, ne távolítsa el a Homebrew-t: lehet, hogy az autó utána elutasítja ugyanezt a verziót.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Csatlakoztassa a pendrive-ot, és fogadja el a frissítést. Húzza le a képernyőt, és várjon, amíg már semmi sem települ, akkor is, ha a felső üzenet eltűnt.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Néhány fájlja hiányzik. A telepítés valószínűleg a befejezése előtt megszakadt. A helyreállításhoz:"
+ },
+ "is": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 af %2 skrám eru komnar. Á meðan þessi tala hækkar er bíllinn enn að setja upp: bíddu bara. Homebrew opnast síðan sjálfkrafa.",
+  "Homebrew is not completely installed": "Homebrew er ekki að fullu uppsett",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Hafðu kubbinn í, læstu bílnum og bíddu í 10 mínútur.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Settu í tölvu aðeins þessa skrá á USB-kubb (FAT32): %1, eða skrá nýrri útgáfu. Hana er að finna á %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Opnaðu Homebrew og bíddu í eina mínútu. Ef þessi síða er enn hér skaltu læsa bílnum í 10 mínútur í viðbót og opna Homebrew svo aftur.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Ekki fjarlægja Homebrew: bíllinn gæti hafnað sömu útgáfu eftir það.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Settu kubbinn í og samþykktu uppfærsluna. Dragðu skjáinn niður og bíddu þar til engin uppsetning er lengur í gangi, einnig þótt skilaboðin efst séu horfin.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Sumar skrár þess vantar. Uppsetningin var líklega rofin áður en henni lauk. Svona lagarðu það:"
+ },
+ "it": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Sono presenti %1 file su %2. Finché questo numero cresce, l’auto sta ancora installando: basta attendere. Poi Homebrew si aprirà da solo.",
+  "Homebrew is not completely installed": "Homebrew non è installato completamente",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Lascia inserita la chiavetta, chiudi a chiave l’auto e attendi 10 minuti.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Su un computer, copia solo questo file su una chiavetta USB (FAT32): %1, o quello di una versione più recente. Lo trovi su %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Apri Homebrew e attendi un minuto. Se questa pagina c’è ancora, chiudi di nuovo a chiave l’auto per 10 minuti, poi riaprilo.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Non disinstallare Homebrew: in seguito l’auto potrebbe rifiutare la stessa versione.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Inserisci la chiavetta e accetta l’aggiornamento. Trascina lo schermo verso il basso e attendi finché non ci sono più installazioni in corso, anche se il messaggio in alto è scomparso.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Mancano alcuni dei suoi file. Probabilmente l’installazione è stata interrotta prima della fine. Per risolvere:"
+ },
+ "ja": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%2個中%1個のファイルがあります。この数が増えている間は、まだインストール中です。そのままお待ちください。完了するとHomebrewが自動的に開きます。",
+  "Homebrew is not completely installed": "Homebrewのインストールが完了していません",
+  "Leave the stick in, lock the car and wait 10 minutes.": "USBメモリを挿したまま車をロックし、10分待ちます。",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "パソコンで、USBメモリ（FAT32）に次のファイルだけを入れます：%1（より新しいバージョンのファイルでもかまいません）。入手先：%2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Homebrewを開いて1分待ちます。まだこの画面が表示される場合は、もう一度10分間車をロックしてから開き直してください。",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Homebrewをアンインストールしないでください。その後、同じバージョンを車が受け付けなくなることがあります。",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "USBメモリを挿し、アップデートを承認します。上の通知が消えていても、画面を下に引いて、インストール中のものがなくなるまで待ってください。",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "一部のファイルがありません。インストールが途中で中断された可能性があります。次の手順で修復できます。"
+ },
+ "lt": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Yra %1 iš %2 failų. Kol šis skaičius didėja, automobilis dar diegia: tiesiog palaukite. Paskui Homebrew atsidarys pati.",
+  "Homebrew is not completely installed": "Homebrew įdiegta ne iki galo",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Palikite atmintinę įkištą, užrakinkite automobilį ir palaukite 10 minučių.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Kompiuteriu į USB atmintinę (FAT32) įrašykite tik šį failą: %1 arba naujesnės versijos failą. Jį rasite čia: %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Atidarykite Homebrew ir palaukite minutę. Jei šis puslapis vis dar rodomas, dar kartą užrakinkite automobilį 10 minučių, tada vėl ją atidarykite.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Nepašalinkite Homebrew: automobilis paskui gali nebepriimti tos pačios versijos.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Įkiškite atmintinę ir sutikite atnaujinti. Patraukite ekraną žemyn ir palaukite, kol niekas nebebus diegiama, net jei pranešimas viršuje dingo.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Trūksta kai kurių failų. Diegimas tikriausiai nutrūko nepasibaigęs. Kaip tai ištaisyti:"
+ },
+ "lv": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Faili ir vietā: %1 no %2. Kamēr šis skaitlis pieaug, auto vēl instalē: vienkārši uzgaidiet. Pēc tam Homebrew atvērsies pati.",
+  "Homebrew is not completely installed": "Homebrew nav instalēta pilnībā",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Atstājiet zibatmiņu pievienotu, aizslēdziet auto un uzgaidiet 10 minūtes.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Datorā iekopējiet USB zibatmiņā (FAT32) tikai šo failu: %1 vai jaunākas versijas failu. Tas ir atrodams adresē %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Atveriet Homebrew un uzgaidiet minūti. Ja šī lapa joprojām ir redzama, vēlreiz aizslēdziet auto uz 10 minūtēm un pēc tam atveriet Homebrew no jauna.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Lūdzu, neatinstalējiet Homebrew: pēc tam auto var atteikties instalēt to pašu versiju.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Pievienojiet zibatmiņu un piekrītiet atjauninājumam. Pavelciet ekrānu uz leju un gaidiet, līdz nekas vairs netiek instalēts, arī ja paziņojums augšpusē ir pazudis.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Trūkst dažu tās failu. Instalēšana, visticamāk, tika pārtraukta pirms beigām. Lai to izlabotu:"
+ },
+ "mk": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Присутни се %1 од %2 датотеки. Додека овој број расте, возилото сè уште инсталира: само почекајте. Потоа Homebrew ќе се отвори сам.",
+  "Homebrew is not completely installed": "Homebrew не е целосно инсталиран",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Оставете го стикот приклучен, заклучете го возилото и почекајте 10 минути.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "На компјутер ставете ја на USB-стик (FAT32) само оваа датотека: %1, или истата од понова верзија. Ќе ја најдете на %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Отворете го Homebrew и почекајте една минута. Ако оваа страница сè уште е тука, заклучете го возилото уште 10 минути, па повторно отворете го Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Ве молиме, не деинсталирајте го Homebrew: возилото потоа може да ја одбие истата верзија.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Приклучете го стикот и прифатете го ажурирањето. Повлечете го екранот надолу и почекајте додека веќе ништо не се инсталира, дури и ако пораката горе исчезнала.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Недостигаат некои од неговите датотеки. Инсталирањето веројатно било прекинато пред да заврши. За да го поправите тоа:"
+ },
+ "mt": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Fajls li hemm: %1 minn %2. Sakemm dan in-numru jkun qed jikber, il-karozza tkun għadha qed tinstalla: stenna u xejn aktar. Imbagħad Homebrew tinfetaħ waħedha.",
+  "Homebrew is not completely installed": "Homebrew mhix installata kompletament",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Ħalli l-istick imdaħħal, sakkar il-karozza u stenna 10 minuti.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Fuq kompjuter, poġġi dan il-fajl biss fuq stick USB (FAT32): %1, jew dak ta’ verżjoni aktar ġdida. Issibu fuq %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Iftaħ Homebrew u stenna minuta. Jekk din il-paġna tkun għadha hemm, erġa’ sakkar il-karozza għal 10 minuti, imbagħad erġa’ iftaħha.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Jekk jogħġbok tiddiżinstallax Homebrew: il-karozza wara tista’ tirrifjuta l-istess verżjoni.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Daħħal l-istick u aċċetta l-aġġornament. Iġbed l-iskrin ’l isfel u stenna sakemm ma jkun qed jiġi installat xejn aktar, anke jekk il-messaġġ ta’ fuq ikun sparixxa.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Xi wħud mill-fajls tagħha huma neqsin. L-installazzjoni x’aktarx ġiet interrotta qabel ma ntemmet. Biex tirranġaha:"
+ },
+ "nb": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 av %2 filer er på plass. Så lenge tallet øker, holder bilen fortsatt på å installere: Bare vent. Homebrew åpnes deretter av seg selv.",
+  "Homebrew is not completely installed": "Homebrew er ikke fullstendig installert",
+  "Leave the stick in, lock the car and wait 10 minutes.": "La pinnen stå i, lås bilen og vent i 10 minutter.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Legg bare denne filen på en USB-pinne (FAT32) på en datamaskin: %1, eller filen for en nyere versjon. Den finnes på %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Åpne Homebrew og vent i ett minutt. Hvis denne siden fortsatt vises, låser du bilen i 10 minutter til og åpner så Homebrew igjen.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Ikke avinstaller Homebrew: Bilen kan nekte å ta imot samme versjon etterpå.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Sett inn pinnen og godta oppdateringen. Dra skjermen ned og vent til ingenting installeres lenger, også om meldingen øverst er borte.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Noen av filene mangler. Installasjonen ble trolig avbrutt før den var ferdig. Slik retter du det:"
+ },
+ "nl": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 van %2 bestanden zijn aanwezig. Zolang dit aantal stijgt, is de auto nog aan het installeren: even wachten. Homebrew opent daarna vanzelf.",
+  "Homebrew is not completely installed": "Homebrew is niet volledig geïnstalleerd",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Laat de stick zitten, vergrendel de auto en wacht 10 minuten.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Zet op een computer alleen dit bestand op een USB-stick (FAT32): %1, of dat van een nieuwere versie. Je vindt het op %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Open Homebrew en wacht een minuut. Is deze pagina er nog steeds, vergrendel de auto dan nog eens 10 minuten en open Homebrew opnieuw.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Verwijder Homebrew niet: de auto kan dezelfde versie daarna weigeren.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Sluit de stick aan en accepteer de update. Trek het scherm omlaag en wacht tot er niets meer wordt geïnstalleerd, ook als de melding bovenaan verdwenen is.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Er ontbreken enkele bestanden. De installatie is waarschijnlijk voor het einde onderbroken. Zo los je het op:"
+ },
+ "pl": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Pliki na miejscu: %1 z %2. Dopóki ta liczba rośnie, samochód nadal instaluje: wystarczy poczekać. Homebrew otworzy się potem sam.",
+  "Homebrew is not completely installed": "Homebrew nie jest w pełni zainstalowany",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Nie wyjmuj pamięci USB, zamknij samochód i poczekaj 10 minut.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Na komputerze skopiuj na pamięć USB (FAT32) tylko ten plik: %1, albo plik nowszej wersji. Znajdziesz go pod adresem %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Otwórz Homebrew i poczekaj minutę. Jeśli nadal widzisz tę stronę, zamknij samochód jeszcze raz na 10 minut, a potem otwórz Homebrew ponownie.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Nie odinstalowuj Homebrew: samochód może potem nie przyjąć tej samej wersji.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Podłącz pamięć USB i zaakceptuj aktualizację. Przeciągnij ekran w dół i poczekaj, aż nic więcej nie będzie się instalować, nawet jeśli komunikat u góry zniknął.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Brakuje niektórych plików. Instalacja została prawdopodobnie przerwana przed końcem. Aby to naprawić:"
+ },
+ "pt": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Já estão presentes %1 de %2 ficheiros. Enquanto este número aumentar, o carro ainda está a instalar: basta aguardar. Depois, o Homebrew abre automaticamente.",
+  "Homebrew is not completely installed": "O Homebrew não está completamente instalado",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Deixe a pen inserida, tranque o carro e aguarde 10 minutos.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Num computador, coloque apenas este ficheiro numa pen USB (FAT32): %1, ou o de uma versão mais recente. Está em %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Abra o Homebrew e aguarde um minuto. Se esta página ainda aparecer, tranque o carro durante mais 10 minutos e volte a abri-lo.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Não desinstale o Homebrew: o carro pode recusar a mesma versão depois disso.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Insira a pen e aceite a atualização. Puxe o ecrã para baixo e aguarde até já não haver nada a ser instalado, mesmo que a mensagem no topo tenha desaparecido.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Faltam alguns dos seus ficheiros. A instalação foi provavelmente interrompida antes do fim. Para resolver:"
+ },
+ "ro": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Fișiere prezente: %1 din %2. Cât timp acest număr crește, mașina încă instalează: doar așteaptă. Apoi Homebrew se deschide singur.",
+  "Homebrew is not completely installed": "Homebrew nu este instalat complet",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Lasă stickul conectat, încuie mașina și așteaptă 10 minute.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Pe un computer, pune doar acest fișier pe un stick USB (FAT32): %1 sau pe cel al unei versiuni mai noi. Se găsește la %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Deschide Homebrew și așteaptă un minut. Dacă această pagină încă apare, încuie mașina pentru încă 10 minute, apoi deschide-l din nou.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Te rugăm să nu dezinstalezi Homebrew: este posibil ca mașina să refuze ulterior aceeași versiune.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Conectează stickul și acceptă actualizarea. Trage ecranul în jos și așteaptă până când nu se mai instalează nimic, chiar dacă mesajul de sus a dispărut.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Unele dintre fișierele sale lipsesc. Probabil instalarea a fost întreruptă înainte de final. Pentru a remedia:"
+ },
+ "ru": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Файлов на месте: %1 из %2. Пока это число растёт, установка ещё идёт: просто подождите. Затем Homebrew откроется сам.",
+  "Homebrew is not completely installed": "Homebrew установлен не полностью",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Не вынимая флешку, заприте машину и подождите 10 минут.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "На компьютере запишите на USB-флешку (FAT32) только этот файл: %1 или файл более новой версии. Он находится по адресу %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Откройте Homebrew и подождите минуту. Если эта страница всё ещё появляется, ещё раз заприте машину на 10 минут и снова откройте Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Не удаляйте Homebrew: после этого машина может не принять ту же версию.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Вставьте флешку и примите обновление. Потяните экран вниз и дождитесь, пока ничего больше не будет устанавливаться, даже если сообщение вверху уже исчезло.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Не хватает некоторых файлов. Скорее всего, установка прервалась до завершения. Как это исправить:"
+ },
+ "sk": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Prenesené súbory: %1 z %2. Kým toto číslo rastie, auto stále inštaluje: len počkajte. Homebrew sa potom otvorí sám.",
+  "Homebrew is not completely installed": "Homebrew nie je úplne nainštalovaný",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Nechajte USB kľúč pripojený, zamknite auto a počkajte 10 minút.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Na počítači nahrajte na USB kľúč (FAT32) iba tento súbor: %1, alebo súbor novšej verzie. Nájdete ho na %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Otvorte Homebrew a počkajte minútu. Ak je tu táto stránka stále, zamknite auto ešte raz na 10 minút a potom Homebrew znova otvorte.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Homebrew, prosím, neodinštalúvajte: auto by potom mohlo rovnakú verziu odmietnuť.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Pripojte USB kľúč a potvrďte aktualizáciu. Potiahnite zhora obrazovky nadol a počkajte, kým sa nebude nič inštalovať, aj keď správa hore už zmizla.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Niektoré jeho súbory chýbajú. Inštalácia bola pravdepodobne prerušená pred dokončením. Náprava:"
+ },
+ "sl": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Nameščenih datotek: %1 od %2. Dokler ta številka narašča, avtomobil še namešča: samo počakajte. Homebrew se nato odpre sam.",
+  "Homebrew is not completely installed": "Homebrew ni v celoti nameščen",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Ključ pustite priključen, zaklenite avtomobil in počakajte 10 minut.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "V računalniku na ključ USB (FAT32) shranite samo to datoteko: %1 ali datoteko novejše različice. Najdete jo na %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Odprite Homebrew in počakajte minuto. Če je ta stran še vedno tu, avtomobil znova zaklenite za 10 minut in nato Homebrew spet odprite.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Homebrewa ne odmestite: avtomobil bi lahko nato zavrnil isto različico.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Priključite ključ in sprejmite posodobitev. Povlecite zaslon navzdol in počakajte, da se nič več ne namešča, tudi če sporočilo na vrhu izgine.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Nekatere njegove datoteke manjkajo. Namestitev je bila verjetno prekinjena pred koncem. Kako to popravite:"
+ },
+ "sq": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Janë vendosur %1 nga %2 skedarë. Për sa kohë ky numër rritet, makina ende po instalon: thjesht prit. Më pas Homebrew hapet vetë.",
+  "Homebrew is not completely installed": "Homebrew nuk është instaluar plotësisht",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Lëre memorien USB brenda, kyçe makinën dhe prit 10 minuta.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Në një kompjuter, vendos vetëm këtë skedar në një memorie USB (FAT32): %1, ose atë të një versioni më të ri. Gjendet te %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Hap Homebrew dhe prit një minutë. Nëse kjo faqe është ende aty, kyçe makinën edhe një herë për 10 minuta, pastaj hap përsëri Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Të lutem mos e çinstalo Homebrew: makina mund ta refuzojë më pas të njëjtin version.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Fut memorien USB dhe prano përditësimin. Tërhiqe ekranin poshtë dhe prit derisa të mos instalohet më asgjë, edhe nëse mesazhi lart është zhdukur.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Mungojnë disa nga skedarët e tij. Instalimi me gjasë u ndërpre para se të mbaronte. Për ta rregulluar:"
+ },
+ "sr": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Присутно је %1 од %2 датотека. Док овај број расте, ауто још инсталира: само сачекајте. Homebrew ће се затим сам отворити.",
+  "Homebrew is not completely installed": "Homebrew није потпуно инсталиран",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Оставите стик прикључен, закључајте ауто и сачекајте 10 минута.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "На рачунару ставите на USB стик (FAT32) само ову датотеку: %1, или исту из новије верзије. Наћи ћете је на %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Отворите Homebrew и сачекајте један минут. Ако је ова страница још ту, закључајте ауто на још 10 минута, па поново отворите Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Немојте да деинсталирате Homebrew: ауто би после тога могао да одбије исту верзију.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Прикључите стик и прихватите ажурирање. Повуците екран надоле и сачекајте док се више ништа не инсталира, чак и ако је порука на врху нестала.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Неке од његових датотека недостају. Инсталирање је вероватно прекинуто пре краја. Да бисте то исправили:"
+ },
+ "sv": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%1 av %2 filer är på plats. Så länge antalet ökar håller bilen fortfarande på att installera: vänta bara. Homebrew öppnas sedan av sig självt.",
+  "Homebrew is not completely installed": "Homebrew är inte helt installerat",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Låt USB-minnet sitta i, lås bilen och vänta 10 minuter.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Lägg bara den här filen på ett USB-minne (FAT32) på en dator: %1, eller filen för en nyare version. Den finns på %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Öppna Homebrew och vänta en minut. Om den här sidan fortfarande visas, lås bilen i 10 minuter till och öppna Homebrew igen.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Avinstallera inte Homebrew: bilen kan vägra samma version efteråt.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Sätt i USB-minnet och godkänn uppdateringen. Dra ned skärmen och vänta tills inget längre installeras, även om meddelandet högst upp har försvunnit.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Några av filerna saknas. Installationen avbröts troligen innan den var klar. Så här rättar du till det:"
+ },
+ "tr": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%2 dosyadan %1 tanesi hazır. Bu sayı arttığı sürece araç yüklemeye devam ediyor: yalnızca bekleyin. Homebrew ardından kendiliğinden açılır.",
+  "Homebrew is not completely installed": "Homebrew tam olarak yüklenmedi",
+  "Leave the stick in, lock the car and wait 10 minutes.": "USB belleği takılı bırakın, aracı kilitleyin ve 10 dakika bekleyin.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "Bilgisayarda bir USB belleğe (FAT32) yalnızca şu dosyayı kopyalayın: %1 veya daha yeni bir sürümünkini. Dosyanın adresi: %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Homebrew'u açın ve bir dakika bekleyin. Bu sayfa hâlâ görünüyorsa aracı 10 dakika daha kilitli tutun, sonra yeniden açın.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Lütfen Homebrew'u kaldırmayın: araç daha sonra aynı sürümü reddedebilir.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "USB belleği takın ve güncellemeyi kabul edin. Ekranı aşağı çekin ve üstteki mesaj kaybolsa bile artık hiçbir şey yüklenmeyene kadar bekleyin.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Bazı dosyaları eksik. Yükleme büyük olasılıkla bitmeden kesildi. Düzeltmek için:"
+ },
+ "uk": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "Файлів на місці: %1 з %2. Поки це число зростає, авто ще виконує встановлення: просто зачекайте. Потім Homebrew відкриється автоматично.",
+  "Homebrew is not completely installed": "Homebrew встановлено не повністю",
+  "Leave the stick in, lock the car and wait 10 minutes.": "Не виймаючи накопичувача, замкніть авто й зачекайте 10 хвилин.",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "На комп’ютері запишіть на USB-накопичувач (FAT32) лише цей файл: %1, або файл новішої версії. Він тут: %2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "Відкрийте Homebrew і зачекайте хвилину. Якщо ця сторінка не зникла, ще раз замкніть авто на 10 хвилин, а потім знову відкрийте Homebrew.",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "Будь ласка, не видаляйте Homebrew: після цього авто може відмовитися встановлювати ту саму версію.",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "Під’єднайте накопичувач і підтвердьте оновлення. Проведіть по екрану згори вниз і зачекайте, доки все встановиться, навіть якщо повідомлення вгорі вже зникло.",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "Бракує деяких його файлів. Імовірно, встановлення було перервано до завершення. Щоб це виправити:"
+ },
+ "zh-Hans": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "已有 %1 个文件，共 %2 个。只要这个数字还在增加，车机就仍在安装：请耐心等待。完成后 Homebrew 会自动打开。",
+  "Homebrew is not completely installed": "Homebrew 未完整安装",
+  "Leave the stick in, lock the car and wait 10 minutes.": "不要拔出 U 盘，锁车并等待 10 分钟。",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "在电脑上，只将此文件放入 U 盘（FAT32）：%1，或更新版本的同类文件。下载地址：%2",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "打开 Homebrew 并等待一分钟。如果仍显示此页面，请再次锁车 10 分钟，然后重新打开。",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "请不要卸载 Homebrew：卸载后，车辆可能会拒绝安装同一版本。",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "插入 U 盘并接受更新。下拉屏幕查看，等到没有任何内容正在安装为止，即使顶部的提示已经消失。",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "缺少部分文件，安装可能在完成前被中断。请按以下步骤修复："
+ },
+ "zh-Hant": {
+  "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "目前已有 %1 個檔案，共 %2 個。若檔案數量持續增加，表示車機仍在安裝，請稍候。安裝完成後，Homebrew 會自動開啟。",
+  "Homebrew is not completely installed": "Homebrew 尚未安裝完成",
+  "Leave the stick in, lock the car and wait 10 minutes.": "請勿拔出隨身碟。鎖車後等待 10 分鐘。",
+  "On a computer, put only this file on a USB stick (FAT32): %1, or that of a newer version. It is at %2": "請用電腦從 %2 下載 %1 或較新版本的更新檔。USB 隨身碟（FAT32）中只能放這一個檔案。",
+  "Open Homebrew and wait a minute. If this page is still there, lock the car for 10 minutes once more, then open it again.": "開啟 Homebrew，等待 1 分鐘。若仍顯示此頁面，請再次鎖車，等 10 分鐘後再開啟 Homebrew。",
+  "Please do not uninstall Homebrew: the car may refuse the same version afterwards.": "請勿解除安裝 Homebrew，否則車機可能不允許重新安裝相同版本。",
+  "Put the stick in and accept the update. Pull the screen down and wait until nothing is installing any more, also if the message at the top is gone.": "將隨身碟插入車機並同意更新。從螢幕頂端向下滑，查看安裝進度。即使頂端的訊息已消失，也要等到所有安裝作業都完成。",
+  "Some of its files are missing. The installation was probably interrupted before its end. To put it right:": "缺少部分檔案，可能是安裝過程中斷所致。請依下列步驟修復："
+ }
+}

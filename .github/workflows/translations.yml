@@ -1,5 +1,6 @@
-# What the language files (qml/lang) lack is kept in one issue: opened or brought up to date at each push to main, and closed
+# What the language files lack is kept in one issue: opened or brought up to date at each push to main, and closed
 # when nothing is missing. See docs/translating.md. In a fork it only runs when it is started by hand.
+# The files are in aaayd/SPAppstore_DataProvider: after a change there, start this by hand.
 name: Translations
 
 on:
@@ -23,7 +24,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Get the languages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aaayd/SPAppstore_DataProvider
+          path: SPAppstore_DataProvider
+          persist-credentials: false
       - run: python3 tools/translations.py --issue "$RUNNER_TEMP/issue.md"
+        env:
+          SPAPPSTORE_DATA: ${{ github.workspace }}/SPAppstore_DataProvider
       - name: Open, change or close the issue
         env:
           GH_TOKEN: ${{ github.token }}
