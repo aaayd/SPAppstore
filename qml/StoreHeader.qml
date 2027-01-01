@@ -1,11 +1,11 @@
-// SPAppstore - the bar along the top: the logo, room for the switch between the sections (StoreTabs.qml), the gear that opens SettingsPage, the "i" that opens InfoDialog, and the warning sign.
+// SPAppstore - the bar along the top: the logo, room for the switch between the sections (StoreTabs.qml), the warning sign, the gear that opens SettingsPage, and the globe that opens LanguageDialog. The "i" is in the settings.
 import QtQuick 2.0
 
 Rectangle {
     id: header
     property var store                            // Store.qml: the state, and what can be asked of it
     property real u: store.u
-    signal infoAsked(var button)
+    signal languageAsked(var button)
     signal settingsAsked(var button)
     signal warningsAsked(var sign)
 
@@ -30,7 +30,7 @@ Rectangle {
         id: gear
         u: store.u
         visible: !store.compact
-        anchors.right: icon.left; anchors.rightMargin: 10 * u; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: icon.visible ? icon.left : parent.right; anchors.rightMargin: (icon.visible ? 10 : 20) * u; anchors.verticalCenter: parent.verticalCenter
         onClicked: header.settingsAsked(gear)
     }
     WarningButton {
@@ -40,11 +40,11 @@ Rectangle {
         anchors.right: gear.left; anchors.rightMargin: 10 * u; anchors.verticalCenter: parent.verticalCenter
         onClicked: header.warningsAsked(sign)
     }
-    InfoButton {
+    LanguageButton {                              // only where there is a choice: as the line "Language" of the settings
         id: icon
         u: store.u
-        visible: !store.compact
+        visible: !store.compact && !!store.st && !!store.st.languages && (store.st.languages.length > 0 || (!!store.packs && store.packs.can))
         anchors.right: parent.right; anchors.rightMargin: 20 * u; anchors.verticalCenter: parent.verticalCenter
-        onClicked: header.infoAsked(icon)
+        onClicked: header.languageAsked(icon)
     }
 }

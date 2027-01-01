@@ -259,7 +259,7 @@ def mood_checks():
     check("what is written in them can be read", not bad, bad)
     pale = re.findall(r'"([\w-]+)"', re.search(r"^var pale = \[(.*?)\]", text, re.M).group(1))
     lacking = [f for f in ["icon-%s-mood.png" % p for p in pale] + ["icon-%s-%s.png" % (p, n) for p in ("ring", "turning") for n in rows] if not os.path.isfile(os.path.join(here, f))]
-    check("and has its icons", len(pale) == 12 and not lacking, lacking)
+    check("and has its icons", len(pale) == 13 and not lacking, lacking)
 
 
 def main():
@@ -441,9 +441,18 @@ def main():
         return out
 
     def tap_item(name):
+        if name == "settingsIcon" and named("settingsPage") is not None:      # they are open: where the gear is, they have the "i" when the header has no globe
+            return
         i = named(name)
         QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, i.mapToScene(QPointF(i.width() / 2, i.height() / 2)).toPoint())
         wait(0.3)
+
+    def tap_info():
+        """the "i" is at the top right of the settings: they are opened for it, and put away below the box, so that what follows begins at the lists"""
+        tap_item("settingsIcon")
+        tap_item("infoIcon")
+        QMetaObject.invokeMethod(named("settingsPage"), "close")
+        wait(0.5)
 
     def labels(item):
         out = [item.property("label")] if item.property("label") else []
@@ -1559,10 +1568,21 @@ def main():
     # ---- the info page, the logs, the keyboard, swiping, pictures
     def info_checks():
         check("the header shows no details by itself", not [t for t in texts(plane) if "3.2" in t or "MB" in t], texts(plane))
-        icon = named("infoIcon")
-        p = icon.mapToScene(QPointF(icon.width() / 2, icon.height() / 2))
-        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
-        wait(0.3)
+        check("nor an i: that is in the settings", named("infoIcon") is None and named("settingsIcon") is not None)
+        tap_item("settingsIcon")
+        icon, gear = named("infoIcon"), named("settingsPage")
+        at = icon.mapToScene(QPointF(icon.width(), 0))
+        check("the settings have it at their top right", gear.width() - 40 < at.x() <= gear.width() - 8 and at.y() < 40, (at.x(), at.y(), gear.width()))
+        tap_item("infoIcon")
+        seen = texts(plane)
+        check("it opens what is known about the unit", "About this unit" in seen, seen)
+        picture("info-over-settings")
+        QMetaObject.invokeMethod(named("infoPage"), "close")
+        wait(0.5)
+        check("and the settings are still there after it", named("infoPage") is None and named("settingsPage") is not None and "Settings" in texts(plane), texts(plane))
+        QMetaObject.invokeMethod(named("settingsPage"), "close")
+        wait(0.5)
+        tap_info()
         seen = texts(plane)
         check("the info icon shows the IHU, the board, the version and the free storage", {"3.2", "revision 5, structure 0x00010000", "1", "1 MB"} <= set(seen) and
               not any("Override" in x or "Updates from" in x for x in seen), seen)
@@ -1703,6 +1723,8 @@ def main():
         sign, panel = named("warningIcon"), lambda: named("warningPanel")
         check("when the test did not get through, there is a warning sign, and nothing over the lists", sign is not None and sign.property("fresh") and not any("did not get through" in x for x in texts(plane)), texts(plane))
         for icon, page in (("settingsIcon", "settingsPage"), ("infoIcon", "infoPage")):
+            if icon == "infoIcon":
+                tap_item("settingsIcon")
             i = named(icon)
             at = i.mapToScene(QPointF(i.width() / 2, i.height() / 2)).toPoint()
             QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, at)
@@ -1715,6 +1737,8 @@ def main():
             QMetaObject.invokeMethod(named(page), "close")
             wait(0.5)
             check(page + " goes back into it, also when closed twice", 0 < half < 1 and named(page) is None, half)
+        QMetaObject.invokeMethod(named("settingsPage"), "close")
+        wait(0.5)
         gear = named("settingsIcon")
         check("beside the gear, at its height", 0 < gear.mapToScene(QPointF(0, 0)).x() - sign.mapToScene(QPointF(sign.width(), 0)).x() < 40 and abs(gear.mapToScene(QPointF(0, 0)).y() - sign.mapToScene(QPointF(0, 0)).y()) < 2)
         tap_item("warningIcon")
@@ -1857,10 +1881,7 @@ def main():
 
         # ---- the buttons
         def info():
-            i = named("infoIcon")
-            p = i.mapToScene(QPointF(i.width() / 2, i.height() / 2))
-            QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
-            wait(0.3)
+            tap_info()
 
         diag = [c for c in store.childItems() if c.property("found") is not None and c.property("finding") is None][0]
         info()
@@ -2443,8 +2464,9 @@ def main():
         places = {}
         for b in ("Apps", "Manage installed apps", "Repositories", "Full screen"):
             places[b] = button(b)[1].y()
-        i = named("infoIcon")
-        places["info"] = i.mapToScene(QPointF(0, 0)).y()
+        i = named("languageIcon")
+        if i is not None:
+            places["language"] = i.mapToScene(QPointF(0, 0)).y()
         places["settings"] = named("settingsIcon").mapToScene(QPointF(0, 0)).y()
         check("home screen: everything to tap is below the unit's banner", all(499 < y < 896 for y in places.values()), places)
         t = named("bannerTitle")
@@ -2486,8 +2508,7 @@ def main():
                 check("home screen: a repository's buttons can be reached", store.property("tab") == "repos" and 499 < p < button("Full screen")[1].y() - 40, p)
         p = button("Install")[1].y()
         check("home screen: an app's button can be reached", store.property("tab") == "apps" and 499 < p < button("Full screen")[1].y() - 40, p)
-        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(int(i.mapToScene(QPointF(i.width() / 2, 0)).x()), int(i.mapToScene(QPointF(0, i.height() / 2)).y())))
-        wait(0.3)
+        tap_info()
         p = button("Close")[1].y()
         check("home screen: the info page fits", 499 < p < 880 and "About this unit" in texts(plane), p)
         picture("small-info")
@@ -2515,7 +2536,7 @@ def main():
         tap("Close")
         svc["can"] = "3.2"
         wait(2)
-        tap_item("infoIcon")
+        tap_info()
         tap("Logs")
         picture("small-logs")
         p = button("Save to USB")[1].y()
@@ -2918,13 +2939,13 @@ def main():
         tap("Close")
 
         # ---- once more, with another version
-        tap_item("infoIcon")
+        tap_info()
         check("the info page has no button for it while this version has sent it", not there("Share car metrics again"))
         tap("Close")
         svc["telemetry"].update(again=True, on=False)
         wait(2)
         check("another version does not ask by itself", page() is None)
-        tap_item("infoIcon")
+        tap_info()
         check("but the info page has a button", there("Share car metrics again"))
         picture("share-info")
         n = len(svc["posts"])
@@ -2933,7 +2954,7 @@ def main():
         picture("share-again")
         tap("Cancel")
         check("Cancel changes nothing", page() is None and not [p for p in svc["posts"][n:] if p != "/api/telemetry/look"], svc["posts"][n:])
-        tap_item("infoIcon")
+        tap_info()
         tap("Share car metrics again")
         tap("Share")
         wait(1)
@@ -2943,7 +2964,7 @@ def main():
             svc["share-state"] = state
             svc["telemetry"].update(again=True, state="sent")
             wait(2)
-            tap_item("infoIcon")
+            tap_info()
             tap("Share car metrics again")
             tap("Share")
             wait(6 if state == "waiting" else 2.5)
@@ -2962,7 +2983,7 @@ def main():
             plane.setProperty(k, v)
         svc["telemetry"].update(before=True, again=True)
         wait(2)
-        tap_item("infoIcon")
+        tap_info()
         check("home screen: the info page fits with the button", inside(499, 880, "Share car metrics again", "Logs", "Close"))
         picture("small-share-info")
         tap("Close")
@@ -3048,6 +3069,15 @@ def main():
         tap_item("settingsIcon")
         picture("lithuanian-settings")
         tap("Close")
+        globe, gear = named("languageIcon"), named("settingsIcon")
+        check("the header has a globe at its right end, beside the gear", globe is not None and 0 < globe.mapToScene(QPointF(0, 0)).x() - gear.mapToScene(QPointF(gear.width(), 0)).x() < 40 and
+              abs(globe.mapToScene(QPointF(0, 0)).y() - gear.mapToScene(QPointF(0, 0)).y()) < 2)
+        tap_item("languageIcon")
+        check("which opens the choice of the language, with no word to read on the way", named("languagePage") is not None and "English" in texts(plane), texts(plane))
+        picture("language-from-header")
+        QMetaObject.invokeMethod(named("languagePage"), "close")
+        wait(0.5)
+        check("and it can be put away", named("languagePage") is None)
         svc["languages"] = svc["languages"] + [{"id": "nb", "name": "Norsk"}, {"id": "ro", "name": "Rom\u00e2n\u0103"}, {"id": "sl", "name": "Sloven\u0161\u010dina"}]
         for says in ("no_NO", "nn_NO", "nb_NO"):
             store.setProperty("spoken", [says])
@@ -3299,12 +3329,12 @@ def main():
         look("question")
         tap("Cancel")
         tap("Close")
-        tap_item("infoIcon")
+        tap_info()
         look("info")
         tap("Share car metrics again")
         look("share")
         tap("Cancel")
-        tap_item("infoIcon")
+        tap_info()
         tap("Logs")
         look("logs")
         tap("Close")

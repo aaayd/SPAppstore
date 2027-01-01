@@ -849,7 +849,7 @@ Rectangle {
     }
 
     // not in the place on the home screen: the unit's own banner has the name there, and every line counts
-    StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onInfoAsked: info.open(button); onSettingsAsked: settings.open(button); onWarningsAsked: root.showWarnings(sign) }
+    StoreHeader { id: header; store: root; visible: !root.widget || root.compact; width: parent.width; onLanguageAsked: languages.open(); onSettingsAsked: settings.open(button); onWarningsAsked: root.showWarnings(sign) }
 
     Item {
         id: page
@@ -926,7 +926,7 @@ Rectangle {
 
 
     // ---- over everything else; the settings first: what is asked from there comes over them ----
-    SettingsPage { id: settings; anchors.fill: parent; store: root; onChannelAsked: branchChoice.open(root.ownBranches()); onLogDaysAsked: logDays.open(); onLanguageAsked: languages.open(); onReportAsked: share.look() }
+    SettingsPage { id: settings; anchors.fill: parent; store: root; onChannelAsked: branchChoice.open(root.ownBranches()); onLogDaysAsked: logDays.open(); onLanguageAsked: languages.open(); onInfoAsked: info.open(button); onReportAsked: share.look() }
     WarningPanel { id: warningPanel; anchors.fill: parent; store: root }
     AppPage {
         id: appPage

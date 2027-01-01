@@ -1,4 +1,4 @@
-// SPAppstore - the gear that opens SettingsPage: round, as the "i" (InfoButton.qml) and the warning sign beside it. It turns under the finger.
+// SPAppstore - the gear that opens SettingsPage: round, as the globe (LanguageButton.qml) and the warning sign beside it. It turns under the finger.
 import QtQuick 2.0
 
 Rectangle {

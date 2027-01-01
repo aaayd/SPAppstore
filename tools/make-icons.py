@@ -71,7 +71,7 @@ def logo():
     return pic
 
 
-PALE = ("apps", "check", "info", "install", "more", "repos", "settings", "tick", "versions", "view-list", "view-names", "view-pictures")      # as in qml/Material.js
+PALE = ("apps", "check", "info", "install", "language", "more", "repos", "settings", "tick", "versions", "view-list", "view-names", "view-pictures")      # as in qml/Material.js
 
 
 def button_icons():
@@ -132,8 +132,15 @@ def button_icons():
     d.line([pt(12, 11.4), pt(12, 18.4)], fill=255, width=round(2.8 * k))
     for y in (11.4, 18.4):
         d.ellipse([pt(10.6, y - 1.4), pt(13.4, y + 1.4)], fill=255)
+    language, d = canvas()                                 # a globe: the language of the screen
+    def ring(x0, y0, x1, y1, wide=1.9):
+        d.ellipse([pt(x0, y0), pt(x1, y1)], outline=255, width=round(wide * k))
+    ring(2.9, 2.9, 21.1, 21.1, 2.1)
+    ring(8.1, 2.9, 15.9, 21.1)                             # the meridians
+    for y in (8.9, 15.1):                                  # two parallels
+        d.line([pt(4.4, y), pt(19.6, y)], fill=255, width=round(1.9 * k))
     tick = check                                           # the same, on a filter that is on
-    inks = {"go": (142, 145, 143, 0), "here": (10, 56, 24, 0), "tick": (215, 227, 248, 0), "check": (6, 46, 111, 0), "settings": (215, 227, 248, 0), "info": (215, 227, 248, 0), "branch": (196, 199, 197, 0), "down": (196, 199, 197, 0), "back": (227, 227, 227, 0)}         # onTonal, onPrimary text and text2 of qml/Material.js; the others are white
+    inks = {"go": (142, 145, 143, 0), "here": (10, 56, 24, 0), "tick": (215, 227, 248, 0), "check": (6, 46, 111, 0), "settings": (215, 227, 248, 0), "info": (215, 227, 248, 0), "language": (215, 227, 248, 0), "branch": (196, 199, 197, 0), "down": (196, 199, 197, 0), "back": (227, 227, 227, 0)}         # onTonal, onPrimary text and text2 of qml/Material.js; the others are white
     branch, d = canvas()                                   # a line with three dots, one of them beside it
     d.line([pt(7, 6), pt(7, 18)], fill=255, width=round(2 * k))
     d.line([pt(17, 8), pt(17, 10), pt(15, 12.6), pt(7, 13.6)], fill=255, width=round(2 * k), joint="curve")
@@ -216,7 +223,7 @@ def button_icons():
     inks.update({"view-" + name: (215, 227, 248, 0) for name in ("list", "names", "pictures")})
     inks.update({name: text3 for name in ("install-off", "update-off", "done", "blocked", "waiting")})
     for name, pic in (("install", install), ("install-off", install), ("update", update), ("update-off", update), ("done", check), ("blocked", blocked),
-                      ("waiting", waiting), ("versions", versions), ("branch", branch), ("back", back), ("down", down), ("settings", gear), ("info", info), ("check", check), ("here", check), ("go", go), ("tick", tick), ("search", search), ("clear", clear), ("refresh", refresh), ("edit", edit), ("remove", remove), ("warning", warning), ("manage", manage), ("more", more), ("apps", apps), ("repos", repos), ("view-list", view_list), ("view-names", view_names), ("view-pictures", view_pictures)):
+                      ("waiting", waiting), ("versions", versions), ("branch", branch), ("back", back), ("down", down), ("settings", gear), ("info", info), ("language", language), ("check", check), ("here", check), ("go", go), ("tick", tick), ("search", search), ("clear", clear), ("refresh", refresh), ("edit", edit), ("remove", remove), ("warning", warning), ("manage", manage), ("more", more), ("apps", apps), ("repos", repos), ("view-list", view_list), ("view-names", view_names), ("view-pictures", view_pictures)):
         out = Image.new("RGBA", (96, 96), inks.get(name, (255, 255, 255, 0)))
         out.putalpha(pic.resize((96, 96), Image.LANCZOS))
         out.save(os.path.join(APP, "qml", "icon-%s.png" % name), optimize=True)

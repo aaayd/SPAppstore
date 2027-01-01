@@ -1,4 +1,4 @@
-// SPAppstore - what the Store found out about this unit: opened with the "i" in the header.
+// SPAppstore - what the Store found out about this unit: opened with the "i" at the top right of the settings.
 import QtQuick 2.0
 
 Rectangle {

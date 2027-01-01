@@ -104,7 +104,7 @@ download is discarded and the Store keeps running as it was.
 ## Going back to an older version
 
 The update source can list older versions of the Store ([repositories.md](repositories.md#older-versions)). They are on
-the info page (the "i"), under **Versions**. The steps are those of an update, with two differences: the package must
+the info page (the "i" at the top right of the settings), under **Versions**. The steps are those of an update, with two differences: the package must
 be exactly the version that was chosen, and a file `data\update\older` tells the service and the view that the staged
 files may be older than themselves. Without that file an older leftover download is thrown away.
 

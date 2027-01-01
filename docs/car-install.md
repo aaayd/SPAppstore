@@ -155,7 +155,7 @@ tried in a car with these files). Each release page names the letters of its Hom
 
 When it was uninstalled by mistake, or does not open any more. This goes by the reports of owners ([#31](https://github.com/aaayd/SPAppstore/issues/31)).
 
-1. If it still opens: the "i", **Versions**, goes back to the version before. If only its screen fails, open it three times and leave it open
+1. If it still opens: the gear, the "i" at the top right of the settings, **Versions**, goes back to the version before. If only its screen fails, open it three times and leave it open
    for two minutes each time ([updating.md](updating.md#when-the-new-version-does-not-work)).
 2. Otherwise take the full file, `Homebrew_v<version>.vbf`, of a **newer** version than the last one you put in from a stick. The car
    refuses that very one, also after Homebrew was uninstalled. Up to 1.7.0 and in some betas after it, the car also refuses the full file after the `_update.vbf` of the same version. If there is no newer release yet, take that of a newer beta from the
@@ -334,7 +334,7 @@ The app writes two logs and copies them to the USB stick on start (into the
 stick's root as `SPAppstore-store.log` and `SPAppstore-view.log`, and also under
 any `\UH*` folder it finds). To see what a unit did:
 
-With the app running there is a button for it (since 0.1.12): the "i", **Logs**, **Save to USB**. Each time goes
+With the app running there is a button for it (since 0.1.12): the gear, the "i" at the top right of the settings, **Logs**, **Save to USB**. Each time goes
 into a new folder on the stick, `SPAppstore-logs\0001` and so on. When it says that you can take the stick out, nothing more is
 written to it until one is plugged in again or Homebrew is opened anew. When the screen does not come up:
 

@@ -24,4 +24,4 @@ var moods = {                   // in the order of the names
 }
 
 // the icons that have another picture with a mood light
-var pale = ["apps", "check", "info", "install", "more", "repos", "settings", "tick", "versions", "view-list", "view-names", "view-pictures"]
+var pale = ["apps", "check", "info", "install", "language", "more", "repos", "settings", "tick", "versions", "view-list", "view-names", "view-pictures"]

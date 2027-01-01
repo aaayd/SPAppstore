@@ -1,4 +1,4 @@
-// SPAppstore - the "i" that opens InfoDialog: round, as the gear beside it (SettingsButton.qml).
+// SPAppstore - the "i" that opens InfoDialog: round, as the gear in the header (SettingsButton.qml). It is at the top right of SettingsPage.
 import QtQuick 2.0
 
 Rectangle {

@@ -1,4 +1,5 @@
 // SPAppstore - what the user can choose, as a page of its own: opened with the gear in the header. The service keeps all of it.
+// At its top right the "i": what the Store found out about the unit (InfoDialog.qml).
 // Questions and lists that a line opens come over the page, and it is still there after them.
 import QtQuick 2.0
 
@@ -22,6 +23,7 @@ Rectangle {
     signal channelAsked()
     signal logDaysAsked()
     signal languageAsked()
+    signal infoAsked(var button)
     signal reportAsked()
     function open(button) { before = store.notice; flick.contentY = 0; way.open(button) }
     function close() { way.close() }
@@ -64,6 +66,12 @@ Rectangle {
                     x: 12 * u; anchors.verticalCenter: parent.verticalCenter; width: 72 * u; height: 72 * u; kind: "icon"
                     icon: "icon-back.png"; label: "Close"
                     onClicked: settings.close()
+                }
+                InfoButton {                      // about this unit, its logs and versions (InfoDialog.qml)
+                    id: unitInfo
+                    u: settings.u
+                    anchors.right: parent.right; anchors.rightMargin: 20 * u; anchors.verticalCenter: parent.verticalCenter
+                    onClicked: settings.infoAsked(unitInfo)
                 }
                 Text { x: gear.x + gear.width + 14 * u; anchors.verticalCenter: parent.verticalCenter; text: tr("Settings"); color: paint.text; font.pixelSize: (store.widget ? 32 : 38) * u }
             }
