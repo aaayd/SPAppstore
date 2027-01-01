@@ -411,7 +411,7 @@ def find_first(p, t):
 def find_next(p, t):
     fd = FindData()
     if not k32.FindNextFileW(p.unit.objects[p.arg(0)][1], ctypes.byref(fd)):
-        return fail(t, 18)
+        return fail(t, last_error())
     found(p, p.arg(1), fd)
     return 1
 

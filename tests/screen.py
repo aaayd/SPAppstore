@@ -3014,6 +3014,15 @@ def main():
         store.setProperty("spoken", ["xx_XX"])
         wait(2)
         check("automatic: English if there is no file for what the unit speaks", is_in("Apps", "Repositories", "Manage"), texts(plane))
+        # A reconnect repeats the first answer, including the screen's choice for an offline update.
+        for locales, query in ((["ko_KR"], "?language=en"), ([], ""), (["C"], ""), (["und"], ""),
+                               (["ko_KR", "zh_TW"], "?language=zh-Hant")):
+            before = len(svc["posts"])
+            store.setProperty("spoken", locales)
+            store.setProperty("online", False)
+            wait(2)
+            shown = [p for p in svc["posts"][before:] if p.startswith("/api/shown")]
+            check("automatic: what the screen reports for " + str(locales), shown == ["/api/shown" + query], shown)
         for says, words in (("sv_SE", ("Appar", "Källor", "Hantera")), ("nl_NL", ("Apps", "Bronnen", "Beheren")),
                             ("fr_BE", ("Applis", "Dépôts", "Gérer")), ("tr_TR", ("Uygulamalar", "Depolar", "Yönet")), ("es_ES", ("Apps", "Repositorios", "Gestionar"))):
             store.setProperty("spoken", [says])

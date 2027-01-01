@@ -180,8 +180,11 @@ Rectangle {
         if (first) {
             // Automatic: after an update the service needs to know which of the old files to keep.
             var used = s.language === "" ? chosen(s) : ""
-            // English may just be a fallback if the locale or its file could not be read.
-            if (used === "en" && !Words.pick(spoken.slice(0, 1), ["en"])) used = ""
+            // With a known locale but no matching file, English is the answer too.
+            // If Qt gave us no language (e.g. C or und), leave the decision for a later start.
+            if (used === "en" && !spoken.some(function (name) {
+                return /^(?!und(?:[-_]|$))[a-z]{2,3}([-_][a-z0-9]{1,8})*$/i.test(name)
+            })) used = ""
             var query = used ? "?language=" + encodeURIComponent(used) : ""
             request("POST", "/api/shown" + query, function (r) {})
         }

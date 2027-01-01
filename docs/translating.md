@@ -31,7 +31,9 @@ its SHA-256, and Homebrew does not keep a file that is not the one listed.
 
 Through 1.7.66-test Homebrew included language files in `app\qml\lang`, and an update leaves those files there.
 Homebrew keeps the language you chose. With **Automatic** it waits for the screen to tell it which one the unit uses,
-even if the service restarts before you open Homebrew. At the next start it checks that the language named in
+even if the service restarts before you open Homebrew. If the unit reports a language and none of the files match,
+the screen reports English. If the unit reports no language or the old files could not all be read, Homebrew
+keeps them and tries again at a later start. At the next start it checks that the language named in
 `data\languages-old` is available without the old folder before removing that folder. The choice stays **Automatic**.
 On a direct update from 1.7, Homebrew can keep `zh-CN.json` as `zh-Hans.json` if the newer file is missing.
 

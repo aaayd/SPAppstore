@@ -84,24 +84,32 @@ int pl_rename(const char *from, const char *to)
   return MoveFileW(a, b) ? 0 : -1;
 }
 
-int pl_list(const char *dir, pl_list_fn fn, void *ctx)
+static int list(const char *dir, pl_list_fn fn, void *ctx, int strict)
 {
   char pat[400], name[780];
   wchar_t w[MAX_PATH * 2];
   WIN32_FIND_DATAW fd;
   HANDLE h;
+  int rc = 0;
   st_fmt(pat, sizeof pat, "%s\\*", dir);
   if (!wpath(pat, w, MAX_PATH * 2)) return -1;
   h = FindFirstFileW(w, &fd);
   if (h == INVALID_HANDLE_VALUE) return -1;
   do {
     if (fd.cFileName[0] == L'.' && (!fd.cFileName[1] || (fd.cFileName[1] == L'.' && !fd.cFileName[2]))) continue;
-    if (WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, sizeof name, 0, 0) <= 0) continue;
+    if (WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, sizeof name, 0, 0) <= 0) {
+      if (strict) rc = -1;
+      continue;
+    }
     fn(ctx, name, (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
   } while (FindNextFileW(h, &fd));
+  if (strict && GetLastError() != 18) rc = -1;         /* ERROR_NO_MORE_FILES */
   FindClose(h);
-  return 0;
+  return rc;
 }
+
+int pl_list(const char *dir, pl_list_fn fn, void *ctx) { return list(dir, fn, ctx, 0); }
+int pl_list_complete(const char *dir, pl_list_fn fn, void *ctx) { return list(dir, fn, ctx, 1); }
 
 int pl_written(const char *path, u32 *days, u32 *seconds)
 {

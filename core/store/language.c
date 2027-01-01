@@ -36,6 +36,7 @@ static lang g_lang[MOST];
 static u32 g_n;
 static char g_id[12];
 static int g_old;                                     /* waiting to learn which of the old files the screen needs */
+static int g_old_incomplete;                          /* a missing entry may have changed the screen's automatic choice */
 static char g_base[300];                               /* the provider's address, up to its last slash; "": there is none */
 static struct { int running, look, choose, first; char id[12]; } g_todo;      /* what the thread is to do next */
 static struct { int looking, read; u32 at; char getting[12], failed[12], error[200], list_error[200]; u32 done, total; int waiting; } g_now;      /* done of total bytes: of the one that is being got */
@@ -89,18 +90,24 @@ static void look_one(void *ctx, const char *file, int isdir)
   st_copy(id, n - 4, file);
   if (here == OLD && st_eq(id, WAS_HANS)) st_copy(id, sizeof id, "zh-Hans");
   if (!id_ok(id) || st_eq(id, "en") || find(id) >= 0) return;
-  if (g_n == MOST) { pl_log("languages: there are more than %u", MOST); return; }
+  if (g_n == MOST) {
+    if (here == OLD) g_old_incomplete = 1;
+    pl_log("languages: there are more than %u", MOST);
+    return;
+  }
   lang_path(path, sizeof path, id, here);
   t = pl_read_all(path, &size, FILE_MAX);
-  if (!t) { pl_log("languages: %s cannot be read, or is too large", path); return; }
-  if (sound(t, size, name, sizeof name)) {
+  if (!t || !sound(t, size, name, sizeof name)) {
+    if (here == OLD) g_old_incomplete = 1;
+    pl_log(t ? "languages: %s is no language file" : "languages: %s cannot be read, or is too large", path);
+  } else {
     l = &g_lang[g_n++];
     memset(l, 0, sizeof *l);
     st_copy(l->id, sizeof l->id, id);
     st_copy(l->name, sizeof l->name, name);
     l->here = (u8)here;
     if (here == LOADED) sha256_hex_file(path, l->has);
-  } else pl_log("languages: %s is no language file", path);
+  }
   pl_free(t);
 }
 
@@ -207,7 +214,7 @@ static void keep_old_language(const char *id)
 void language_shown(const char *id)
 {
   pl_lock();
-  if (!g_id[0] && !g_st.restart_needed) keep_old_language(id);  /* an older screen may still be running */
+  if (!g_id[0] && !g_st.restart_needed && !g_old_incomplete) keep_old_language(id);
   pl_unlock();
 }
 
@@ -231,13 +238,15 @@ void language_load(void)
   st_fmt(old, sizeof old, "%s\\qml\\lang", g_st.app_dir);
   data_path(path, sizeof path, "languages-old");
   g_old = 0;
+  g_old_incomplete = 0;
   if (pl_isdir(old)) {
     /* A service start, or the "1" left by an older beta, says nothing about which file was saved. */
     saved = pl_read_all(path, &n, sizeof g_id - 1);
     if (saved && st_len(saved) == n && (automatic || (choice && st_eq(choice, saved))) && (st_eq(saved, "en") || find(saved) >= 0)) {
       pl_log("languages: the files of an older Homebrew are deleted%s", pl_rmtree(old) ? ", but not all of them" : "");
     } else {
-      here = OLD; pl_list(old, look_one, &here);
+      here = OLD;
+      if (pl_list_complete(old, look_one, &here)) g_old_incomplete = 1;
       g_old = 1;
     }
     pl_free(saved);

@@ -224,6 +224,18 @@ def run(certs):
         end()
         now, here = begin()
         check("language: Automatic can still find the unit's language", now == "" and here == both, here)
+        end()
+        # English is also the fallback when an old file temporarily cannot be read.
+        swedish = os.path.join(old, "sv.json")
+        open(swedish, "w").write("{")
+        now, here = begin()
+        post("/api/shown?language=en")
+        check("language: an incomplete list cannot confirm the English fallback",
+              now == "" and "sv" not in here and not os.path.exists(marker), here)
+        end()
+        json.dump({"name": "sv", "words": {}}, open(swedish, "w"))
+        now, here = begin()
+        check("language: a later start can read the missing language again", now == "" and here == both, here)
         post("/api/shown?language=en")
         end()
         now, here = begin()
