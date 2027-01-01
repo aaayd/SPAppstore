@@ -8,7 +8,7 @@ update and remove apps, update the Store. Apps are only unpacked, not run:
 they are programs for the head unit.
 
     python build.py host           once, and after changing the service
-    python tools/preview.py        [--demo] [--fresh] [--ihu 3.0] [--slow] [--widget] [--screenshot FILE]
+    python tools/preview.py        [--demo] [--fresh] [--ihu 3.0] [--slow] [--widget] [--mood 5] [--screenshot FILE]
                                    [--repo FOLDER] [--open "App name" [--had 1.0.0]]
 
   --demo             GitHub and its search are played by this PC, with made-up repositories: to try Discover with more
@@ -20,6 +20,8 @@ they are programs for the head unit.
   --fresh            start with an empty stand-in unit (forget repositories and installed apps)
   --ihu 3.0|3.2      the unit it stands in for (without it a 3.2): apps for others are not supported there
   --widget           the size of the app's place on the unit's home screen (748 x 397)
+  --mood 2 to 8      the colour of the car's mood light: 2 Frosty White, 3 Toscana White, 4 Ember Gold, 5 Sunset,
+                     6 Rainforest, 7 Glacier Blue, 8 Grape Yard. The screen takes its colours from it
   --slow             take a few seconds over every download and step, as a slow connection would,
                      so the progress dialog can be watched
   --screenshot FILE  save a picture of the window after a few seconds and leave
@@ -284,6 +286,8 @@ def main():
     subprocess.Popen([os.path.join(STORE, EXE), "--root", ROOT, "--quick"] + options + (["--slow"] if "--slow" in args else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     app = QGuiApplication(sys.argv[:1])
+    if "--mood" in args:
+        app.setApplicationVersion("mood " + args[args.index("--mood") + 1])       # as view/mood.cpp does
     app.setFont(QFont("Segoe UI"))                  # about as wide as the unit's own
     view = QQuickView()
     view.setTitle("SPAppstore - preview on a PC (the unit's centre display is 768 x 1024)")

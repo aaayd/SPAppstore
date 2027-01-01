@@ -36,7 +36,7 @@ CORE = sorted(glob.glob(os.path.join(HERE, "core", "**", "*.c"), recursive=True)
 APPLOG = os.path.join(HERE, "ihu", "applog.h")              # the log folder all apps share, in both programs
 CORE_H = glob.glob(os.path.join(HERE, "core", "**", "*.h"), recursive=True) + [APPLOG]
 CORE_INC = ["-I", os.path.join(HERE, "core")]
-VIEW = [os.path.join(HERE, "view", f) for f in ("main.cpp", "shell.cpp", "network.cpp", "notices.cpp", "self_install.cpp", "stick_logs.cpp")]
+VIEW = [os.path.join(HERE, "view", f) for f in ("main.cpp", "shell.cpp", "network.cpp", "notices.cpp", "mood.cpp", "self_install.cpp", "stick_logs.cpp")]
 
 sys.path.insert(0, os.path.join(HERE, "ihu"))
 import manifest  # noqa: E402

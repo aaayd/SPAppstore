@@ -6,7 +6,7 @@ import "Material.js" as M
 Rectangle {
     id: kb
     visible: false
-    color: "#f2131314"
+    color: "#f2" + M.surface.slice(1)
 
     property real u: 1
     property string text: ""

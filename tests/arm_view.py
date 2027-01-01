@@ -209,6 +209,36 @@ def screen(ihu, folder):
                   says(u, "are there now") and opened != no_qml and (no_qml or "safeWidth" in v.qt["props"]), (v.qt["sources"], u.log[-4:]))
     finally:
         arm_unit.real_path = real
+    # the colour of the car's mood light
+    def mood(said, opens=1, lacks=None):
+        u = unit(ihu, folder)
+        if said is not None:
+            open(u.file("\\mood"), "w").write(said)
+        for name in (lacks,) if lacks else ():
+            assert name in u.dlls | u.known, name
+            u.dlls.discard(name)
+            u.known.discard(name)
+        for _ in range(opens):
+            v, ended = u.open_store(), False
+            main = v.threads[0]
+            try:
+                u.run(20, until=lambda: main.inside == "exec")
+            except Crash:
+                ended = True
+                u.processes.clear()
+        data = u.file("\\HDD3\\Qt\\0x000000C1\\data")
+        marks = [os.path.getsize(os.path.join(data, f)) for f in os.listdir(data) if f.startswith("mood-")]
+        return v.qt.get("version"), not ended and main.inside == "exec" and v.qt["sources"][-1].endswith("\\main.qml"), marks, [str(x) for x in u.log if "mood light" in str(x)]
+    got = [mood(str(n)) for n in (2, 5, 8)]
+    check("IHU %s: the screen is told the colour of the mood light before it is loaded" % ihu, [g[0] and g[0][0] for g in got] == ["mood 2", "mood 5", "mood 8"] and all("source" not in g[0][1] and g[1] and not g[2] for g in got), got)
+    got = [mood(x) for x in (None, "1", "9", "255")] + [mood("5", lacks=x) for x in ("appsettinglib.dll", "?GetMoodlightColorTemperature@APS_UserDataSetting@@QAAEXZ")]
+    check("IHU %s: none, off, numbers that nobody knows, a unit without the function: its usual colours" % ihu, all(g[0] is None and g[1] and not g[2] and g[3] for g in got), got)
+    got = mood("hang")
+    check("IHU %s: no answer: the screen comes all the same, in its usual colours" % ihu, got[0] is None and got[1] and got[2] == [1] and "no answer" in got[3][-1], got)
+    got = mood("hang", opens=3)
+    check("IHU %s: after two of those it is not asked any more" % ihu, got[0] is None and got[1] and got[2] == [2] and any("left out" in x for x in got[3]), got)
+    got = mood("crash", opens=2), mood("crash", opens=3)
+    check("IHU %s: a unit that ends the program there does it twice, then the screen comes" % ihu, not got[0][1] and got[1][1] and got[1][2] == [2], got)
     for missing in ("iviextension.dll", "qtvictoriaif.dll", "qt5network.dll", "?networkAccessManager@QQmlEngine@@QBAPAVQNetworkAccessManager@@XZ"):
         u = unit(ihu, folder)
         had = missing in u.dlls | u.known

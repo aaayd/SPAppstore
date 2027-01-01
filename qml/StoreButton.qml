@@ -19,7 +19,7 @@ Rectangle {
     signal clicked()
 
     radius: height / 2
-    color: kind === "text" || kind === "icon" ? "transparent" : !active || held ? "#2b2c2e" : kind === "tonal" ? M.tonal : kind === "info" ? M.infoCard
+    color: kind === "text" || kind === "icon" ? "transparent" : !active || held ? M.off : kind === "tonal" ? M.tonal : kind === "info" ? M.infoCard
            : kind === "good" ? M.good : kind === "danger" ? M.danger : kind === "red" ? M.red : M.primary
     Rectangle {                                    // under the finger
         anchors.fill: parent; radius: parent.radius; color: button.ink
@@ -28,7 +28,7 @@ Rectangle {
     }
     Image { anchors.centerIn: parent; width: Math.round(36 * button.u); height: width; smooth: true; visible: button.icon !== ""
             sourceSize.width: width; sourceSize.height: width       // made smaller once, when it is read: at each drawing it gets pale edges
-            source: !button.active && button.iconOff !== "" ? button.iconOff : button.icon; opacity: button.active && !button.held || button.iconOff !== "" ? 1 : 0.4 }
+            source: M.icon(!button.active && button.iconOff !== "" ? button.iconOff : button.icon); opacity: button.active && !button.held || button.iconOff !== "" ? 1 : 0.4 }
     Text {
         visible: button.icon === "" && !button.bare
         anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 24 * button.u); elide: Text.ElideRight

@@ -5,6 +5,7 @@
 ??1QString@@QAA@XZ
 ?fromWCharArray@QString@@SA?AV1@PBGH@Z
 ?utf16@QString@@QBAPBGXZ
+?setApplicationVersion@QCoreApplication@@SAXABVQString@@@Z
 ?qInstallMessageHandler@@YAP6AXW4QtMsgType@@ABVQMessageLogContext@@ABVQString@@@ZP6AX012@Z@Z
 ??1QUrl@@QAA@XZ
 ?fromLocalFile@QUrl@@SA?AV1@ABVQString@@@Z

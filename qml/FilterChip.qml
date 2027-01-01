@@ -16,7 +16,7 @@ Rectangle {
     color: on ? M.tonal : M.card
     Rectangle { anchors.fill: parent; radius: parent.radius; color: M.onTonal; opacity: touch.pressed ? 0.18 : 0
                 Behavior on opacity { NumberAnimation { duration: 140 } } }
-    Image { x: 20 * u; anchors.verticalCenter: parent.verticalCenter; width: 28 * u; height: 28 * u; smooth: true; visible: filter.on || filter.icon !== ""; source: filter.on ? "icon-tick.png" : filter.icon }
+    Image { x: 20 * u; anchors.verticalCenter: parent.verticalCenter; width: 28 * u; height: 28 * u; smooth: true; visible: filter.on || filter.icon !== ""; source: M.icon(filter.on ? "icon-tick.png" : filter.icon) }
     Text { id: name; x: (filter.on || filter.icon !== "" ? 54 : 24) * u; anchors.verticalCenter: parent.verticalCenter
            textFormat: Text.PlainText; text: tr(filter.text); color: filter.on ? M.onTonal : M.text2; font.pixelSize: 24 * u }
     MouseArea { id: touch; anchors.fill: parent; onClicked: filter.clicked() }

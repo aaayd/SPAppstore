@@ -5,6 +5,7 @@
 # Component and Loader were added on 29 December 2026, from the meta-objects in applications 32141790AB and 32343706AA.
 # QNetworkAccessManager's network access was added on 29 December 2026, from the export tables in the same two.
 # toolhelp.dll was added on 30 December 2026, from the systems 32141792AB and 32442622AA.
+# The colour of the mood light and setApplicationVersion were added on 31 December 2026, from applications 32141790 and 32343706.
 # An IHU 3.1 has not been looked at.
 @dll appsettinglib.dll
 ??0APS_SystemSetting@@QAA@XZ
@@ -16,6 +17,7 @@
 ?GetGearbox@APS_SharedMemoryCarConfigGetter@@QAAEXZ
 ?GetHeadUpDisplay@APS_SharedMemoryCarConfigGetter@@QAAEXZ
 ?GetIHULevel@APS_SharedMemoryCarConfigGetter@@QAAEXZ
+?GetMoodlightColorTemperature@APS_UserDataSetting@@QAAEXZ
 ?GetPropulsionType@APS_SharedMemoryCarConfigGetter@@QAAEXZ
 ?GetRadioAmpAndSpeakerSystem@APS_SharedMemoryCarConfigGetter@@QAAEXZ
 ?GetSteeringWheelPosition@APS_SharedMemoryCarConfigGetter@@QAAEXZ
@@ -124,6 +126,7 @@ GetAdaptersInfo
 ?qInstallMessageHandler@@YAP6AXW4QtMsgType@@ABVQMessageLogContext@@ABVQString@@@ZP6AX012@Z@Z
 ?qt_metacall@QObject@@UAAHW4Call@QMetaObject@@HPAPAX@Z
 ?qt_metacast@QObject@@UAAPAXPBD@Z
+?setApplicationVersion@QCoreApplication@@SAXABVQString@@@Z
 ?setProperty@QObject@@QAA_NPBDABVQVariant@@@Z
 ?startTimer@QObject@@QAAHHW4TimerType@Qt@@@Z
 ?staticMetaObject@QObject@@2UQMetaObject@@B

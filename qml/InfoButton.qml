@@ -12,6 +12,6 @@ Rectangle {
     color: touch.pressed ? M.raised : M.card
     scale: touch.pressed ? 0.92 : 1
     Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
-    Image { anchors.centerIn: parent; width: Math.round(38 * u); height: width; smooth: true; source: "icon-info.png" }
+    Image { anchors.centerIn: parent; width: Math.round(38 * u); height: width; smooth: true; source: M.icon("icon-info.png") }
     MouseArea { id: touch; anchors.fill: parent; anchors.margins: -5 * u; onClicked: icon.clicked() }
 }

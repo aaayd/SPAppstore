@@ -354,7 +354,7 @@ Rectangle {
         objectName: "settingsGear"
         property real size: Math.round((store.widget ? 38 : 44) * u)
         property real small: way.from ? way.from.size * 0.6 : 0
-        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: "icon-settings.png"
+        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: M.icon("icon-settings.png")
         x: way.from ? way.between(way.from.x + (way.from.size - small) / 2, 100 * u) : 100 * u
         y: way.from ? way.between(way.from.y + (way.from.size - small) / 2, (top.height - size) / 2) : (top.height - size) / 2
         rotation: way.from ? 180 * way.shown : 0; opacity: way.from ? 1 : way.shown

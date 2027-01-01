@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The screen on the Qt that a unit has, 5.1, with the PC's service and made-up repositories behind it.
 
-  python tests/screen51.py [full] [home] [full-moves] [home-moves] [full-tiles] [home-tiles]      after python build.py host; four minutes. Needs openssl and 7-Zip.
+  python tests/screen51.py [full] [home] [full-moves] [home-moves] [full-tiles] [home-tiles] [moods]      after python build.py host; four minutes. Needs openssl and 7-Zip.
 
 tests/screen.py tests much more, but on Qt 6, and that is not the same: with 1.1.6 the list of the repositories stayed
 empty in a car, as Qt 5.1 calls onXChanged for a first value where Qt 6 does not. Here every list has to have as many
@@ -10,6 +10,7 @@ rows as there is data for, and Qt may not complain about anything.
 Qt 5.1.1 is taken out of the installer of PyQt 5.1 (34 MB, downloaded once into build/qt51; nothing is installed)."""
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -195,6 +196,61 @@ TILES = """    property string which: ""
 """
 
 
+# The colours after the car's mood light: what view/mood.cpp says before the screen is loaded, and what the screen makes of it
+MOODS = """import QtQuick 2.0
+Item {
+    id: w; width: 748; height: 856
+    property string dir: "@QML@/"
+    function tr(s) { return s }
+    function check(what, ok, more) { console.log((ok ? "ok    " : "FAIL  ") + what + (ok ? "" : "  -> " + more)) }
+    function each(item, f) { for (var i = 0; i < item.children.length; i++) { f(item.children[i]); each(item.children[i], f) } }
+    function part(name, more) { var c = Qt.createComponent(dir + name + ".qml"); if (c.status !== Component.Ready) console.log(c.errorString()); return c.createObject(w, more) }
+    Component.onCompleted: {
+        if ("@SAID@" !== "") Qt.application.version = "@SAID@"
+        var s = part("Store", { "width": 748, "height": 856 }), b = part("StoreButton", { "width": 90, "height": 60, "icon": "icon-install.png" }), r = part("ProgressRing", { "width": 80, "height": 80, "part": 0.5 })
+        var seen = [], wrong = []
+        function look(i) { each(i, function (c) { if (c.source !== undefined && c.sourceSize !== undefined && String(c.source).indexOf("icon-") > 0) { var n = String(c.source).split("/").pop(); seen.push(n); if (c.status !== Image.Ready) wrong.push(n) } }) }
+        look(s); look(b); look(r)
+        check("'@SAID@': the whole screen has the background @SURFACE@", String(s.color) === "@SURFACE@", s.color)
+        check("'@SAID@': the button has the colour @PRIMARY@", String(b.color) === "@PRIMARY@", b.color)
+        check("'@SAID@': the icons go with it, and are there", seen.length > 5 && !wrong.length && seen.indexOf("@RING@") >= 0 && seen.indexOf("@INSTALL@") >= 0, JSON.stringify([wrong, seen]))
+        console.log("THE END"); over.start()
+    }
+    Timer { id: over; interval: 50; onTriggered: Qt.quit() }         // not at once: nobody listens before the window is there
+}
+"""
+
+
+def moods(q, env):
+    """-> what it printed, and how many of its checks were good"""
+    text = open(os.path.join(HERE, "qml", "Material.js"), encoding="utf-8").read()
+    rows = {n: re.findall(r'"(#\w+)"', row) for n, row in re.findall(r'^    "(\d)": \[(.*?)\]', text, re.S | re.M)}
+    usual = [re.search(r'^var %s = "(#\w+)"' % n, text, re.M).group(1) for n in ("surface", "primary")]
+    runs = [(s, usual, "icon-ring.png", "icon-install.png") for s in ("", "mood 1", "mood 9", "1.7.0")] + [("mood " + n, (r[0], r[10]), "icon-ring-%s.png" % n, "icon-install-mood.png") for n, r in sorted(rows.items())]
+    jobs = []
+    for i, (said, (surface, primary), ring, install) in enumerate(runs):
+        path = os.path.join(HERE, "build", "qt51", "driver-mood-%d.qml" % i)
+        text = MOODS
+        for k, v in (("@QML@", "file:///" + os.path.join(HERE, "qml").replace("\\", "/")), ("@SAID@", said), ("@SURFACE@", surface), ("@PRIMARY@", primary), ("@RING@", ring), ("@INSTALL@", install)):
+            text = text.replace(k, v)
+        open(path, "w").write(text)
+        jobs.append(subprocess.Popen([os.path.join(q, "qmlscene.exe"), path], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT))
+    good = total = 0
+    print("---- moods")
+    for (said, _, _, _), p in zip(runs, jobs):
+        try:
+            lines = [x.strip() for x in p.communicate(timeout=20)[0].decode("utf-8", "replace").splitlines() if x.strip()]
+        except subprocess.TimeoutExpired:
+            p.kill()
+            lines = ["it did not end"]
+        bad = [x for x in lines if not x.startswith("ok  ") and "THE END" not in x and not any(s in x for s in QUIET)]
+        ok = [x for x in lines if x.startswith("ok  ")]
+        total += 3
+        good += len(ok) if not bad else 0
+        print("%s  %r: %d of 3%s" % ("ok  " if len(ok) == 3 and not bad else "FAIL", said, len(ok), "".join("\n        " + b for b in bad[:12])))
+    return good, total
+
+
 def qt():
     d = os.path.join(HERE, "build", "qt51")
     q = os.path.join(d, "Lib", "site-packages", "PyQt5")
@@ -218,7 +274,9 @@ def main():
     sys.path[:0] = [os.path.join(HERE, "tools"), os.path.join(HERE, "tests")]
     import preview
     good = total = 0
-    for run in [a for a in sys.argv[1:] if a.split("-")[0] in SIZES] or [n + m for m in ("", "-moves", "-tiles") for n in SIZES]:
+    if len(sys.argv) < 2 or "moods" in sys.argv:
+        good, total = moods(q, dict(os.environ, PATH=q + os.pathsep + os.environ["PATH"], QML2_IMPORT_PATH=os.path.join(q, "qml"), QT_QPA_PLATFORM_PLUGIN_PATH=os.path.join(q, "plugins", "platforms")))
+    for run in [a for a in sys.argv[1:] if a.split("-")[0] in SIZES] or ([] if len(sys.argv) > 1 else [n + m for m in ("", "-moves", "-tiles") for n in SIZES]):
         name, moves = run.split("-")[0], "-" in run
         preview.stop_service()
         time.sleep(0.3)

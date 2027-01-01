@@ -195,6 +195,7 @@ extern "C" int ihu_main(void)
   logs_to_stick(false);                                    /* before anything that can go wrong */
   if (view_self_install()) { logs_to_stick(false); return 0; }
   count_opening();
+  mood_ask();
   DWORD tid;
   HANDLE th = CreateThread(0, 0, helper, 0, 0, &tid);
   if (th) CloseHandle(th);
@@ -219,6 +220,7 @@ extern "C" int ihu_main(void)
 
   StoreShell *shell = shell_start(view);
   bool permits = permit_start(view->engine());             /* before the QML asks the service for anything */
+  mood_tell();
   show_screen(shell, view, dir);
   ihu_log(L"[store] entering the event loop");
   int rc = QGuiApplication::exec();

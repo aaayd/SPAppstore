@@ -20,14 +20,14 @@ Item {
     Rectangle { anchors.fill: parent; anchors.margins: Math.round(ring.width / 80); radius: width / 2; color: M.dialog; border.color: M.raised; border.width: Math.round(5 * u) }
     Image {                                       // the part that runs round: paler behind a ring that fills
         anchors.fill: parent; smooth: true; visible: ring.turning; opacity: ring.part >= 0 ? 0.35 : 1
-        source: ring.turning ? "icon-turning.png" : ""
+        source: ring.turning ? M.icon("icon-turning.png") : ""
         NumberAnimation on rotation { from: 0; to: 360; duration: 1100; loops: Animation.Infinite; running: ring.turning }
     }
     Item {
         anchors.fill: parent; clip: true; visible: ring.turning && ring.part >= 0
         Image {
             x: -(ring.step % 8) * ring.width; y: -ring.row * ring.width; width: 8 * ring.width; height: width
-            sourceSize.width: width; sourceSize.height: width; source: ring.turning ? "icon-ring.png" : ""
+            sourceSize.width: width; sourceSize.height: width; source: ring.turning ? M.icon("icon-ring.png") : ""
         }
     }
     Text { anchors.centerIn: parent; visible: ring.turning && ring.part >= 0; text: Math.floor(ring.filled * 100) + "%"; color: M.text; font.pixelSize: 20 * u }

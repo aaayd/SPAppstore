@@ -199,6 +199,33 @@ def all_texts(item):
     return [i for c in item.childItems() for i in ([c] if c.property("text") else []) + all_texts(c)]
 
 
+def mood_checks():
+    """the colours after the car's mood light (qml/Material.js): can all be read, and is every picture there"""
+    here = os.path.dirname(QML)
+    text = open(os.path.join(here, "Material.js"), encoding="utf-8").read()
+    names = ["surface", "card", "cardOff", "dialog", "raised", "line", "off", "text", "text2", "text3", "primary", "onPrimary", "tonal", "onTonal", "infoCard", "onInfoCard"]
+    rows = {n: re.findall(r'"(#[0-9a-f]{6})"', row) for n, row in re.findall(r'^    "(\d)": \[(.*?)\]', text, re.S | re.M)}
+    check("there are colours for each of the seven mood lights", sorted(rows) == list("2345678") and all(len(r) == len(names) for r in rows.values()), {n: len(r) for n, r in rows.items()})
+    given = [(a, int(b)) for a, b in re.findall(r"(\w+) = m\[(\d+)\]", text)]
+    check("and each goes where it belongs", given == [(n, i) for i, n in enumerate(names)], given)
+
+    def light(c):
+        parts = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        return sum(k * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for k, v in zip((0.2126, 0.7152, 0.0722), parts))
+    bad = []
+    for n, r in rows.items():
+        r = dict(zip(names, r))
+        for ink, under, least in (("text", "raised", 7), ("text", "card", 7), ("text2", "raised", 4.5), ("text2", "dialog", 7), ("text3", "card", 4.5), ("text3", "dialog", 4.4), ("primary", "surface", 4.5), ("primary", "card", 4.5), ("primary", "dialog", 4.5),
+                                  ("onPrimary", "primary", 4.5), ("onTonal", "tonal", 4.5), ("onInfoCard", "infoCard", 4.5)):
+            a, b = sorted((light(r[ink]), light(r[under])))
+            if (b + 0.05) / (a + 0.05) < least:
+                bad.append("%s: %s on %s %.1f" % (n, ink, under, (b + 0.05) / (a + 0.05)))
+    check("what is written in them can be read", not bad, bad)
+    pale = re.findall(r'"([\w-]+)"', re.search(r"^var pale = \[(.*?)\]", text, re.M).group(1))
+    lacking = [f for f in ["icon-%s-mood.png" % p for p in pale] + ["icon-%s-%s.png" % (p, n) for p in ("ring", "turning") for n in rows] if not os.path.isfile(os.path.join(here, f))]
+    check("and has its icons", len(pale) == 12 and not lacking, lacking)
+
+
 def main():
     try:
         http.server.ThreadingHTTPServer.allow_reuse_address = False      # Windows would let two runs share the port
@@ -213,6 +240,7 @@ def main():
     bad = ["%s:%d" % (f, n) for f in sorted(os.listdir(os.path.dirname(QML))) if f.endswith(".qml")
            for n, line in enumerate(open(os.path.join(os.path.dirname(QML), f), encoding="utf-8"), 1) if lacking.search(line.split("//")[0])]
     check("the screen uses nothing that the unit's Qt lacks", not bad, bad)
+    mood_checks()
     warnings = []
     plain = QQuickView()                                    # the page inside the program, for when these files are missing
     plain.engine().warnings.connect(lambda w: warnings.extend(x.toString() for x in w))

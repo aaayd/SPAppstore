@@ -13,7 +13,7 @@ Rectangle {
     scale: touch.pressed ? 0.92 : 1
     Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
     Image {
-        anchors.centerIn: parent; width: Math.round(38 * u); height: width; smooth: true; source: "icon-settings.png"
+        anchors.centerIn: parent; width: Math.round(38 * u); height: width; smooth: true; source: M.icon("icon-settings.png")
         rotation: touch.pressed ? 60 : 0
         Behavior on rotation { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
     }

@@ -33,7 +33,7 @@ Rectangle {
                 anchors.centerIn: parent; spacing: 10 * u
                 opacity: part.on ? 1 : 0.68
                 Behavior on opacity { NumberAnimation { duration: 200 } }
-                Image { anchors.verticalCenter: parent.verticalCenter; width: Math.round(28 * u); height: width; smooth: true; source: modelData.icon }
+                Image { anchors.verticalCenter: parent.verticalCenter; width: Math.round(28 * u); height: width; smooth: true; source: M.icon(modelData.icon) }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: tr(modelData.name); color: M.onTonal; font.pixelSize: 25 * u; font.bold: part.on }
             }
             MouseArea { id: touch; anchors.fill: parent; anchors.topMargin: -10 * u; anchors.bottomMargin: -10 * u; onClicked: store.goTo(index) }

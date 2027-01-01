@@ -92,7 +92,7 @@ Item {
             Rectangle {
                 anchors.centerIn: parent; width: 2 * Math.round(40 * u); height: width; radius: width / 2; color: tile.newer ? M.good : M.infoCard
                 scale: 0.35 + 0.65 * tile.full; opacity: Math.min(1, tile.full * 3)
-                Image { anchors.centerIn: parent; width: Math.round(parent.width * 0.5); height: width; smooth: true; source: tile.newer ? "icon-update.png" : "icon-install.png" }
+                Image { anchors.centerIn: parent; width: Math.round(parent.width * 0.5); height: width; smooth: true; source: tile.newer ? "icon-update.png" : M.icon("icon-install.png") }
             }
             Rectangle {                           // closes in on it: full when both meet
                 anchors.centerIn: parent; width: 2 * Math.round(40 * u); height: width; radius: width / 2; color: "transparent"

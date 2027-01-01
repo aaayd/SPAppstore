@@ -105,7 +105,7 @@ Rectangle {
                 id: row
                 property bool folder: modelData.state === "folder"
                 property bool usable: modelData.state !== "bad" && modelData.state !== "foreign" && modelData.supported
-                width: list.width; height: (folder ? 108 : 160) * u; radius: 24 * u; color: usable ? M.card : "#18191a"
+                width: list.width; height: (folder ? 108 : 160) * u; radius: 24 * u; color: usable ? M.card : M.cardOff
                 MouseArea { anchors.fill: parent; enabled: row.folder; onClicked: dialog.enter(modelData) }
                 Item {                            // a drawn folder
                     visible: row.folder

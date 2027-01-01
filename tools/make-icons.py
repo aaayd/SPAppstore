@@ -10,8 +10,9 @@ simple, because the menu shows it about 57 pixels wide.
 In the menu's icons the disc is two thirds of the canvas wide: the unit scales the whole canvas, and the
 packages made for it leave about that much room around the picture."""
 import os
+import re
 import math
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARE = 0.68                 # disc width as a part of the canvas
@@ -68,6 +69,9 @@ def logo():
         box(58, 112, 176, 133, 8, color, grow)
         box(132, 120, 152, 160, 10, color, grow)                 # a drip
     return pic
+
+
+PALE = ("apps", "check", "info", "install", "more", "repos", "settings", "tick", "versions", "view-list", "view-names", "view-pictures")      # as in qml/Material.js
 
 
 def button_icons():
@@ -216,11 +220,24 @@ def button_icons():
         out = Image.new("RGBA", (96, 96), inks.get(name, (255, 255, 255, 0)))
         out.putalpha(pic.resize((96, 96), Image.LANCZOS))
         out.save(os.path.join(APP, "qml", "icon-%s.png" % name), optimize=True)
+        if name in PALE:                                   # beside the colour of a mood light a blue one looks wrong
+            alpha = out.getchannel("A")
+            out = Image.new("RGBA", (96, 96), (28, 27, 27, 0) if name == "check" else (236, 236, 236, 0))
+            out.putalpha(alpha)
+            out.save(os.path.join(APP, "qml", "icon-%s-mood.png" % name), optimize=True)
+
+
+def moods():
+    """{the number of a mood light: its accent}, from qml/Material.js"""
+    text = open(os.path.join(APP, "qml", "Material.js"), encoding="utf-8").read()
+    rows = re.findall(r'^    "(\d)": \[(.*?)\]', text, re.S | re.M)
+    return {n: ImageColor.getrgb(re.findall(r'"(#\w+)"', row)[10]) for n, row in rows}
 
 
 def rings():
-    """for ProgressRing.qml: a ring at 64 steps from empty to full, eight in a row, and the arc that runs round"""
-    k, n, ink = 8, 80, (168, 199, 250)                     # primary of qml/Material.js
+    """for ProgressRing.qml: a ring at 64 steps from empty to full, eight in a row, and the arc that runs round; and both in the
+    accent of each mood light"""
+    k, n = 8, 80
 
     def arc(size, start, end):
         pic = Image.new("L", (size * k, size * k), 0)
@@ -233,14 +250,15 @@ def rings():
         return pic.resize((size, size), Image.LANCZOS)
 
     def save(alpha, name):
-        out = Image.new("RGBA", alpha.size, ink + (0,))
-        out.putalpha(alpha)
-        out.save(os.path.join(APP, "qml", name), optimize=True)
+        for end, ink in [("", (168, 199, 250))] + [("-" + m, c) for m, c in moods().items()]:       # the first is primary of qml/Material.js
+            out = Image.new("RGBA", alpha.size, ink + (0,))
+            out.putalpha(alpha)
+            out.save(os.path.join(APP, "qml", "icon-%s%s.png" % (name, end)), optimize=True)
     sheet = Image.new("L", (8 * n, 8 * n), 0)
     for i in range(1, 64):
         sheet.paste(arc(n, 0, 360 * i / 63), (i % 8 * n, i // 8 * n))
-    save(sheet, "icon-ring.png")
-    save(arc(96, 0, 80), "icon-turning.png")
+    save(sheet, "ring")
+    save(arc(96, 0, 80), "turning")
 
 
 def disc(size, share, beta=False):

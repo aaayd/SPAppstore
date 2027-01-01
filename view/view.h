@@ -26,6 +26,10 @@ void notices_init(QIVIBuiltInSystemUI *ui, HANDLE ivi);
 void notices_tick();                                 /* with each look at what the service wants */
 void notices_stop();
 
+/* mood.cpp */
+void mood_ask();                                     /* asks the unit for the colour of its mood light, beside everything else */
+void mood_tell();                                    /* before the QML is loaded: tells it the colour */
+
 /* self_install.cpp */
 bool view_is_staged();                               /* this is the staged copy, started as the installer */
 int view_self_install();                             /* 1: this process must end */

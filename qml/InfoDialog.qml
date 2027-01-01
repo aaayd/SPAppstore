@@ -82,7 +82,7 @@ Rectangle {
     Image {                                       // the i goes along, to its title
         property real size: Math.round(44 * u)
         property real small: way.from ? way.from.size * 0.6 : 0
-        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: "icon-info.png"
+        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: M.icon("icon-info.png")
         x: way.from ? way.between(way.from.x + (way.from.size - small) / 2, box.leftEnd + 22 * u) : box.leftEnd + 22 * u
         y: way.from ? way.between(way.from.y + (way.from.size - small) / 2, box.topEnd + 28 * u) : box.topEnd + 28 * u
         opacity: way.from ? 1 : way.shown

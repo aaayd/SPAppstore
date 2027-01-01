@@ -35,7 +35,7 @@ Rectangle {
                     property bool on: confirm.ticked
                     anchors.verticalCenter: parent.verticalCenter; width: 36 * u; height: 36 * u; radius: 6 * u
                     color: on ? M.primary : "transparent"; border.color: M.text2; border.width: on ? 0 : 3 * u
-                    Image { anchors.centerIn: parent; width: 30 * u; height: 30 * u; smooth: true; visible: confirm.ticked; source: "icon-check.png" }
+                    Image { anchors.centerIn: parent; width: 30 * u; height: 30 * u; smooth: true; visible: confirm.ticked; source: M.icon("icon-check.png") }
                 }
                 Text { id: neverText; x: 54 * u; anchors.verticalCenter: parent.verticalCenter; text: tr(parent.label); color: M.text; font.pixelSize: 24 * u }
                 MouseArea { anchors.fill: parent; onClicked: confirm.ticked = !confirm.ticked }

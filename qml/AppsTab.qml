@@ -199,7 +199,7 @@ Item {
                     anchors.right: parent.right; width: options.side; height: width; kind: "tonal"
                     label: appRow.open ? "Fewer options" : "Options"; bare: true
                     onClicked: appsTab.unfold(app.id, !appRow.open)
-                    Image { anchors.centerIn: parent; width: Math.round(36 * u); height: width; smooth: true; source: "icon-more.png"; rotation: 90 * appRow.out; opacity: 1 - appRow.out }
+                    Image { anchors.centerIn: parent; width: Math.round(36 * u); height: width; smooth: true; source: M.icon("icon-more.png"); rotation: 90 * appRow.out; opacity: 1 - appRow.out }
                     Image { anchors.centerIn: parent; width: Math.round(36 * u); height: width; smooth: true; source: "icon-clear.png"; rotation: 90 * appRow.out - 90; opacity: appRow.out }
                 }
             }

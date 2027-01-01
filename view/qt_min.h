@@ -152,6 +152,7 @@ class QCoreApplication {
 public:
   QCoreApplication(int &argc, char **argv, int flags);
   static int exec();
+  static void setApplicationVersion(const QString &v);
 };
 
 class QGuiApplication {

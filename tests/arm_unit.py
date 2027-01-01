@@ -973,8 +973,25 @@ def car_vin(p, t):
 
 
 def car_vin_gone(p, t):
+    if not hasattr(p, "vin"):                                       # the screen's program asks for something else
+        return p.arg(0)
     p.unit.say(p, "the VIN was wiped" if bytes(p.uc.mem_read(p.vin, 17)) == bytes(17) else "THE VIN IS STILL THERE")
     return p.arg(0)
+
+
+def car_mood(p, t):
+    """the file "mood" of the made-up unit: the number of the colour, or what goes wrong"""
+    path = os.path.join(p.unit.root, "mood")
+    said = open(path).read() if os.path.exists(path) else "0"
+    if said == "hang":
+        return Wait(lambda: None)
+    if said == "crash":
+        raise Crash("the unit's function ends the program")
+    return 0x5500 + int(said)                                       # only the low byte is the value
+
+
+def qt_version(p, t):
+    p.qt["version"] = (p.wstr(p.u32(p.arg(0))), list(p.qt["order"]))
 
 
 CALLS = {
@@ -996,7 +1013,7 @@ CALLS = {
     "CreateToolhelp32Snapshot": programs, "Process32First": next_program, "Process32Next": next_program, "CloseToolhelp32Snapshot": no_programs,
     "??0NString@@QAA@PB_W@Z": nstring, "??0QVariant@@QAA@H@Z": qt_variant}
 STARTS = [
-    ("?GetVINCurrent@", car_vin), ("??1APS_UserDataSetting@", car_vin_gone), *(("?Get%s@APS_" % n, car_setting) for n in CAR),
+    ("?GetMoodlightColorTemperature@", car_mood), ("?setApplicationVersion@", qt_version), ("?GetVINCurrent@", car_vin), ("??1APS_UserDataSetting@", car_vin_gone), *(("?Get%s@APS_" % n, car_setting) for n in CAR),
     ("?NotifyInstall@", lambda p, t: arbiter(p, t, "%d %s %s" % (p.arg(0), p.wstr(p.u32(p.arg(1))), p.wstr(p.u32(p.arg(1) + 8)) if p.u32(p.arg(1) + 8) else ""))),
     ("?RequestActivateQtApplication@", lambda p, t: arbiter(p, t, "3 %s -" % p.wstr(p.u32(p.arg(0))))), ("?GetInstance@", yes), ("??_FIPI_", this), ("?GetQexecId@", lambda p, t: 4),
     ("?SetOnEventCallback@", set_callback), ("?SetOffEventCallback@", yes), ("?RequestStreamConnection@", stream_connection), ("?RequestStreamControl@", stream_control),

@@ -121,7 +121,7 @@ Item {
             property bool on: repoRow.one.on !== false            // off: listed, but greyed out and without apps
             property bool choice: on && !!repoRow.one.branches && repoRow.one.branches.length > 1
             property bool failed: on && repoRow.one.error !== ""                 // what went wrong gets a line of its own
-            x: tabList.rowX; width: tabList.width; height: (choice ? (failed ? 176 : 144) : 124) * u; radius: 24 * u; color: on ? M.card : "#18191a"
+            x: tabList.rowX; width: tabList.width; height: (choice ? (failed ? 176 : 144) : 124) * u; radius: 24 * u; color: on ? M.card : M.cardOff
             Text { x: 24 * u; y: 12 * u; width: parent.width - 298 * u; elide: Text.ElideRight; textFormat: Text.PlainText
                    text: repos.nameOf(repoRow.one); color: repoRow.on ? M.text : M.text3; font.pixelSize: 29 * u }
             Text { x: 24 * u; y: 51 * u; width: parent.width - 298 * u; elide: Text.ElideMiddle; textFormat: Text.PlainText
