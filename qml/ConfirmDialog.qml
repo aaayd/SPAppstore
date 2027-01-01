@@ -51,7 +51,7 @@ Rectangle {
             }
             StoreButton {
                 u: confirm.u
-                width: 180 * u; height: 72 * u; kind: confirm.yes === "Clear" || confirm.yes === "Remove" ? "red" : "filled"      // red: something goes
+                width: 180 * u; height: 72 * u; kind: confirm.yes === "Clear" || confirm.yes === "Remove" || confirm.yes === "Reset" ? "red" : "filled"      // red: something goes
                 label: confirm.yes !== "" ? confirm.yes : confirm.action !== "" ? "Yes" : "OK"
                 onClicked: { confirm.visible = false; if (confirm.action !== "") confirm.accepted(confirm.action, confirm.doing) }
             }

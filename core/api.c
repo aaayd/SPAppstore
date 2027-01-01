@@ -39,6 +39,7 @@
  *   POST /api/shown[?language=pl]        the screen has come up: end the trial and keep the language found for Automatic
  *   POST /api/uninstall?id=0x...         remove an app the Store installed
  *   POST /api/leave                      remove Homebrew itself, once no app that it installed is left
+ *   POST /api/reset                      remove all apps that Homebrew installed, their logs, and then Homebrew itself
  *   POST /api/allow?on=1|0               permit outgoing web connections in the unit's firewall, or stop
  *   POST /api/proxy?on=1|0&host=H&port=P  set the HTTP CONNECT proxy
  *   POST /api/ihu?version=3.2            which IHU it is, where the hardware leaves two open
@@ -219,6 +220,7 @@ static const char *do_shown(asked *r)
 }
 static const char *do_uninstall(asked *r) { return in_use(r->a) ? IN_USE : store_start_uninstall(r->a) ? BUSY : 0; }
 static const char *do_leave(asked *r) { (void)r; return leave_start(); }
+static const char *do_reset(asked *r) { (void)r; return reset_start(); }
 static const char *do_autostart(asked *r) { return autostart_set(r->a); }
 static const char *do_allow(asked *r) { return allow_set(r->a != 0); }
 static const char *do_proxy(asked *r)
@@ -281,6 +283,7 @@ static const struct { const char *path, *a, *b, *text, *missing; const char *(*r
   { "/api/selfupdate", 0, 0, 0, 0, do_selfupdate },
   { "/api/channel", 0, 0, "name", "Which one?", do_channel },
   { "/api/leave", 0, 0, 0, 0, do_leave },
+  { "/api/reset", 0, 0, 0, 0, do_reset },
   { "/api/reboot", 0, 0, 0, 0, do_reboot },
   { "/api/shown", 0, 0, 0, 0, do_shown },
   { "/api/autostart", "id", 0, 0, NO_APP, do_autostart },

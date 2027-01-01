@@ -68,7 +68,7 @@ void store_state_json(st_buf *b)
   sb_fmt(b, ",\"addAsk\":%s,\"installAsk\":%s,\"uninstallAsk\":%s", g_st.unasked[ASK_ADD] ? "false" : "true", g_st.unasked[ASK_INSTALL] ? "false" : "true",
          g_st.unasked[ASK_UNINSTALL] ? "false" : "true");
   sb_fmt(b, ",\"logDays\":%u,\"details\":%s,\"mood\":%s,\"autoAdd\":%s,\"view\":\"%s\"", g_st.log_days, g_st.details ? "true" : "false", g_st.mood_off ? "false" : "true", g_st.auto_add ? "true" : "false", store_view_name());
-  sb_fmt(b, ",\"canLeave\":true,\"stayed\":%s", leave_stayed() ? "true" : "false");
+  sb_fmt(b, ",\"canLeave\":true,\"canReset\":true,\"stayed\":%s", leave_stayed() ? "true" : "false");
   sb_fmt(b, ",\"proxy\":{\"on\":%s,\"port\":%u,\"host\":", proxy.on ? "true" : "false", (u32)proxy.port);
   sb_json(b, proxy.host);
   sb_str(b, "}");
