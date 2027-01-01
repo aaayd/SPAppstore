@@ -9,8 +9,10 @@ they are programs for the head unit.
 
     python build.py host           once, and after changing the service
     python tools/preview.py        [--demo] [--fresh] [--ihu 3.0] [--slow] [--widget] [--mood 5] [--screenshot FILE]
-                                   [--repo FOLDER] [--open "App name" [--had 1.0.0]] [--speaks pl_PL]
+                                   [--repo FOLDER] [--open "App name" [--had 1.0.0]] [--speaks pl_PL] [--unit NAME]
 
+  --unit NAME        another stand-in unit than the usual one, build/preview/NAME: to try something from the start without
+                     losing what the usual one has
   --speaks pl_PL     the unit says that this is its language. With "Automatic" Homebrew then asks, in that language, whether it
                      is to be downloaded
 
@@ -261,6 +263,13 @@ def main():
     if "-h" in args or "--help" in args:
         sys.exit(__doc__)
     shot = args[args.index("--screenshot") + 1] if "--screenshot" in args else None
+    if "--unit" in args:
+        global ROOT, STORE
+        name = args[args.index("--unit") + 1]
+        if not name.isalnum() or name in ("demo", "own"):
+            sys.exit("--unit takes a name of letters and digits")
+        ROOT = os.path.join(APP, "build", "preview", name)
+        STORE = os.path.join(ROOT, "HDD3", "Qt", "0x000000C1", "app")
     if shot:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
