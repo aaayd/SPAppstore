@@ -25,7 +25,7 @@
 
 /* on every unit: the @dll lines of ihu/on-both-units.txt (tests/names.py compares them) */
 static const char *const KNOWN[] = {
-  "appsettinglib.dll", "coredll.dll", "fwpuclnt.dll", "iphlpapi.dll", "ipilib.dll", "iviextension.dll", "nstandardlib.dll", "qt5core.dll",
+  "appsettinglib.dll", "coredll.dll", "fwpuclnt.dll", "iphlpapi.dll", "ipilib.dll", "iviextension.dll", "nstandardlib.dll", "nstoragelib.dll", "qt5core.dll",
   "qt5gui.dll", "qt5network.dll", "qt5qml.dll", "qt5quick.dll", "qtvictoriaif.dll", "toolhelp.dll", "ws2.dll" };
 
 static u32 rd16(const u8 *p) { return p[0] | (u32)p[1] << 8; }

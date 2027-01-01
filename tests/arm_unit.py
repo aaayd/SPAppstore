@@ -979,15 +979,49 @@ def car_vin_gone(p, t):
     return p.arg(0)
 
 
-def car_mood(p, t):
-    """the file "mood" of the made-up unit: the number of the colour, or what goes wrong"""
+def car_light(p, which):
+    """the file "mood" of the made-up unit: how the light gets its colour, the colour in the driver's record, the driver; or what goes wrong"""
     path = os.path.join(p.unit.root, "mood")
-    said = open(path).read() if os.path.exists(path) else "0"
-    if said == "hang":
-        return Wait(lambda: None)
-    if said == "crash":
+    said = open(path).read().split() if os.path.exists(path) else []
+    said += ["0", "none", "1"][len(said):]
+    if said[which] == "crash":
         raise Crash("the unit's function ends the program")
-    return 0x5500 + int(said)                                       # only the low byte is the value
+    return said[which]
+
+
+def car_mood(p, t):
+    said = car_light(p, 0)
+    return Wait(lambda: None) if said == "hang" else 0x5500 + int(said)     # only the low byte is the value
+
+
+def car_driver(p, t):
+    return 0x5500 + int(car_light(p, 2))
+
+
+def backup_open(p, t):
+    driver, key = int(car_light(p, 2)), p.cstr(p.arg(1))
+    assert key == "APS_PROFILE_" + ("GUEST" if driver == 13 else str(driver)), key
+    p.kept = car_light(p, 1)
+    p.unit.say(p, "the record %s is opened" % key)
+    return 0 if p.kept == "none" else 1
+
+
+def backup_read(p, t):
+    """the driver's record as the unit's settings program writes it: 6619 bytes, the second of the last 0x802 is the colour"""
+    assert p.arg(2) == 3577 + 0x250 + 0x190 + 0x802, p.arg(2)
+    if p.kept == "hang":
+        return Wait(lambda: None)
+    if p.kept == "unread":
+        return 0
+    record = bytearray(b"\xFF" * 3577 + bytes(0x250 + 0x190 + 0x802))
+    record[17], record[3577 + 0x250 + 0x190 + 1] = 1, int(p.kept)
+    p.uc.mem_write(p.arg(1), bytes(record))
+    return 1
+
+
+def backup_close(p, t):
+    p.unit.say(p, "the record is closed")
+    return 1
 
 
 def qt_version(p, t):
@@ -1013,7 +1047,8 @@ CALLS = {
     "CreateToolhelp32Snapshot": programs, "Process32First": next_program, "Process32Next": next_program, "CloseToolhelp32Snapshot": no_programs,
     "??0NString@@QAA@PB_W@Z": nstring, "??0QVariant@@QAA@H@Z": qt_variant}
 STARTS = [
-    ("?GetMoodlightColorTemperature@", car_mood), ("?setApplicationVersion@", qt_version), ("?GetVINCurrent@", car_vin), ("??1APS_UserDataSetting@", car_vin_gone), *(("?Get%s@APS_" % n, car_setting) for n in CAR),
+    ("?GetMoodlightColorTemperature@", car_mood), ("?GetProfileKeyID@", car_driver), ("?GetMoodLightIntensitySetting@", lambda p, t: 0x5505), ("?GetAmbienceLightLevel", nothing), ("?GetAmbiencelightIntensity", nothing),
+    ("?OpenKey@NBackupData@", backup_open), ("?Read@NBackupData@", backup_read), ("?CloseKey@NBackupData@", backup_close), ("?setApplicationVersion@", qt_version), ("?GetVINCurrent@", car_vin), ("??1APS_UserDataSetting@", car_vin_gone), *(("?Get%s@APS_" % n, car_setting) for n in CAR),
     ("?NotifyInstall@", lambda p, t: arbiter(p, t, "%d %s %s" % (p.arg(0), p.wstr(p.u32(p.arg(1))), p.wstr(p.u32(p.arg(1) + 8)) if p.u32(p.arg(1) + 8) else ""))),
     ("?RequestActivateQtApplication@", lambda p, t: arbiter(p, t, "3 %s -" % p.wstr(p.u32(p.arg(0))))), ("?GetInstance@", yes), ("??_FIPI_", this), ("?GetQexecId@", lambda p, t: 4),
     ("?SetOnEventCallback@", set_callback), ("?SetOffEventCallback@", yes), ("?RequestStreamConnection@", stream_connection), ("?RequestStreamControl@", stream_control),

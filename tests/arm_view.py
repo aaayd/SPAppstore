@@ -228,9 +228,17 @@ def screen(ihu, folder):
                 u.processes.clear()
         data = u.file("\\HDD3\\Qt\\0x000000C1\\data")
         marks = [os.path.getsize(os.path.join(data, f)) for f in os.listdir(data) if f.startswith("mood-")]
-        return v.qt.get("version"), not ended and main.inside == "exec" and v.qt["sources"][-1].endswith("\\main.qml"), marks, [str(x) for x in u.log if "mood light" in str(x)]
+        return v.qt.get("version"), not ended and main.inside == "exec" and v.qt["sources"][-1].endswith("\\main.qml"), marks, [str(x) for x in u.log if "mood light" in str(x)], sum("the record APS" in str(x) for x in u.log) == sum("record is closed" in str(x) for x in u.log) == opens
     got = [mood(str(n)) for n in (2, 5, 8)]
     check("IHU %s: the screen is told the colour of the mood light before it is loaded" % ihu, [g[0] and g[0][0] for g in got] == ["mood 2", "mood 5", "mood 8"] and all("source" not in g[0][1] and g[1] and not g[2] for g in got), got)
+    got = [mood(x) for x in ("1 2", "1 8", "0 8", "1 5 12", "1 6 13", "255 7 9")]
+    check("IHU %s: the colour chosen in the menu comes from the record of the driver, which is closed again" % ihu, [g[0] and g[0][0] for g in got] == ["mood %d" % n for n in (2, 8, 8, 5, 6, 7)] and all(g[1] and not g[2] and g[4] for g in got), got)
+    got = [mood(x) for x in ("0 2", "0 0", "1 9", "1 255", "1 none", "1 unread", "1 8 0", "1 8 14")] + [mood("1 8", lacks=x) for x in ("nstoragelib.dll", "?Read@NBackupData@@UAAHPAXK@Z", "?GetProfileKeyID@APS_UserDataSetting@@QAAEXZ")]
+    check("IHU %s: no colour in the record, none of its own, no record, no driver: the usual colours" % ihu, all(g[0] is None and g[1] and not g[2] and g[3] for g in got), got)
+    got = mood("1 hang")
+    check("IHU %s: no answer from the store of the records: the screen comes all the same" % ihu, got[0] is None and got[1] and got[2] == [1] and "no answer" in got[3][-1], got)
+    got = mood("1 crash", opens=2), mood("1 crash", opens=3)
+    check("IHU %s: a store that ends the program does it twice, then the screen comes" % ihu, not got[0][1] and got[1][1] and got[1][2] == [2], got)
     got = [mood(x) for x in (None, "1", "9", "255")] + [mood("5", lacks=x) for x in ("appsettinglib.dll", "?GetMoodlightColorTemperature@APS_UserDataSetting@@QAAEXZ")]
     check("IHU %s: none, off, numbers that nobody knows, a unit without the function: its usual colours" % ihu, all(g[0] is None and g[1] and not g[2] and g[3] for g in got), got)
     got = mood("hang")
