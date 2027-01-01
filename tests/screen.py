@@ -142,6 +142,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc.update(kind="refresh", until=time.time() + svc.get("long", 0.4))
         if self.path == "/api/leave":
             svc.update(kind="leave", phase="removing", until=time.time() + 60)
+        if self.path == "/api/reset":
+            svc.update(kind="reset", phase="removing", until=time.time() + 60, **{"job-app": "Android Auto+"})
         if self.path.startswith("/api/uninstall"):
             if "refuses" in svc:
                 self.answer({"ok": False, "error": svc["refuses"]})
@@ -207,7 +209,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             return
         bad = svc.get("read", svc["offline"])
         self.answer({
-            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "languagePacks": svc.get("packs"), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "mood": svc.get("mood", True), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
+            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "languagePacks": svc.get("packs"), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "mood": svc.get("mood", True), "view": svc.get("view", "list"), "canLeave": True, "canReset": svc.get("can-reset", True), "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
             "job": {"running": time.time() < svc["until"], "live": False, "done": svc.get("job-done", 0), "total": svc.get("job-total", 0), "kind": svc["kind"], "phase": svc.get("phase", "x"), **({"cancel": svc["cancel"]} if "cancel" in svc else {}), "app": svc.get("job-app", "A"), "error": svc.get("job-error", "") if time.time() >= svc["until"] else ""},
             "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []), "previous": svc.get("before"),
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
@@ -1843,6 +1845,42 @@ def main():
         tap("Yes")
         wait(2)
         check("which gives it", svc["posts"][n:n + 2] == ["/api/allow?on=0", "/api/allow?on=1"], svc["posts"][n:])
+
+        # ---- the factory reset: the apps and Homebrew in one go
+        tap_item("settingsIcon")
+        below()
+        picture("settings-reset")
+        n = len(svc["posts"])
+        tap("Reset")
+        check("the factory reset asks first, names the apps, and says what stays", "Homebrew factory reset?" in texts(plane) and any("These apps are deleted with their saved data: " in t and "cannot be undone" in t
+              and "The car's own factory reset deletes those." in t for t in texts(plane)) and svc["posts"][n:] == [], texts(plane))
+        picture("reset-question")
+        tap("Cancel")
+        wait(1)
+        check("Cancel leaves everything as it is", svc["posts"][n:] == [] and "Homebrew factory reset?" not in texts(plane), svc["posts"][n:])
+        tap("Reset")
+        tap("Reset")
+        wait(2)
+        check("then it asks the service, and shows which app goes", svc["posts"][n:] == ["/api/reset"] and "Uninstalling Android Auto+" in texts(plane) and not any("Homebrew closes by itself" in t for t in texts(plane)), (svc["posts"][n:], texts(plane)))
+        picture("resetting")
+        svc["job-app"] = "Homebrew"
+        wait(2)
+        check("and at the end that Homebrew closes", "Removing Homebrew" in texts(plane) and any("Homebrew closes by itself" in t for t in texts(plane)), texts(plane))
+        svc.update(until=0)
+        wait(2)
+        tap("OK")
+        svc.update(kind="refresh", phase="x")
+        del svc["job-app"]
+        wait(1)
+        tap_item("settingsIcon")
+        below()
+        svc["can-reset"] = False
+        wait(2)
+        check("an older service, which cannot do it, has no such button", "Homebrew factory reset" not in texts(plane) and "Remove Homebrew" in texts(plane), texts(plane))
+        del svc["can-reset"]
+        wait(1)
+        tap_item("settingsIcon")
+        wait(1)
 
         # ---- Homebrew removes itself
         tap_item("settingsIcon")

@@ -305,7 +305,13 @@ Tested on a PC only (`tests/part_usb.py`, `tests/part_usbself.py`); not tried in
 
 ## Taking Homebrew off the unit
 
-**Remove the apps first**, under **Apps**, **Manage**. Uninstalling an app deletes its saved data too.
+**All in one go:** tap the gear and **Homebrew factory reset** at the end of the list (`core/store/leave.c`). It uninstalls every app that Homebrew
+installed, with its saved data, deletes the logs, and then removes Homebrew itself. Close the apps first: nothing is begun while one is open.
+If one app cannot be removed, or the power goes, Homebrew stays and still lists what is left. Restart the unit and do it again.
+Apps that Homebrew did not install stay. So do phones, addresses and accounts: the car's own factory reset deletes those.
+Only tested on emulated units (`tests/part_reset.py`), not in a car yet.
+
+**Or step by step.** **Remove the apps first**, under **Apps**, **Manage**. Uninstalling an app deletes its saved data too.
 Then tap the gear and **Remove Homebrew** at the end of the list (`core/store/leave.c`). This last step has not been tried in a car yet.
 Removing Homebrew from Sensus first leaves the other apps on the unit and loses Homebrew's record of them.
 

@@ -135,6 +135,8 @@ void manifest_back(const char *path);
 int store_start_install_from(const st_app *app, const char *repo, int from, int replace);
 int store_start_selfupdate_from(const st_app *app, int from);
 
+const char *uninstall_one(u32 job, u32 id);                    /* within a job: an app the Store installed; 0, or why it is still there (install.c) */
+
 /* leave.c */
 void leave_load(void);
 int leave_stayed(void);                                        /* the unit was asked to remove Homebrew the last time, and did not */

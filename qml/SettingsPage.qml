@@ -359,6 +359,14 @@ Rectangle {
                             onClicked: store.ask("Remove Homebrew?", "Homebrew, its settings and your list of repositories are deleted from the unit. It closes by itself. Other apps stay on the unit.\n\n"
                                                  + "To get it back you need the USB stick again.", "/api/leave", "Removing Homebrew", "Remove")
                         }
+                        SettingRow {                      // the same in one go, with the apps
+                            u: settings.u
+                            visible: settings.s.canReset === true
+                            title: "Homebrew factory reset"
+                            about: "Uninstalls all apps from Homebrew with their data, then Homebrew itself."
+                            button: "Reset"; active: store.online && !store.busy
+                            onClicked: store.askReset()
+                        }
                     }
                 }
             }

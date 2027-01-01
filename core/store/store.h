@@ -62,7 +62,7 @@ typedef struct {
   int prev_looked; u32 prev_code; char prev[24]; /* the version before it, if that is kept (previous.c): 1 yes, 2 no */
 } st_inst;
 /* their names are in jobs.c */
-enum { JOB_NONE, JOB_REFRESH, JOB_INSTALL, JOB_UNINSTALL, JOB_UPDATE /* queue.c */, JOB_SELFUPDATE, JOB_LEAVE, JOB_TEST /* background.c */, JOB_KINDS };
+enum { JOB_NONE, JOB_REFRESH, JOB_INSTALL, JOB_UNINSTALL, JOB_UPDATE /* queue.c */, JOB_SELFUPDATE, JOB_LEAVE, JOB_RESET, JOB_TEST /* background.c */, JOB_KINDS };
 enum { PH_NONE, PH_STARTING, PH_DOWNLOADING, PH_READING, PH_VERIFYING, PH_KEEPING, PH_UNPACKING, PH_PROGRAMS, PH_INSTALLING, PH_HANDOVER, PH_REMOVING, PH_OWN_UPDATE, PH_BRANCHES, PH_ALLOWING, PH_DONE, PH_FAILED, PHASE_COUNT };
 typedef struct {
   int kind;                   /* JOB_... */
@@ -145,6 +145,7 @@ int job_cancel(void);                 /* the user does not want what is being do
 const char *queue_cancel(u32 id);     /* not this one, if it is not downloaded yet; 0, or why not */
 void queue_stop(void);                /* not those that still wait */
 const char *leave_start(void);        /* removes the Store itself; 0, or why not (leave.c) */
+const char *reset_start(void);        /* the same, but first all apps that it installed */
 int store_start_uninstall(u32 id);    /* also while a refresh runs, which then goes on unseen */
 void store_finish_update(void);       /* at the start of the service: see selfupdate.c */
 const char *store_channel_set(const char *name);       /* updates from a beta, or "": from the full releases; 0, or why not */

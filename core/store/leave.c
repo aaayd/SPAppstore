@@ -5,7 +5,10 @@
  * one that the Store started ends right after the request was taken. So nobody is left to look how it went. Should the
  * unit not do it, Homebrew is still there. A file in its data folder then tells the next service, and the user is told.
  *
- * Only while no app that the Store installed is left: its record of them goes with the Store.
+ * Only while no app that the Store installed is left: its record of them goes with the Store. The reset removes those
+ * first, one by one, each as if the user had asked for it. Every app is off the record as soon as it is gone, so a reset that
+ * is cut short, by the power for example, leaves a Store that knows what is still there, and it can be asked for again.
+ * If one app cannot be removed the Store stays: without it nobody could remove that app any more.
  * What stays: the logs of this last run in \HDD3\homebrew\logs, which are open until the end, and the version that the unit's
  * software download keeps for the part number of the VBF. */
 #include "util/util.h"
@@ -29,6 +32,13 @@ void leave_load(void)
 }
 
 int leave_stayed(void) { return g_stayed; }
+
+/* neither may start the service again */
+static const char *starts_off(void)
+{
+  background_set(0);
+  return autostart_set(0) ? "Homebrew could not be kept from starting with the car. Nothing was removed." : 0;
+}
 
 static void leave_thread(void *arg)
 {
@@ -73,8 +83,43 @@ const char *leave_start(void)
   else if (job_busy()) why = "Wait for the current job to finish.";
   pl_unlock();
   if (why) return why;
-  background_set(0);                                  /* neither may start the service again */
-  if (autostart_set(0)) return "Homebrew could not be kept from starting with the car. Nothing was removed.";
+  if ((why = starts_off()) != 0) return why;
   g_stayed = 0;
   return job_start(JOB_LEAVE, leave_thread) ? "Another job is running." : 0;
+}
+
+static u32 first_app(void) { u32 id; pl_lock(); id = g_st.ninst ? g_st.inst[0].id : 0; pl_unlock(); return id; }
+
+static void reset_thread(void *arg)
+{
+  u32 job = (u32)(size_t)arg, id, n = 0;
+  const char *why;
+  for (; (id = first_app()) != 0; n++) {
+    if ((why = uninstall_one(job, id)) == 0) continue;
+    pl_log("reset: 0x%08X stays, and so does Homebrew: %s", id, why);
+    job_end(job, "Not every app could be removed, so Homebrew is still here too. Restart the unit and try again.");
+    return;
+  }
+  pl_log("reset: %u apps removed", n);
+  job_app(job, "Homebrew");
+  if (starts_off()) { job_end(job, "The apps are gone, but Homebrew could not be kept from starting with the car. Restart the unit and try again."); return; }
+  logs_clear();
+  leave_thread(arg);
+}
+
+/* 0, or why not */
+const char *reset_start(void)
+{
+  const char *why = 0;
+  u32 i;
+  in_use(0);                                          /* looks anew at all of them */
+  pl_lock();
+  for (i = 0; i < g_st.ninst; i++) if (g_st.inst[i].used) why = "An app is still open. Apps, then Manage shows which one. Close it first. Nothing was removed.";
+  if (why) ;
+  else if (g_st.update_pending) why = "An update of Homebrew is not finished yet. Restart the unit first.";
+  else if (job_busy()) why = "Wait for the current job to finish.";
+  pl_unlock();
+  if (why) return why;
+  g_stayed = 0;
+  return job_start(JOB_RESET, reset_thread) ? "Another job is running." : 0;
 }

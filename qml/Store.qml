@@ -223,7 +223,7 @@ Rectangle {
                 if (!progress.visible || !progress.running) progress.start(jobTitle(s.job))
                 else progress.title = jobTitle(s.job)
                 progress.selfUpdate = s.job.kind === "selfupdate"
-                progress.leaving = s.job.kind === "leave"
+                progress.leaving = s.job.kind === "leave" || (s.job.kind === "reset" && s.job.app === "Homebrew")
                 progress.canCancel = s.job.cancel === true
                 progress.phase = s.job.phase; progress.done = s.job.done; progress.total = s.job.total
             }
@@ -345,6 +345,19 @@ Rectangle {
         if (!uninstallAsk) { remove(path); return }
         ask("Uninstall " + item.name + "?", "The app and its saved data are deleted from the unit.", path, "", "",
             st.uninstallAsk !== undefined ? "/api/ask?what=uninstall&on=0" : "")       // an older service cannot keep that choice
+    }
+    // Everything that Homebrew brought, for example before the car is sold. What it did not install it leaves alone.
+    function askReset() {
+        for (var i = 0, names = [], open = ""; i < installed.length; i++) { names.push(installed[i].name); if (installed[i].inUse) open = installed[i].name }
+        if (open !== "") {
+            tell(open + " is open", "The unit does not remove an app that is open. It may still be running in the background.\n\n"
+                 + "Disconnect any phone using the app, switch to the radio and open another app. When the bars disappear, try again.")
+            return
+        }
+        var more = names.length - 6
+        ask("Homebrew factory reset?", (names.length > 0 ? "These apps are deleted with their saved data: " + (more > 1 ? names.slice(0, 6).join(", ") + " and " + more + " more" : names.join(", ")) + "\n\n" : "")
+            + "Homebrew, its settings and the logs of the apps are deleted too, and it closes by itself. This cannot be undone. To get it back you need the USB stick again.\n\n"
+            + "Phones, addresses and accounts in the car stay. The car's own factory reset deletes those.", "/api/reset", "Homebrew factory reset", "Reset")
     }
     function remove(path) {
         var id = path.substring(path.indexOf("=") + 1), item = installedItem(id), name = item ? item.name : "The app"
@@ -637,6 +650,7 @@ Rectangle {
     function jobTitle(j, over) {
         if (j.kind === "selfupdate" && goingTo !== "") return over ? (j.error !== "" ? "Homebrew was not changed" : "Homebrew " + goingTo + " is ready") : "Changing Homebrew to " + goingTo
         if (j.kind === "selfupdate") return over ? (j.error !== "" ? "Homebrew was not updated" : st.restartNeeded ? "Homebrew is updated" : "Update downloaded") : "Updating Homebrew"
+        if (j.kind === "reset") return over ? "The reset is not complete" : j.app !== "" && j.app !== "Homebrew" ? "Uninstalling " + j.app : "Removing Homebrew"
         if (j.kind === "leave") return over ? "Homebrew was not removed" : "Removing Homebrew"       // when it was, nobody is there to say so
         var name = j.app !== "" ? j.app : "The app"
         if (j.kind === "uninstall") return over ? (j.error !== "" ? name + " was not removed" : name + " removed") : "Uninstalling " + (j.app !== "" ? name : "the app")

@@ -318,33 +318,35 @@ int store_start_install_from(const st_app *app, const char *repo, int from, int 
 
 /* ---- uninstall ------------------------------------------------------------------------ */
 
-static void uninstall_thread(void *arg)
+const char *uninstall_one(u32 job, u32 id)
 {
   char target[300];
-  u32 job = (u32)(size_t)arg, id;
   int live;
   st_inst *rec;
   pl_lock();
-  id = g_arg.id;
   rec = store_installed(id);
   if (rec) job_app(job, rec->name);
   pl_unlock();
-  if (!rec || id == ST_STORE_ID) { job_end(job, "Only apps installed by the Store can be removed here."); return; }
+  if (!rec || id == ST_STORE_ID) return "Only apps installed by the Store can be removed here.";
   job_phase(job, PH_REMOVING, 0);
   app_root(target, sizeof target, id);
   live = arbiter_remove(id) == ARB_DONE;              /* the unit's app manager first: gone from the menu at once */
-  if (!live && in_use(id)) { job_end(job, IN_USE); return; }       /* it was opened meanwhile: its files are not taken away under it */
-  if (!live && pl_rmtree(target)) {
-    job_end(job, "Some files could not be removed. If the app is open, restart the unit and try again.");
-    return;
-  }
+  if (!live && in_use(id)) return IN_USE;             /* it was opened meanwhile: its files are not taken away under it */
+  if (!live && pl_rmtree(target)) return "Some files could not be removed. If the app is open, restart the unit and try again.";
   forget(id);
   pl_lock();
   g_st.job.live = live;                               /* no other job can have taken the place of a removal */
   if (!live) g_st.restart_needed = 1;
   pl_unlock();
   pl_log("removed 0x%08X, %s", id, live ? "gone now" : "gone from the menu after a restart");
-  job_end(job, 0);
+  return 0;
+}
+
+static void uninstall_thread(void *arg)
+{
+  u32 job = (u32)(size_t)arg, id;
+  pl_lock(); id = g_arg.id; pl_unlock();
+  job_end(job, uninstall_one(job, id));
 }
 
 int store_start_uninstall(u32 id)

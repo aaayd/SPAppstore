@@ -14,7 +14,7 @@ static u32 g_shown;                                   /* number of the job g_st.
 static int g_net_used, g_net_wanted;
 static volatile int g_cancel;                         /* written under the lock */
 /* as the screen knows them (Store.qml, Phases.js), in the order of the enums in store.h */
-static const char *const KINDS[JOB_KINDS] = { "", "refresh", "install", "uninstall", "update", "selfupdate", "leave", "test" };
+static const char *const KINDS[JOB_KINDS] = { "", "refresh", "install", "uninstall", "update", "selfupdate", "leave", "reset", "test" };
 static const char *const PHASES[PHASE_COUNT] = { "", "starting", "downloading", "reading", "verifying", "keeping", "unpacking", "checking the programs", "installing", "handing over", "removing", "checking for updates", "looking for branches", "allowing internet access", "done", "failed" };
 const char *job_kind_name(int kind) { return KINDS[kind]; }
 const char *job_phase_name(int phase) { return PHASES[phase]; }
