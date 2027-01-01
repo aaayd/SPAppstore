@@ -14,7 +14,7 @@ SwipeList {
         return { "id": a.id, "name": a.name, "version": a.installedVersion, "icon": a.icon, "repo": "", "offer": o }
     })
     function pick(text) { return fits(text, store.installed.concat(unrecorded)) }
-    function fits(text, list) { return list.filter(function (a) { return Search.fits(text.trim(), a.name + " " + a.version + " " + (a.repoLabel ? a.repoLabel : a.repo), a.id) }) }
+    function fits(text, list) { return list.filter(function (a) { return Search.fits(text.trim(), a.name + " " + a.version + " " + store.cameFrom(a), a.id) }) }
     rows: fits(query, store.landing.stock.concat(unrecorded))
     keyOf: function (item) { return item.id }
     // The room between the cards belongs to them here: when one goes, its place can close altogether
@@ -59,7 +59,7 @@ SwipeList {
                 }
                 Text { width: parent.width; elide: Text.ElideMiddle; textFormat: Text.PlainText
                        text: row.unsupported ? tr("Your IHU is not supported for this application") : row.lost ? tr("Install to manage this app again.")
-                             : slot.one.repoLabel ? slot.one.repoLabel : slot.one.repo; color: paint.text2; font.pixelSize: 21 * u }
+                             : store.cameFrom(slot.one); color: paint.text2; font.pixelSize: 21 * u }
                 StoreButton {                         // not offered any more: only there to switch it off where it is on
                     u: store.u
                     visible: row.auto

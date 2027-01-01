@@ -581,7 +581,7 @@ Rectangle {
             (conflict ? app.name + " has the same ID as " + app.conflict + ", which is installed. The unit can have only one of them.\n\n"
                         + "If you go on, " + app.conflict + " and its saved data are deleted, and " + app.name + " " + app.version + " takes its place.\n\n" : "")
             + (lost ? lostText(app) + "\n\n" : "")
-            + (moves ? "You have version " + inst.version + " from " + repoText({ "label": inst.repoLabel, "url": inst.repo }) + ". Version " + app.version + " from " + source
+            + (moves ? "You have version " + inst.version + " from " + cameFrom(inst) + ". Version " + app.version + " from " + source
                        + " takes its place. The saved data stays, and updates come from there after that." : "From: " + source)
             + (foreign ? "\n\nThis app is not made for your IHU" + (st.ihu ? " " + st.ihu.replace(", ", " or ") : "") + ". It may not work, or cause trouble." : "")
             + "\n\nApps run with full access to the head unit. Install only from sources you trust."
@@ -707,6 +707,8 @@ Rectangle {
 
     // a repository as a person would type it: aaa/bbb for GitHub, example.org/apps for a web address
     function repoText(r) { return r ? (r.label ? r.label : r.url) : "" }
+    // where an installed app came from: the name of a repository, which stays as it is, or the stick, which has a word in every language
+    function cameFrom(item) { return item.repo === "USB stick" ? tr(item.repo) : repoText({ "label": item.repoLabel, "url": item.repo }) }
 
     function allOff() {
         for (var i = 0; i < repos.length; i++) if (repos[i].on !== false) return false
@@ -741,7 +743,7 @@ Rectangle {
         out.push(["App ID", id])
         if (item) out.push(["Starts with the car", st && parseInt(st.autostart) === parseInt(id) ? tr("Yes") : ""], ["Kept to go back to", item.previous ? item.previous.version : ""])
         if (app) out.push(["Older versions", versionsText(app.versions)], ["Description", unread ? app.summary : "", true])
-        out.push(["Repository", r ? (r.name !== "" ? r.name + "  (" + repoText(r) + ")" : repoText(r)) : item ? (item.repoLabel ? item.repoLabel : item.repo) : "", true])
+        out.push(["Repository", r ? (r.name !== "" ? r.name + "  (" + repoText(r) + ")" : repoText(r)) : item ? cameFrom(item) : "", true])
         out.push(["Folder on the unit", item && item.folder ? item.folder : app ? app.folder : "", true])
         if (app) out.push(["Package", app.url, true], ["SHA-256 of the package", app.sha256, true])
         return out
