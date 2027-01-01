@@ -169,7 +169,7 @@ Rectangle {
         // The unit mostly hides the app instead of closing it: unseen, it asks seldom
         // Language downloads run outside the normal job, but show progress too.
         every: !root.onScreen ? 5000 : root.busy || root.looking || !online || (root.discover && root.discover.looking)
-                                      || (root.packs && root.packs.getting) ? 500 : 1500
+                                      || (root.packs && (root.packs.getting || root.packs.loading)) ? 500 : 1500
         onStChanged: root.st = st
         onAnswered: root.follow(first, same)
     }

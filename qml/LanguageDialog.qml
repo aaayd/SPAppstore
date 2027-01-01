@@ -21,7 +21,9 @@ ChoiceDialog {
     function open(button) { waiting = ""; show(0, button); if (packs && packs.can) store.request("POST", "/api/languages/look", function (r) {}) }
     onNowChanged: if (waiting !== "" && now === waiting) { waiting = ""; close() }
     title: "Choose a language"
-    explains: "Names of apps, what their authors wrote, notifications and logs stay as they are." + (packs && packs.listError ? "\n" + packs.listError : "")
+    // while the list is read for the first time there are only the two lines that are always there: that is said, or it looks like all there is
+    property bool looking: !!packs && packs.can && packs.loading && packs.list.length === 0
+    explains: looking ? "Looking for more languages..." : packs && packs.listError ? packs.listError : "Names of apps, what their authors wrote, notifications and logs stay as they are."
     model: list
     delegate: ChoiceRow {
         property bool getting: modelData.id !== "" && !!languages.packs && languages.packs.getting === modelData.id
