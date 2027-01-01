@@ -1,5 +1,6 @@
 // SPAppstore - the language of the screen: English, those that are on the unit, and those that can be downloaded (core/store/language.c).
-// One that is not here is downloaded when it is tapped, and chosen as soon as it is there.
+// One that is not here is downloaded when it is tapped, and chosen as soon as it is there. Its line says how far that is, and
+// another tap on it calls it off.
 import QtQuick 2.0
 
 ChoiceDialog {
@@ -28,11 +29,14 @@ ChoiceDialog {
         width: languages.rowWidth; current: modelData.id === languages.now
         name: modelData.id === "" ? tr(modelData.name) : modelData.name
         label: name
-        mark: modelData.here || getting ? "" : paint.icon("icon-install.png")
-        note: getting ? "Downloading" : modelData.here ? "" : Math.max(1, Math.round(modelData.size / 1024)) + " kB"
+        property real part: !getting || languages.packs.waiting || !(languages.packs.total > 0) ? 0 : Math.min(1, languages.packs.done / languages.packs.total)
+        mark: getting ? paint.icon("icon-clear.png") : modelData.here ? "" : paint.icon("icon-install.png")       // a tap on one that is on its way calls it off
+        note: getting ? (part > 0 ? Math.round(part * 100) + " %" : "Downloading") : modelData.here ? "" : Math.max(1, Math.round(modelData.size / 1024)) + " kB"
+        progress: getting ? part : -1
         about: failed ? tr(languages.packs.error) : !modelData.here ? modelData.english
              : modelData.id !== "" ? "" : tr(store.spoken.length ? "The unit says: " + store.spoken.join(", ") : "The unit does not say which language it has.")
         onClicked: {
+            if (getting) { languages.waiting = ""; store.request("POST", "/api/language/cancel", function (r) {}); return }
             if (current) { languages.close(); return }
             if (modelData.here) languages.close(); else languages.waiting = modelData.id
             store.act("/api/language?id=" + modelData.id)

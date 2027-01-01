@@ -37,7 +37,8 @@ static u32 g_n;
 static char g_id[12];
 static char g_base[300];                               /* the provider's address, up to its last slash; "": there is none */
 static struct { int running, look, choose, first; char id[12]; } g_todo;      /* what the thread is to do next */
-static struct { int looking, read; u32 at; char getting[12], failed[12], error[200], list_error[200]; } g_now;
+static struct { int looking, read; u32 at; char getting[12], failed[12], error[200], list_error[200]; u32 done, total; int waiting; } g_now;      /* done of total bytes: of the one that is being got */
+static volatile int g_cancel;                          /* the user does not want it any more */
 
 static int id_ok(const char *id)
 {
@@ -227,7 +228,7 @@ void language_load(void)
 
 /* ---- the thread: reads the list, and downloads ------------------------------------- */
 
-typedef struct { u8 *p; u32 n, cap; int full; } mem;
+typedef struct { u8 *p; u32 n, cap; int full, shown; } mem;      /* shown: the screen sees how far it is */
 static int sink(void *vctx, const u8 *p, u32 n)
 {
   mem *m = vctx;
@@ -235,14 +236,15 @@ static int sink(void *vctx, const u8 *p, u32 n)
   memcpy(m->p + m->n, p, k);
   m->n += k;
   m->full |= k < n;
-  return m->full;
+  if (m->shown) g_now.done = m->n;
+  return m->full || (m->shown && g_cancel);
 }
 
-static int stop(void) { return g_st.quit || job_other(); }
+static int stop(void) { return g_st.quit || job_other() || g_cancel; }
 
 /* a file of the provider, with a 0 behind it (pl_free), or 0. A job that wants the network goes first, and then it is asked again;
  * a refresh lets this go first (language_first) */
-static u8 *fetch(const char *ref, u32 max, u32 *n, char *err, u32 cap)
+static u8 *fetch(const char *ref, u32 max, u32 *n, char *err, u32 cap, int shown)
 {
   char url[400];
   st_sink s;
@@ -250,17 +252,19 @@ static u8 *fetch(const char *ref, u32 max, u32 *n, char *err, u32 cap)
   int rc;
   http_resolve(g_base, ref, url, sizeof url);
   for (;;) {
-    while (job_other() && !g_st.quit) pl_sleep(200);
-    if (g_st.quit) return 0;
+    if (shown) { g_now.waiting = 1; g_now.done = 0; }
+    while (job_other() && !g_st.quit && !(shown && g_cancel)) pl_sleep(200);
+    if (g_st.quit || (shown && g_cancel)) return 0;
     memset(&s, 0, sizeof s);
     memset(&m, 0, sizeof m);
     m.p = pl_alloc(max + 1);
     if (!m.p) { st_copy(err, cap, "Out of memory."); return 0; }
-    m.cap = max;
+    m.cap = max; m.shown = shown;
     s.data = sink; s.ctx = &m; s.max = 0xFFFFFFFFu;
     err[0] = 0;
     pl_lock(); g_todo.first = 1; pl_unlock();
     net_begin();
+    if (shown) g_now.waiting = 0;
     http_background(stop);
     if (g_st.slow) pl_sleep(1500);
     rc = http_get(url, &s, err, cap);
@@ -270,7 +274,7 @@ static u8 *fetch(const char *ref, u32 max, u32 *n, char *err, u32 cap)
     if (!rc && !m.full) { *n = m.n; return m.p; }
     pl_free(m.p);
     if (m.full) { st_copy(err, cap, "It is too large."); return 0; }
-    if (!job_other()) return 0;
+    if (!job_other() || (shown && g_cancel)) return 0;
   }
 }
 
@@ -281,7 +285,7 @@ static void look(void)
   char err[200] = "", ids[MOST][12];
   u32 n = 0, i, changed = 0;
   int count = -1;
-  u8 *p = fetch("languages/index.json", LIST_MAX, &n, err, sizeof err), *copy = 0;
+  u8 *p = fetch("languages/index.json", LIST_MAX, &n, err, sizeof err, 0), *copy = 0;
   if (p) {
     copy = pl_alloc(n + 1);
     if (copy) memcpy(copy, p, n);
@@ -311,20 +315,22 @@ static void get(const char *id, int choose)
   const char *why = 0;
   lang l;
   u32 n = 0;
-  int at;
+  int at, shown;
   u8 *p;
   memset(&l, 0, sizeof l);
   pl_lock();
   at = find(id);
+  shown = st_eq(g_now.getting, id);                    /* not one that is brought up to date on the side */
   if (at >= 0) l = g_lang[at];
+  if (shown) { g_now.done = 0; g_now.total = l.size; }
   else if (!g_now.read) st_copy(err, sizeof err, g_now.list_error);      /* nobody knows what there is */
   pl_unlock();
   if (at < 0 || (!l.offered && l.here == NOT_HERE)) why = err[0] ? err : "There is no such language.";
   else if (l.here == OWN || (l.here == LOADED && st_ieq(l.has, l.sha))) { /* it is here */ }
   else {
     st_fmt(ref, sizeof ref, "languages/%s", l.file);
-    p = fetch(ref, FILE_MAX, &n, err, sizeof err);
-    if (!p) why = err[0] ? err : "The language could not be downloaded.";
+    p = fetch(ref, FILE_MAX, &n, err, sizeof err, shown);
+    if (!p) why = shown && g_cancel ? "" : err[0] ? err : "The language could not be downloaded.";
     else {
       data_path(tmp, sizeof tmp, "tmp\\language.json");
       if (pl_write_all(tmp, p, n)) why = "The language could not be saved.";
@@ -346,8 +352,9 @@ static void get(const char *id, int choose)
   at = find(id);
   if (!why && at >= 0 && sha[0] && g_lang[at].here != OWN) { g_lang[at].here = LOADED; st_copy(g_lang[at].has, sizeof g_lang[0].has, sha); }
   if (!why && choose && (why = keep_choice("language", id)) == 0) st_copy(g_id, sizeof g_id, id);
-  if (st_eq(g_now.getting, id)) g_now.getting[0] = 0;
-  if (why || st_eq(g_now.failed, id)) {
+  if (shown) { g_now.getting[0] = 0; g_now.done = g_now.total = 0; g_now.waiting = 0; g_cancel = 0; }
+  if (why && !why[0]) why = "it was called off";       /* which the user knows */
+  else if (why || st_eq(g_now.failed, id)) {
     st_copy(g_now.failed, sizeof g_now.failed, why ? id : "");
     st_copy(g_now.error, sizeof g_now.error, why ? why : "");
   }
@@ -422,6 +429,7 @@ const char *language_get(const char *id, int choose)
     st_copy(g_todo.id, sizeof g_todo.id, id); g_todo.choose = choose;
     st_copy(g_now.getting, sizeof g_now.getting, id);
     g_now.failed[0] = 0; g_now.error[0] = 0;
+    g_now.done = g_now.total = 0; g_now.waiting = 1; g_cancel = 0;
     why = begin();
   }
   pl_unlock();
@@ -447,6 +455,15 @@ const char *language_set(const char *id)
   if (g_todo.id[0]) g_todo.choose = 0;                 /* another one was on its way to be chosen */
   pl_unlock();
   pl_log("language: %s", id[0] ? id : "automatic");
+  return 0;
+}
+
+/* the one that is being downloaded is not wanted any more */
+const char *language_cancel(void)
+{
+  pl_lock();
+  if (g_now.getting[0]) g_cancel = 1;
+  pl_unlock();
   return 0;
 }
 
@@ -490,6 +507,7 @@ void language_json(st_buf *b)
   sb_fmt(b, "],\"languagePacks\":{\"can\":%s,\"read\":%s,\"loading\":%s,\"ask\":%s,\"getting\":\"%s\",\"failed\":\"%s\",\"error\":",
          g_base[0] ? "true" : "false", g_now.read ? "true" : "false", g_now.looking ? "true" : "false", kept_choice("language-no") ? "false" : "true", g_now.getting, g_now.failed);
   sb_json(b, g_now.error);
+  sb_fmt(b, ",\"done\":%u,\"total\":%u,\"waiting\":%s", g_now.done, g_now.total, g_now.getting[0] && g_now.waiting ? "true" : "false");
   sb_str(b, ",\"listError\":"); sb_json(b, g_now.list_error);
   sb_str(b, ",\"list\":[");
   for (i = k = 0; i < g_n; i++) {

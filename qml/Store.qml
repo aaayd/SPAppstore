@@ -182,9 +182,13 @@ Rectangle {
             var o = offerOf(s)
             if (o) languageOffer.ask(o)
         }
-        if (offerGot !== "" && s.languagePacks && s.languagePacks.getting !== offerGot) {
-            if (s.languagePacks.failed === offerGot) notice = s.languagePacks.error
-            offerGot = ""
+        if (offerGot !== "" && s.languagePacks) {       // the question stays until it is there, and says how far it is
+            var lp = s.languagePacks
+            if (lp.getting === offerGot) languageOffer.part = lp.waiting || !(lp.total > 0) ? 0 : Math.min(1, lp.done / lp.total)
+            else {
+                if (lp.failed === offerGot) languageOffer.failed(lp.error); else languageOffer.visible = false
+                offerGot = ""
+            }
         }
         if (!same) {
             var k = JSON.stringify(s.apps)
@@ -942,10 +946,11 @@ Rectangle {
     LanguageDialog { id: languages; anchors.fill: parent; store: root }
     LanguageOffer {
         id: languageOffer; anchors.fill: parent; u: root.u
-        onAnswered: {
-            if (yes) offerGot = id
-            request("POST", yes ? "/api/language/get?id=" + id : "/api/language/no", function (r) { if (r && !r.ok) notice = r.error })
-        }
+        onAnswered: request("POST", yes ? "/api/language/get?id=" + id : "/api/language/no", function (r) {
+            if (yes && r && r.ok) offerGot = id
+            else if (yes) languageOffer.failed(r ? r.error : "The Store service did not answer.")
+        })
+        onCancelled: { offerGot = ""; request("POST", "/api/language/cancel", function (r) {}) }
     }
     TelemetryDialog { id: share; anchors.fill: parent; store: root }
     Diagnostics { id: logs; anchors.fill: parent; u: root.u; store: root }

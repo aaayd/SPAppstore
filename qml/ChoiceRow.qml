@@ -11,6 +11,7 @@ Item {
     property bool current: false
     property bool active: true
     property string mark: ""                      // a small picture at the right end, or ""
+    property real progress: -1                    // 0 to 1: a bar along the bottom that says how far it is; below 0: none
     signal clicked()
 
     height: (about !== "" ? 92 : 72) * u
@@ -29,5 +30,10 @@ Item {
             anchors.right: parent.right; anchors.rightMargin: 18 * u; anchors.verticalCenter: parent.verticalCenter }
     Text { id: hint; anchors.right: parent.right; anchors.rightMargin: (row.mark !== "" ? 64 : 18) * u; anchors.verticalCenter: parent.verticalCenter
            textFormat: Text.PlainText; text: tr(row.note); color: row.active ? paint.text2 : paint.text3; font.pixelSize: 21 * u }
+    Rectangle {
+        visible: row.progress >= 0; x: 72 * u; y: parent.height - 10 * u; width: parent.width - 90 * u; height: 6 * u; radius: 3 * u; color: paint.line
+        Rectangle { width: parent.width * Math.max(0.03, Math.min(1, row.progress)); height: parent.height; radius: parent.radius; color: paint.primary
+                    Behavior on width { NumberAnimation { duration: 250 } } }
+    }
     MouseArea { id: touch; anchors.fill: parent; enabled: row.active; onClicked: row.clicked() }
 }

@@ -89,9 +89,17 @@ class Service(http.server.BaseHTTPRequestHandler):
             if not pack and choose:
                 svc["language"] = name
             elif pack:                              # as the service: it is downloaded first, which takes a moment or fails
-                svc["packs"] = dict(svc["packs"], getting=name, failed="", error="")
+                took = svc.get("pack-takes", 1.5)
+                svc["packs"] = dict(svc["packs"], getting=name, failed="", error="", done=0, total=pack[0]["size"], waiting=False)
+                svc["pack-off"] = False
+
+                def half():
+                    if svc["packs"]["getting"] == name:
+                        svc["packs"] = dict(svc["packs"], done=pack[0]["size"] // 2)
 
                 def over():
+                    if svc["pack-off"]:
+                        return
                     if svc.get("pack-fails"):
                         svc["packs"] = dict(svc["packs"], getting="", failed=name, error=svc["pack-fails"])
                         return
@@ -100,7 +108,11 @@ class Service(http.server.BaseHTTPRequestHandler):
                     svc["languages"] = svc.get("languages", []) + [{"id": name, "name": pack[0]["name"], "own": False, "rev": "abc123"}]
                     if choose:
                         svc["language"] = name
-                threading.Timer(svc.get("pack-takes", 1.5), over).start()
+                threading.Timer(took / 2, half).start()
+                threading.Timer(took, over).start()
+        if self.path == "/api/language/cancel":
+            svc["pack-off"] = True
+            svc["packs"] = dict(svc["packs"], getting="", done=0, total=0)
         if self.path == "/api/language/no":
             svc["packs"] = dict(svc["packs"], ask=False)
         if self.path.startswith("/api/details"):
@@ -3099,18 +3111,27 @@ def main():
         seen = texts(page())
         check("the languages that can be downloaded are listed, with their English name and their size", "/api/languages/look" in svc["posts"] and all(t in seen for t in ("Polski", "Deutsch", "German", "66 kB", "Svenska", "Swedish")) and "Polish" not in seen, seen)
         picture("languages-download")
-        svc["pack-takes"] = 2.5
+        svc["pack-takes"] = 3
         tap("Deutsch")
-        wait(1)
+        wait(0.8)
         check("one of them that is tapped is downloaded, and the list says so", svc["posts"][-1] == "/api/language?id=de" and page() is not None and "Downloading" in texts(page()), (svc["posts"][-2:], texts(page()) if page() else ""))
+        wait(1.4)
+        check("and how far it is", page() is not None and "50 %" in texts(page()), texts(page()) if page() else "")
         picture("languages-downloading")
         wait(4)
         check("and it is there once it has come", page() is None and any(t.endswith(" / Language") for t in texts(plane)) and "Deutsch" in texts(plane), texts(plane))
         tap("Close")
         check("on the other pages too", is_in("Apps", "Repositorys", "Verwalten"), texts(plane))
-        svc.update({"language": "en", "pack-fails": "Cannot reach raw.githubusercontent.com (no connection).", "pack-takes": 0.5})
+        svc.update({"language": "en"})
         wait(2)
         change()
+        tap("Nederlands")
+        wait(1)
+        tap("Nederlands")
+        wait(3.5)
+        check("a second tap on one that is on its way calls it off", svc["posts"][-1] == "/api/language/cancel" and page() is not None and svc["language"] == "en" and "64 kB" in texts(page()) and
+              not [l for l in svc["languages"] if l["id"] == "nl"], (svc["posts"][-2:], texts(page()) if page() else ""))
+        svc.update({"pack-fails": "Cannot reach raw.githubusercontent.com (no connection).", "pack-takes": 0.5})
         tap("Svenska")
         wait(2.5)
         check("one that does not come says why, and the language stays", page() is not None and any("raw.githubusercontent.com" in t for t in texts(page())) and svc["language"] == "en", texts(page()) if page() else "")
@@ -3142,9 +3163,29 @@ def main():
         seen = texts(offer()) if offer() else []
         check("a unit that speaks Swedish is asked in Swedish whether it is to be downloaded", "Svenska" in seen and any(t.startswith("Vi har identifierat ditt spr") for t in seen) and "Installera" in seen and "Nej" in seen, seen)
         picture("language-offer")
+        svc["pack-takes"] = 3
         tap("Installera")
+        wait(2.4)
+        seen = texts(offer()) if offer() else []
+        check("after a yes the question stays and says how far the download is", "50 %" in seen and "Installera" not in seen and "Nej" in seen, seen)
+        picture("language-offer-downloading")
         wait(4)
         check("a yes downloads it, and it is the language of the screen without a choice", offer() is None and "/api/language/get?id=sv" in svc["posts"] and svc["language"] == "" and is_in("Appar", "Hantera"), (svc["posts"], texts(plane)))
+        dutch = dataprovider.languages()["nl"]["words"]
+        svc.update({"pack-fails": "Cannot reach raw.githubusercontent.com (no connection).", "pack-takes": 0.5})
+        unit_says("nl_NL")
+        tap(dutch["Install"])
+        wait(2.5)
+        seen = texts(offer()) if offer() else []
+        check("one that does not come says why in the question, which can be answered again", any("raw.githubusercontent.com" in t for t in seen) and dutch["Install"] in seen, seen)
+        picture("language-offer-failed")
+        del svc["pack-fails"]
+        svc["pack-takes"] = 3
+        tap(dutch["Install"])
+        wait(1)
+        tap(dutch["No"])
+        wait(3.5)
+        check("a no while it is downloaded calls it off, and is no answer for ever", offer() is None and svc["posts"][-1] == "/api/language/cancel" and svc["packs"]["ask"] and not [l for l in svc["languages"] if l["id"] == "nl"], svc["posts"][-3:])
         svc.update(languages=[], language="en", packs=None)
         wait(2)
 

@@ -109,6 +109,19 @@ def run(certs):
         look(True)
         check("language: and it comes when it is tried again", choose("de") and until(lambda: state()["language"] == "de") and packs()["failed"] == "" and words("de") == on_web("de"), packs())
 
+        choose("")
+        os.remove(os.path.join(loaded, "de.json"))       # once more, with a server that takes its time
+        end()
+        begin()
+        look()
+        Handler.hold_part = "de-DE.json"
+        Handler.hold.set()
+        check("language: while one is downloaded the state says so", choose("de") and until(lambda: packs()["getting"] == "de" and not packs()["waiting"]) and packs()["total"] == os.path.getsize(os.path.join(there, "de-DE.json")) and packs()["done"] == 0, packs())
+        check("language: it can be called off: nothing is kept, nothing is chosen, and that is no failure", post("/api/language/cancel")["ok"] and until(lambda: packs()["getting"] == "") and packs()["failed"] == "" and state()["language"] == "" and
+              not os.path.exists(os.path.join(loaded, "de.json")), packs())
+        Handler.hold.clear()
+        Handler.hold_part = ".zip"
+        check("language: and downloaded after all", choose("de") and until(lambda: state()["language"] == "de") and packs()["done"] == 0 and packs()["total"] == 0 and words("de") == on_web("de"), packs())
         rev = {l["id"]: l["rev"] for l in state()["languages"]}
         files["de"][3]["Installed"] = "Vorhanden"        # a translation is changed: the unit takes the new file when it reads the list
         publish()
