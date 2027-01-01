@@ -211,7 +211,7 @@ def button_icons():
     more, d = canvas()                                     # three dots
     for x in (5.2, 12, 18.8):
         d.ellipse([pt(x - 2.1, 9.9), pt(x + 2.1, 14.1)], fill=255)
-    text3 = (142, 145, 143, 0)                             # of qml/Material.js, as onGood and onInfoCard are
+    text3 = (142, 145, 143, 0)                             # of qml/Paint.qml, as overGood and overInfoCard are
     inks.update({"install": (211, 227, 253, 0), "update": (10, 56, 24, 0), "versions": (215, 227, 248, 0), "warning": (255, 202, 69, 0), "manage": (196, 199, 197, 0), "more": (215, 227, 248, 0), "apps": (215, 227, 248, 0), "repos": (215, 227, 248, 0)})
     inks.update({"view-" + name: (215, 227, 248, 0) for name in ("list", "names", "pictures")})
     inks.update({name: text3 for name in ("install-off", "update-off", "done", "blocked", "waiting")})
@@ -250,7 +250,7 @@ def rings():
         return pic.resize((size, size), Image.LANCZOS)
 
     def save(alpha, name):
-        for end, ink in [("", (168, 199, 250))] + [("-" + m, c) for m, c in moods().items()]:       # the first is primary of qml/Material.js
+        for end, ink in [("", (168, 199, 250))] + [("-" + m, c) for m, c in moods().items()]:       # the first is primary of qml/Paint.qml
             out = Image.new("RGBA", alpha.size, ink + (0,))
             out.putalpha(alpha)
             out.save(os.path.join(APP, "qml", "icon-%s%s.png" % (name, end)), optimize=True)

@@ -287,7 +287,7 @@ def main():
 
     app = QGuiApplication(sys.argv[:1])
     if "--mood" in args:
-        app.setApplicationVersion("mood " + args[args.index("--mood") + 1])       # as view/mood.cpp does
+        light = int(args[args.index("--mood") + 1])
     app.setFont(QFont("Segoe UI"))                  # about as wide as the unit's own
     view = QQuickView()
     view.setTitle("SPAppstore - preview on a PC (the unit's centre display is 768 x 1024)")
@@ -296,6 +296,8 @@ def main():
     if view.errors():
         stop_service()
         sys.exit("\n".join(e.toString() for e in view.errors()))
+    if "--mood" in args:
+        view.rootObject().setProperty("light", light)       # as view/shell.cpp does
     screen = app.primaryScreen().availableGeometry()
     height = min(1024, screen.height() - 60)        # keep the unit's 3:4 shape on a smaller monitor
     view.resize(height * 768 // 1024, height)

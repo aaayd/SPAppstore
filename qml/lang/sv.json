@@ -1,6 +1,8 @@
 {
  "name": "Svenska",
  "words": {
+  "Match the ambient light": "Följ stämningsljusets färg",
+  "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew får samma färg. När det är av är den alltid blå.",
   "Apps": "Appar",
   "Installed": "Installerat",
   "Repositories": "Källor",

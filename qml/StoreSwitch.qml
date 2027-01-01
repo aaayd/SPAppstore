@@ -1,6 +1,5 @@
 // SPAppstore - an on/off switch. It does not change by itself: "on" follows the state of what it switches.
 import QtQuick 2.0
-import "Material.js" as M
 
 Item {
     id: toggle
@@ -13,12 +12,12 @@ Item {
     Rectangle {
         anchors.centerIn: parent
         width: 78 * u; height: 44 * u; radius: 22 * u
-        color: toggle.on ? M.primary : M.raised; border.color: M.text3; border.width: toggle.on ? 0 : 2
+        color: toggle.on ? paint.primary : paint.raised; border.color: paint.text3; border.width: toggle.on ? 0 : 2
         opacity: toggle.active ? 1 : 0.55
         Rectangle {
             x: toggle.on ? parent.width - width - 5 * u : 9 * u; anchors.verticalCenter: parent.verticalCenter
             width: (toggle.on ? 34 : 26) * u; height: width; radius: width / 2
-            color: toggle.on ? M.onPrimary : M.text3
+            color: toggle.on ? paint.overPrimary : paint.text3
             Behavior on x { NumberAnimation { duration: 120 } }
         }
     }

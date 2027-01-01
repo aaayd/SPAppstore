@@ -1,6 +1,8 @@
 {
   "name": "Ελληνικά",
   "words": {
+    "Match the ambient light": "Χρώμα ατμοσφαιρικού φωτισμού",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Το Homebrew παίρνει το χρώμα του. Όταν είναι ανενεργό, είναι πάντα μπλε.",
     "Apps": "Εφαρμογές",
     "Installed": "Εγκατεστημένη",
     "Repositories": "Αποθετήρια",

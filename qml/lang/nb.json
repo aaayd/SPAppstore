@@ -1,6 +1,8 @@
 {
   "name": "Norsk",
   "words": {
+    "Match the ambient light": "Følg stemningslysets farge",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew får samme farge. Når dette er av, er den alltid blå.",
     "Apps": "Apper",
     "Installed": "Installert",
     "Repositories": "Kilder",

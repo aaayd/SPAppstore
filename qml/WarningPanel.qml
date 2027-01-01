@@ -1,6 +1,5 @@
 // SPAppstore - what the warning sign stands for (WarningButton.qml), in a box that comes out of it. A touch beside it closes it.
 import QtQuick 2.0
-import "Material.js" as M
 
 Item {
     id: panel
@@ -29,13 +28,13 @@ Item {
     NumberAnimation { id: grow; target: panel; property: "shown"; duration: 190; easing.type: Easing.OutCubic }
 
     MouseArea { anchors.fill: parent; onClicked: panel.close() }
-    Rectangle { anchors.fill: parent; color: M.scrim; opacity: panel.shown * 0.7 }
-    Rectangle { x: panel.fromX - width / 2; y: box.y - height / 2; width: 26 * u; height: width; rotation: 45; color: M.dialog; opacity: panel.shown }     // it points to the sign
+    Rectangle { anchors.fill: parent; color: paint.scrim; opacity: panel.shown * 0.7 }
+    Rectangle { x: panel.fromX - width / 2; y: box.y - height / 2; width: 26 * u; height: width; rotation: 45; color: paint.dialog; opacity: panel.shown }     // it points to the sign
     Rectangle {
         id: box
         x: Math.max(20 * u, Math.min(parent.width - width - 20 * u, panel.fromX - width * 0.8)); y: panel.fromY + 18 * u
         width: Math.min(parent.width - 40 * u, 620 * u); height: Math.min(parent.height - y - 16 * u, rows.height + 48 * u)
-        radius: 28 * u; color: M.dialog; opacity: panel.shown
+        radius: 28 * u; color: paint.dialog; opacity: panel.shown
         scale: 0.85 + 0.15 * panel.shown; transformOrigin: Item.TopRight
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Flickable {
@@ -52,8 +51,8 @@ Item {
                         Column {
                             id: words
                             x: 58 * u; width: parent.width - x; spacing: 8 * u
-                            Text { width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: tr(modelData.title); color: M.text; font.pixelSize: 27 * u; font.bold: true }
-                            Text { width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: tr(modelData.text); color: M.text2; font.pixelSize: 23 * u }
+                            Text { width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: tr(modelData.title); color: paint.text; font.pixelSize: 27 * u; font.bold: true }
+                            Text { width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: tr(modelData.text); color: paint.text2; font.pixelSize: 23 * u }
                             StoreButton {
                                 u: panel.u
                                 visible: modelData.done !== ""

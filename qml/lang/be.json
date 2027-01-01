@@ -2,6 +2,8 @@
   "name": "Беларуская",
   "plural": ["(^|[^1])1$", "(^|[^1])[2-4]$"],
   "words": {
+    "Match the ambient light": "Колер як у падсветкі салона",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew прымае яе колер. Калі выключана, ён заўсёды сіні.",
     "Apps": "Праграмы",
     "Installed": "Усталявана",
     "Repositories": "Рэпазіторыі",

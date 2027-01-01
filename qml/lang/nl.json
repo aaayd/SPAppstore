@@ -1,6 +1,8 @@
 {
  "name": "Nederlands",
  "words": {
+  "Match the ambient light": "Kleur van de sfeerverlichting",
+  "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew neemt die kleur over. Als dit uit staat, is het altijd blauw.",
   "Apps": "Apps",
   "Installed": "Geïnstalleerd",
   "Repositories": "Bronnen",

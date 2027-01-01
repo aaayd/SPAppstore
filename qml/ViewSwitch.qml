@@ -1,7 +1,6 @@
 // SPAppstore - how the apps are listed: as cards, as tiles with their names, or as pictures alone. A round button that shows how it is
 // now; tapped, it opens over the filters beside it into a switch with the three signs, and closes again by itself.
 import QtQuick 2.0
-import "Material.js" as M
 
 Item {
     id: views
@@ -27,12 +26,12 @@ Item {
     Rectangle {
         id: bar
         anchors.right: parent.right; width: views.width + (views.room - views.width) * views.out; height: parent.height; radius: height / 2
-        color: M.card; clip: true
+        color: paint.card; clip: true
         property real each: views.room / 3
         Rectangle {                               // where it is now
             property real edge: 6 * u
             x: views.at * bar.each + edge; y: edge; width: bar.each - 2 * edge; height: parent.height - 2 * edge; radius: height / 2
-            color: M.tonal; opacity: views.out
+            color: paint.tonal; opacity: views.out
             Behavior on x { enabled: views.open; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         }
         Repeater {
@@ -47,7 +46,7 @@ Item {
                 MouseArea { id: sign; property string label: views.all[index][1]; visible: views.open; anchors.fill: parent; onClicked: views.pick(views.all[index][0]) }
             }
         }
-        Rectangle { anchors.fill: parent; radius: parent.radius; color: M.onTonal; opacity: touch.pressed ? 0.18 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
+        Rectangle { anchors.fill: parent; radius: parent.radius; color: paint.overTonal; opacity: touch.pressed ? 0.18 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
         MouseArea { id: touch; property string label: "Change view"; visible: !views.open; anchors.fill: parent; onClicked: views.open = true }
     }
 }

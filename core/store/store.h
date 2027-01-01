@@ -90,6 +90,7 @@ typedef struct {
   int unasked[ASKS];                  /* what is done without the question first (asks.c) */
   int auto_add;                       /* what Discover finds goes into the list by itself (autoadd.c) */
   int details;                        /* the state also says what only few want to know of each app (asks.c) */
+  int mood_off;                       /* the screen keeps its usual colours (asks.c) */
   u32 view;                           /* how the screen lists the apps (asks.c) */
   u32 log_days;                       /* after how many days old logs are deleted (logs.c); 0 = never */
   char board[48];                     /* the board revision the unit reports, for people to read */
@@ -125,6 +126,7 @@ const char *ask_set(const char *what, int on);        /* ask before "add" (a rep
 const char *language_set(const char *id);              /* of the screen, "": the unit's; 0, or why not */
 void *language_file(const char *id, u32 *n);          /* what it is made of, to be freed; 0: there is none */
 const char *store_details(int on);                    /* more about each app in the state, or not; 0, or why not */
+const char *store_mood(int on);                       /* the colour of the car's mood light for the screen, or not */
 const char *store_view(const char *name);             /* how the screen lists the apps: list, names or pictures; 0, or why not */
 const char *store_view_name(void);
 const char *store_ihu_any(int on);                    /* switches the check of apps' IHU versions off or on */

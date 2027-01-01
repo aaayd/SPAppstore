@@ -220,7 +220,7 @@ extern "C" int ihu_main(void)
 
   StoreShell *shell = shell_start(view);
   bool permits = permit_start(view->engine());             /* before the QML asks the service for anything */
-  mood_tell();
+  mood_wait();
   show_screen(shell, view, dir);
   ihu_log(L"[store] entering the event loop");
   int rc = QGuiApplication::exec();

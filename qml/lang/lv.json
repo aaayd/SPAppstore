@@ -2,6 +2,8 @@
   "name": "Latviešu",
   "plural": ["(^|[^1])1$", "(^|[^1])[2-9]$"],
   "words": {
+    "Match the ambient light": "Salona apgaismojuma krāsa",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew pārņem tā krāsu. Kad tas ir izslēgts, vienmēr ir zils.",
     "Apps": "Lietotnes",
     "Installed": "Instalēta",
     "Repositories": "Repozitoriji",

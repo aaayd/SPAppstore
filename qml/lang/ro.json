@@ -2,6 +2,8 @@
   "name": "Română",
   "plural": ["^1$", "(^[02-9]|0[1-9]|1[0-9])$"],
   "words": {
+    "Match the ambient light": "Culoarea luminii ambientale",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew îi preia culoarea. Când este oprit, este mereu albastru.",
     "Apps": "Aplicații",
     "Installed": "Instalată",
     "Repositories": "Depozite",

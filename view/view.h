@@ -28,7 +28,9 @@ void notices_stop();
 
 /* mood.cpp */
 void mood_ask();                                     /* asks the unit for the colour of its mood light, beside everything else */
-void mood_tell();                                    /* before the QML is loaded: tells it the colour */
+void mood_wait();                                   /* until that is done, but not for long */
+int mood_light();                                   /* the colour as it is now, 2 to 8; 0: the usual ones */
+bool mood_off();                                    /* the user does not want it */
 
 /* self_install.cpp */
 bool view_is_staged();                               /* this is the staged copy, started as the installer */

@@ -2,7 +2,6 @@
 // a disc grows on the picture meanwhile, and to let go before it is full calls it off. What there is to say of it is on the picture: a tick when it is on this unit, an arrow
 // up when there is a newer one, pale when it is not for this unit, and the ring while it is on its way.
 import QtQuick 2.0
-import "Material.js" as M
 import "States.js" as States
 
 Item {
@@ -55,7 +54,7 @@ Item {
     LetterIcon {
         id: icon
         u: 1; size: tile.face; x: Math.round((tile.width - width) / 2); y: tile.rim
-        picture: store.pictureOf(app); name: app.name; appId: app.id; dim: tile.unsupported; under: M.surface
+        picture: store.pictureOf(app); name: app.name; appId: app.id; dim: tile.unsupported; under: paint.surface
         opacity: store.flying === "" + app.id ? 0 : tile.coming ? 0.32 : 1 - 0.68 * tile.full
         Behavior on opacity { enabled: store.flying === "" && tile.charge === 0; NumberAnimation { duration: 220 } }
         mark: 0.34; sign: tile.newer ? "icon-update.png" : "icon-here.png"
@@ -65,7 +64,7 @@ Item {
     Text {
         visible: tile.named
         anchors.top: icon.bottom; anchors.topMargin: Math.round(10 * u); width: parent.width; horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight; textFormat: Text.PlainText; text: app.name; color: tile.unsupported ? M.text3 : M.text; font.pixelSize: 22 * u
+        elide: Text.ElideRight; textFormat: Text.PlainText; text: app.name; color: tile.unsupported ? paint.text3 : paint.text; font.pixelSize: 22 * u
     }
     MouseArea {
         id: touch
@@ -90,13 +89,13 @@ Item {
         Item {
             objectName: "holdDisc"
             Rectangle {
-                anchors.centerIn: parent; width: 2 * Math.round(40 * u); height: width; radius: width / 2; color: tile.newer ? M.good : M.infoCard
+                anchors.centerIn: parent; width: 2 * Math.round(40 * u); height: width; radius: width / 2; color: tile.newer ? paint.good : paint.infoCard
                 scale: 0.35 + 0.65 * tile.full; opacity: Math.min(1, tile.full * 3)
-                Image { anchors.centerIn: parent; width: Math.round(parent.width * 0.5); height: width; smooth: true; source: tile.newer ? "icon-update.png" : M.icon("icon-install.png") }
+                Image { anchors.centerIn: parent; width: Math.round(parent.width * 0.5); height: width; smooth: true; source: tile.newer ? "icon-update.png" : paint.icon("icon-install.png") }
             }
             Rectangle {                           // closes in on it: full when both meet
                 anchors.centerIn: parent; width: 2 * Math.round(40 * u); height: width; radius: width / 2; color: "transparent"
-                border.color: tile.newer ? M.good : M.primary; border.width: Math.round(4 * u); scale: 1.5 - 0.5 * tile.full; opacity: tile.full
+                border.color: tile.newer ? paint.good : paint.primary; border.width: Math.round(4 * u); scale: 1.5 - 0.5 * tile.full; opacity: tile.full
             }
         }
     }
@@ -114,7 +113,7 @@ Item {
             }
             Rectangle {                           // it can be called off
                 objectName: "crossBadge"
-                width: Math.round(tile.face * 0.34); height: width; radius: width / 2; color: M.tonal; border.color: M.surface; border.width: Math.round(tile.face * 0.036)
+                width: Math.round(tile.face * 0.34); height: width; radius: width / 2; color: paint.tonal; border.color: paint.surface; border.width: Math.round(tile.face * 0.036)
                 x: parent.width - width * 0.74; y: -width * 0.26; scale: tile.stops ? 1 : 0
                 Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
                 Image { anchors.centerIn: parent; width: Math.round(parent.width * 0.56); height: width; smooth: true; source: "icon-clear.png" }
@@ -132,13 +131,13 @@ Item {
             Rectangle {                           // one wave goes out from it
                 property real wave: store.landing.part(tile.since, 80, 620)
                 anchors.centerIn: parent; width: flight.large * (1 + 0.8 * wave); height: width; radius: width / 2; visible: wave < 1
-                color: "transparent"; border.color: M.good; border.width: Math.max(1, Math.round(5 * u * (1 - wave))); opacity: 0.8 * (1 - wave)
+                color: "transparent"; border.color: paint.good; border.width: Math.max(1, Math.round(5 * u * (1 - wave))); opacity: 0.8 * (1 - wave)
             }
             Rectangle {
                 objectName: "landingTick"
                 property real from: (flight.width - flight.large) / 2
                 property real to: flight.width - flight.small * 0.74
-                x: from + (to - from) * flight.way; y: x; width: flight.side; height: width; radius: width / 2; color: M.good
+                x: from + (to - from) * flight.way; y: x; width: flight.side; height: width; radius: width / 2; color: paint.good
                 scale: 0.55 + 0.45 * store.landing.pop(tile.since)
                 Image { anchors.centerIn: parent; width: parent.width * 0.7; height: width; smooth: true; source: "icon-here.png" }
             }

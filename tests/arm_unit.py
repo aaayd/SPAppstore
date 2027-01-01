@@ -1022,10 +1022,6 @@ def read_process(p, t):
     return 1
 
 
-def qt_version(p, t):
-    p.qt["version"] = (p.wstr(p.u32(p.arg(0))), list(p.qt["order"]))
-
-
 CALLS = {
     "GetSystemInfo": fill((20, 4), (32, 0x0002000F)), "GlobalMemoryStatus": fill((8, 1024 << 20), (12, 500 << 20)), "GetVersionExW": fill((4, 7), (8, 0), (12, 2864)),
     "IsProcessorFeaturePresent": lambda p, t: p.arg(0) in (0x80000001, 0x8000001B),
@@ -1045,7 +1041,7 @@ CALLS = {
     "OpenProcess": open_process, "ReadProcessMemory": read_process, "CreateToolhelp32Snapshot": programs, "Process32First": next_program, "Process32Next": next_program, "CloseToolhelp32Snapshot": no_programs,
     "??0NString@@QAA@PB_W@Z": nstring, "??0QVariant@@QAA@H@Z": qt_variant}
 STARTS = [
-    ("?setApplicationVersion@", qt_version), ("?GetVINCurrent@", car_vin), ("??1APS_UserDataSetting@", car_vin_gone), *(("?Get%s@APS_" % n, car_setting) for n in CAR),
+    ("?GetVINCurrent@", car_vin), ("??1APS_UserDataSetting@", car_vin_gone), *(("?Get%s@APS_" % n, car_setting) for n in CAR),
     ("?NotifyInstall@", lambda p, t: arbiter(p, t, "%d %s %s" % (p.arg(0), p.wstr(p.u32(p.arg(1))), p.wstr(p.u32(p.arg(1) + 8)) if p.u32(p.arg(1) + 8) else ""))),
     ("?RequestActivateQtApplication@", lambda p, t: arbiter(p, t, "3 %s -" % p.wstr(p.u32(p.arg(0))))), ("?GetInstance@", yes), ("??_FIPI_", this), ("?GetQexecId@", lambda p, t: 4),
     ("?SetOnEventCallback@", set_callback), ("?SetOffEventCallback@", yes), ("?RequestStreamConnection@", stream_connection), ("?RequestStreamControl@", stream_control),

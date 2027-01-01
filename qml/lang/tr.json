@@ -1,6 +1,8 @@
 {
  "name": "Türkçe",
  "words": {
+  "Match the ambient light": "Ortam ışığının rengi",
+  "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew onun rengini alır. Bu kapalıyken her zaman mavidir.",
   "Apps": "Uygulamalar",
   "Installed": "Yüklü",
   "Repositories": "Depolar",

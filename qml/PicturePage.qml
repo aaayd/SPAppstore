@@ -1,6 +1,5 @@
 // SPAppstore - the pictures of an app's page, each as large as the screen. A swipe shows the next one, a tap closes it.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: view
@@ -48,13 +47,13 @@ Rectangle {
         }
     }
     Rectangle {
-        x: 12 * u; y: 12 * u; width: 72 * u; height: width; radius: width / 2; color: M.scrim
+        x: 12 * u; y: 12 * u; width: 72 * u; height: width; radius: width / 2; color: paint.scrim
         StoreButton { u: view.u; anchors.fill: parent; kind: "icon"; icon: "icon-back.png"; label: "Close the picture"; onClicked: view.close() }
     }
     Rectangle {
         visible: view.pictures.length > 1
         anchors.bottom: parent.bottom; anchors.bottomMargin: 20 * u; anchors.horizontalCenter: parent.horizontalCenter
-        width: place.width + 36 * u; height: 44 * u; radius: height / 2; color: M.scrim
-        Text { id: place; anchors.centerIn: parent; text: tr((view.at + 1) + " of " + view.pictures.length); color: M.text; font.pixelSize: 22 * u }
+        width: place.width + 36 * u; height: 44 * u; radius: height / 2; color: paint.scrim
+        Text { id: place; anchors.centerIn: parent; text: tr((view.at + 1) + " of " + view.pictures.length); color: paint.text; font.pixelSize: 22 * u }
     }
 }

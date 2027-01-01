@@ -1,12 +1,11 @@
 // SPAppstore - a question with Cancel and Yes, before anything that changes the unit. Without an action it is
 // a message with OK.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: confirm
     visible: false
-    color: M.scrim
+    color: paint.scrim
     property real u: 1
     signal accepted(string action, string doing)
     property string action: ""
@@ -20,12 +19,12 @@ Rectangle {
     }
     MouseArea { anchors.fill: parent }                 // swallow touches behind the box
     Rectangle {
-        anchors.centerIn: parent; width: parent.width - 80 * u; height: confirmBody.height + 150 * u; radius: 28 * u; color: M.dialog
+        anchors.centerIn: parent; width: parent.width - 80 * u; height: confirmBody.height + 150 * u; radius: 28 * u; color: paint.dialog
         Column {
             id: confirmBody
             x: 36 * u; y: 32 * u; width: parent.width - 72 * u; spacing: 18 * u
-            Text { id: confirmTitle; property string said: ""; text: tr(said); textFormat: Text.PlainText; width: parent.width; wrapMode: Text.WordWrap; color: M.text; font.pixelSize: 34 * u }
-            Text { id: confirmDetail; property string said: ""; text: tr(said); textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; color: M.text2; font.pixelSize: 24 * u }
+            Text { id: confirmTitle; property string said: ""; text: tr(said); textFormat: Text.PlainText; width: parent.width; wrapMode: Text.WordWrap; color: paint.text; font.pixelSize: 34 * u }
+            Text { id: confirmDetail; property string said: ""; text: tr(said); textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; color: paint.text2; font.pixelSize: 24 * u }
             Item {
                 property string label: "Don't show again"
                 visible: confirm.never !== ""
@@ -34,10 +33,10 @@ Rectangle {
                     objectName: "neverBox"
                     property bool on: confirm.ticked
                     anchors.verticalCenter: parent.verticalCenter; width: 36 * u; height: 36 * u; radius: 6 * u
-                    color: on ? M.primary : "transparent"; border.color: M.text2; border.width: on ? 0 : 3 * u
-                    Image { anchors.centerIn: parent; width: 30 * u; height: 30 * u; smooth: true; visible: confirm.ticked; source: M.icon("icon-check.png") }
+                    color: on ? paint.primary : "transparent"; border.color: paint.text2; border.width: on ? 0 : 3 * u
+                    Image { anchors.centerIn: parent; width: 30 * u; height: 30 * u; smooth: true; visible: confirm.ticked; source: paint.icon("icon-check.png") }
                 }
-                Text { id: neverText; x: 54 * u; anchors.verticalCenter: parent.verticalCenter; text: tr(parent.label); color: M.text; font.pixelSize: 24 * u }
+                Text { id: neverText; x: 54 * u; anchors.verticalCenter: parent.verticalCenter; text: tr(parent.label); color: paint.text; font.pixelSize: 24 * u }
                 MouseArea { anchors.fill: parent; onClicked: confirm.ticked = !confirm.ticked }
             }
         }

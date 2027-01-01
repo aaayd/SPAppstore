@@ -2,6 +2,8 @@
   "name": "Malti",
   "plural": ["^1$", "^2$", "(^0|^[3-9]|0[3-9]|10)$", "1[1-9]$"],
   "words": {
+    "Match the ambient light": "Il-kulur tad-dawl ambjentali",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew jieħu l-kulur tiegħu. Meta jkun mitfi, ikun dejjem blu.",
     "Apps": "Apps",
     "Installed": "Installata",
     "Repositories": "Repożitorji",

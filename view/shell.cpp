@@ -85,7 +85,7 @@ public:
   QQuickView *const view;
 
   StoreShell(QQuickView *v, QIVIBuiltInSystemUI *ui)
-    : QObject(0), view(v), sysui(ui), timer(0), ticks(0), changing(false), allowed(false), loaded(false), frames(0), blank(0), described(0), last() {}
+    : QObject(0), view(v), sysui(ui), timer(0), ticks(0), light(-1), slow(false), changing(false), allowed(false), loaded(false), frames(0), blank(0), described(0), last() {}
 
   const QMetaObject *metaObject() const override { return &shell_meta; }
   void *qt_metacast(const char *name) override
@@ -124,6 +124,7 @@ public:
   {
     ihu_log(L"[store] notifyDidSetWidgetState");
     changing = false;
+    lookAtLight();                                     /* it may be another one since the app was last seen */
     applyLayout();
     sysui->reportDidSetWidgetStateCompleted(QIVIBuiltInSystemUI::DrawingResultFirstDrawCompleted);
     watch();
@@ -145,9 +146,22 @@ public:
   {
     loaded = true;
     memset(&last, 0, sizeof last);                   /* this QML was not told its place yet */
+    QObject *root = reinterpret_cast<QObject *>(view->rootObject());
+    if (root) root->setProperty("plain", QVariant((int)mood_off()));
+    light = -1;
+    lookAtLight();
     if (!sysui) { render(true); return; }              /* no way to ask the unit: just show it */
     applyLayout();
     watch();
+  }
+
+  void lookAtLight()
+  {
+    QObject *root = reinterpret_cast<QObject *>(view->rootObject());
+    int now = mood_light();
+    if (now == light || !root) return;
+    light = now;
+    root->setProperty("light", QVariant(now));
   }
 
   /* The window covers the whole screen and stays there; the app moves inside it (qml/main.qml). */
@@ -179,6 +193,8 @@ protected:
   /* right after a change the unit may not have settled the place yet: ask again for six seconds */
   void timerEvent(QTimerEvent *) override
   {
+    lookAtLight();
+    if (slow) return;
     applyLayout();                                       /* full screen is only asked for by the user: onFull */
     /* shown for two seconds and nothing drawn: the window is hidden and shown again, which up to 0.1.9 every
      * start did and which brought the first frame */
@@ -189,13 +205,20 @@ protected:
       view->window()->requestActivate();
       if (blank < 40) ticks = 24;
     }
-    if (--ticks <= 0 && timer) { killTimer(timer); timer = 0; ihu_log(L"[store] settled: state %u, %u frames drawn", last.layoutState, frames); }
+    if (--ticks <= 0 && timer) {
+      killTimer(timer);
+      slow = allowed;
+      timer = slow ? startTimer(1000, Qt::CoarseTimer) : 0;
+      ihu_log(L"[store] settled: state %u, %u frames drawn", last.layoutState, frames);
+    }
   }
 
 private:
   void watch()
   {
     ticks = 24;
+    if (timer && slow) { killTimer(timer); timer = 0; }
+    slow = false;
     if (!timer) timer = startTimer(250, Qt::CoarseTimer);
   }
 
@@ -211,6 +234,8 @@ private:
 
   QIVIBuiltInSystemUI *sysui;
   int timer, ticks;
+  int light;                                           /* the mood light as the QML knows it */
+  bool slow;                                           /* the timer only looks at that */
   bool changing, allowed, loaded;
   unsigned frames, blank;
   int described;                                       /* the tile: 0 to be given, 1 name and picture, 2 empty */

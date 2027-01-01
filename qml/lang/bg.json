@@ -1,6 +1,8 @@
 {
   "name": "Български",
   "words": {
+    "Match the ambient light": "Цвят като околното осветление",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew приема неговия цвят. Когато е изключено, винаги е син.",
     "Apps": "Приложения",
     "Installed": "Инсталирано",
     "Repositories": "Хранилища",

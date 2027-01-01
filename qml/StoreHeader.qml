@@ -1,6 +1,5 @@
 // SPAppstore - the bar along the top: the logo, room for the switch between the sections (StoreTabs.qml), the gear that opens SettingsPage, the "i" that opens InfoDialog, and the warning sign.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: header
@@ -11,7 +10,7 @@ Rectangle {
     signal warningsAsked(var sign)
 
     height: 96 * u
-    color: M.surface
+    color: paint.surface
     Image {
         id: logo
         source: "logo.png"; smooth: true
@@ -20,12 +19,12 @@ Rectangle {
     Text {                                        // on the small tile, which has no sections
         visible: store.compact
         anchors.left: logo.right; anchors.leftMargin: 16 * u; anchors.verticalCenter: parent.verticalCenter
-        text: "Homebrew"; color: M.text; font.pixelSize: 38 * u
+        text: "Homebrew"; color: paint.text; font.pixelSize: 38 * u
     }
     Text {
         visible: store.compact && !store.online
         anchors.right: gear.left; anchors.rightMargin: 10 * u; anchors.verticalCenter: parent.verticalCenter
-        text: tr("starting..."); color: M.text2; font.pixelSize: 24 * u
+        text: tr("starting..."); color: paint.text2; font.pixelSize: 24 * u
     }
     SettingsButton {
         id: gear

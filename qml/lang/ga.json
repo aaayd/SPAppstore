@@ -2,6 +2,8 @@
   "name": "Gaeilge",
   "plural": ["^1$", "^2$", "^[3-6]$", "^([7-9]|10)$"],
   "words": {
+    "Match the ambient light": "Dath an tsolais thimpeallaigh",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Glacann Homebrew a dhath. Nuair atá sé seo múchta, bíonn sé gorm i gcónaí.",
     "Apps": "Aipeanna",
     "Installed": "Suiteáilte",
     "Repositories": "Stórlanna",

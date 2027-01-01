@@ -1,7 +1,6 @@
 // SPAppstore - the warning sign beside the gear, while something is not as it should be (Store.qml: warnings). It pops up,
 // shakes and sends out a ring; a few times more until it was looked at, then it keeps still: this is seen while driving, too.
 import QtQuick 2.0
-import "Material.js" as M
 
 Item {
     id: icon
@@ -32,10 +31,10 @@ Item {
         property real wave: 0
         id: ring
         anchors.centerIn: parent; width: (60 + 30 * wave) * u; height: width; radius: width / 2
-        color: "transparent"; border.color: M.warn; border.width: Math.max(1, 4 * u * (1 - wave)); opacity: wave > 0 ? 0.8 * (1 - wave) : 0
+        color: "transparent"; border.color: paint.warn; border.width: Math.max(1, 4 * u * (1 - wave)); opacity: wave > 0 ? 0.8 * (1 - wave) : 0
         NumberAnimation { id: ripple; target: ring; property: "wave"; from: 0; to: 1; duration: 850; loops: 2; easing.type: Easing.OutCubic; onStopped: ring.wave = 0 }
     }
-    Rectangle { anchors.fill: parent; radius: width / 2; color: M.warnCard; scale: Math.min(1, icon.pop) * (touch.pressed ? 0.92 : 1) }
+    Rectangle { anchors.fill: parent; radius: width / 2; color: paint.warnCard; scale: Math.min(1, icon.pop) * (touch.pressed ? 0.92 : 1) }
     Image {
         id: sign
         objectName: "warningSign"
@@ -52,8 +51,8 @@ Item {
     }
     Rectangle {                                   // how many, if there are several
         visible: icon.count > 1
-        anchors.right: parent.right; anchors.rightMargin: -4 * u; y: -4 * u; width: 26 * u; height: width; radius: width / 2; color: M.text
-        Text { anchors.centerIn: parent; text: icon.count; color: M.surface; font.pixelSize: 18 * u; font.bold: true }
+        anchors.right: parent.right; anchors.rightMargin: -4 * u; y: -4 * u; width: 26 * u; height: width; radius: width / 2; color: paint.text
+        Text { anchors.centerIn: parent; text: icon.count; color: paint.surface; font.pixelSize: 18 * u; font.bold: true }
     }
     MouseArea { id: touch; anchors.fill: parent; anchors.margins: -5 * u; enabled: icon.on; onClicked: icon.clicked() }
 }

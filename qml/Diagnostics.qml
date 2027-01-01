@@ -2,12 +2,11 @@
 // The files are read straight from the unit's disk, so that works even when the Store service does not
 // answer. Saving them to a USB stick is done by the service (core/store/logs.c).
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: diag
     visible: false
-    color: M.surface
+    color: paint.surface
 
     property real u: 1
     property var store                            // Store.qml: to ask the service
@@ -90,13 +89,13 @@ Rectangle {
         anchors.left: saveButton.right; anchors.leftMargin: 14 * u; anchors.right: parent.right; anchors.rightMargin: 16 * u
         anchors.verticalCenter: saveButton.verticalCenter
         wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; font.pixelSize: 19 * u
-        color: diag.saving ? M.text2 : diag.saved ? M.good : M.danger
+        color: diag.saving ? paint.text2 : diag.saved ? paint.good : paint.danger
         text: diag.said
     }
     Text {
         id: where
         anchors.top: saveButton.bottom; anchors.topMargin: 10 * u; x: 16 * u; width: parent.width - 32 * u
-        wrapMode: Text.WrapAnywhere; color: M.text2; font.pixelSize: 16 * u
+        wrapMode: Text.WrapAnywhere; color: paint.text2; font.pixelSize: 16 * u
         text: "screen: " + Qt.resolvedUrl("main.qml") + (diag.found !== "" ? "\nfile: " + diag.found : "")
     }
     Flickable {
@@ -107,7 +106,7 @@ Rectangle {
         Text {
             id: logText
             width: flick.width; wrapMode: Text.WrapAnywhere
-            color: M.text; font.pixelSize: 17 * u
+            color: paint.text; font.pixelSize: 17 * u
             text: diag.shown
         }
     }

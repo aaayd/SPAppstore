@@ -84,6 +84,8 @@ class Service(http.server.BaseHTTPRequestHandler):
             svc["language"] = self.path.split("=")[1]
         if self.path.startswith("/api/details"):
             svc["details"] = self.path.endswith("1")
+        if self.path.startswith("/api/mood"):
+            svc["mood"] = self.path.endswith("1")
         if self.path.startswith("/api/view?as="):
             svc["view"] = self.path.split("=")[1]
         if self.path.startswith("/api/logs/keep?days="):
@@ -172,7 +174,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             return
         bad = svc.get("read", svc["offline"])
         self.answer({
-            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
+            "version": svc["version"], "language": svc.get("language", "en"), "languages": svc.get("languages", []), "ihu": "3.2", "ihuCan": svc["can"], "board": "revision 5, structure 0x00010000", "ihuAny": svc["any"], "addAsk": svc.get("ask", True), "installAsk": svc.get("ask-install", True), "uninstallAsk": svc.get("ask-uninstall", True), "logDays": svc.get("log-days", 30), "details": svc.get("details", False), "mood": svc.get("mood", True), "view": svc.get("view", "list"), "canLeave": True, "stayed": svc.get("stayed", False), "telemetry": svc.get("telemetry"), "notify": svc.get("notify", TELLS), "autoAdd": svc.get("auto-add", False), "background": svc.get("background", {"state": "off", "running": False, "step": "", "note": "", "off": "", "last": "", "stick": ""}), "freeMb": 1, "autostart": svc.get("auto", "0x00000000"), "restartNeeded": svc.get("restart", False), "allowed": svc.get("allowed", True),
             "job": {"running": time.time() < svc["until"], "live": False, "done": svc.get("job-done", 0), "total": svc.get("job-total", 0), "kind": svc["kind"], "phase": svc.get("phase", "x"), **({"cancel": svc["cancel"]} if "cancel" in svc else {}), "app": svc.get("job-app", "A"), "error": svc.get("job-error", "") if time.time() >= svc["until"] else ""},
             "update": {"source": True, "available": not bad and not svc.get("newest"), "pending": False, "size": 1, "version": "9", "error": "Cannot reach x" if bad else "", "older": svc.get("older", []), "previous": svc.get("before"),
                        "canBeta": True, "channel": svc.get("channel", ""), "channels": svc.get("channels", []), "newestCode": svc.get("newestCode", 0)},
@@ -200,14 +202,15 @@ def all_texts(item):
 
 
 def mood_checks():
-    """the colours after the car's mood light (qml/Material.js): can all be read, and is every picture there"""
+    """the colours after the car's mood light (qml/Paint.qml): can all be read, and is every picture there"""
     here = os.path.dirname(QML)
     text = open(os.path.join(here, "Material.js"), encoding="utf-8").read()
-    names = ["surface", "card", "cardOff", "dialog", "raised", "line", "off", "text", "text2", "text3", "primary", "onPrimary", "tonal", "onTonal", "infoCard", "onInfoCard"]
+    names = re.findall(r'"(\w+)"', re.search(r"^var names = \[(.*?)\]", text, re.M).group(1))
     rows = {n: re.findall(r'"(#[0-9a-f]{6})"', row) for n, row in re.findall(r'^    "(\d)": \[(.*?)\]', text, re.S | re.M)}
     check("there are colours for each of the seven mood lights", sorted(rows) == list("2345678") and all(len(r) == len(names) for r in rows.values()), {n: len(r) for n, r in rows.items()})
-    given = [(a, int(b)) for a, b in re.findall(r"(\w+) = m\[(\d+)\]", text)]
-    check("and each goes where it belongs", given == [(n, i) for i, n in enumerate(names)], given)
+    known = re.findall(r"property string (\w+): ", open(os.path.join(here, "Paint.qml"), encoding="utf-8").read())
+    used = {n for f in os.listdir(here) if f.endswith(".qml") for n in re.findall(r"\bpaint\.(\w+)", open(os.path.join(here, f), encoding="utf-8").read())} - {"icon", "tone", "mood"}
+    check("and the screen has each of these colours", len(names) == 16 and set(names) <= set(known) and used <= set(known), (names, used - set(known)))
 
     def light(c):
         parts = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -216,7 +219,7 @@ def mood_checks():
     for n, r in rows.items():
         r = dict(zip(names, r))
         for ink, under, least in (("text", "raised", 7), ("text", "card", 7), ("text2", "raised", 4.5), ("text2", "dialog", 7), ("text3", "card", 4.5), ("text3", "dialog", 4.4), ("primary", "surface", 4.5), ("primary", "card", 4.5), ("primary", "dialog", 4.5),
-                                  ("onPrimary", "primary", 4.5), ("onTonal", "tonal", 4.5), ("onInfoCard", "infoCard", 4.5)):
+                                  ("overPrimary", "primary", 4.5), ("overTonal", "tonal", 4.5), ("overInfoCard", "infoCard", 4.5)):
             a, b = sorted((light(r[ink]), light(r[under])))
             if (b + 0.05) / (a + 0.05) < least:
                 bad.append("%s: %s on %s %.1f" % (n, ink, under, (b + 0.05) / (a + 0.05)))
@@ -1604,6 +1607,26 @@ def main():
         check("a touch on the words of a line counts, too", svc["posts"][n:] == ["/api/details?on=1"], svc["posts"][n:])
         QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(200, p.y()))
         wait(0.6)
+        seen = [store.property("color").name()]
+        for light in (8, 6):                                    # as the unit tells it, while all of this is open
+            plane.setProperty("light", light)
+            wait(0.2)
+            seen.append(store.property("color").name())
+        check("the whole screen follows the car's light while it is open", seen == ["#131314", "#171117", "#0f150f"], seen)
+        reach("Match the ambient light")
+        picture("settings-light")
+        tap("Match the ambient light")
+        wait(0.6)
+        seen = [store.property("color").name()]
+        plane.setProperty("light", 8)
+        wait(0.2)
+        seen.append(store.property("color").name())
+        check("switched off it is blue at once, and stays so", svc["posts"][-1] == "/api/mood?on=0" and seen == ["#131314"] * 2, (svc["posts"][-1:], seen))
+        tap("Match the ambient light")
+        wait(0.6)
+        check("and on again it has the light's colour", store.property("color").name() == "#171117", store.property("color").name())
+        plane.setProperty("light", 0)
+        wait(0.2)
         store.setProperty("notice", "The choice could not be saved.")
         wait(0.3)
         check("a choice that was not kept is said on the page itself", "The choice could not be saved." in texts(named("settingsPage")), texts(named("settingsPage"))[:4])

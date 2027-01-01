@@ -2,13 +2,12 @@
 // what is happening, a spinner, a progress bar, and the outcome at the end.
 // QtQuick 2.0 items only (no Canvas, no Shapes), as everything on this screen.
 import QtQuick 2.0
-import "Material.js" as M
 import "Phases.js" as Phases
 
 Rectangle {
     id: dlg
     visible: false
-    color: M.scrim
+    color: paint.scrim
 
     property real u: 1
     property string title: ""
@@ -34,7 +33,7 @@ Rectangle {
         id: card
         anchors.centerIn: parent
         width: parent.width - 96 * u; height: body.height + 72 * u
-        radius: 28 * u; color: M.dialog
+        radius: 28 * u; color: paint.dialog
 
         Column {
             id: body
@@ -59,7 +58,7 @@ Rectangle {
                                 Rectangle {
                                     width: 11 * u; height: 11 * u; radius: 6 * u
                                     anchors.horizontalCenter: parent.horizontalCenter; y: 3 * u
-                                    color: M.primary; opacity: 0.15 + 0.85 * index / 11
+                                    color: paint.primary; opacity: 0.15 + 0.85 * index / 11
                                 }
                             }
                         }
@@ -68,23 +67,23 @@ Rectangle {
                     Rectangle {
                         anchors.fill: parent; radius: width / 2
                         visible: !dlg.running
-                        color: dlg.failed ? M.danger : M.good
+                        color: dlg.failed ? paint.danger : paint.good
                         Item {                             // the tick: two bars
                             visible: !dlg.failed
                             anchors.centerIn: parent; width: 44 * u; height: 44 * u; rotation: 45
-                            Rectangle { x: 26 * u; y: 2 * u; width: 8 * u; height: 38 * u; radius: 4 * u; color: M.onGood }
-                            Rectangle { x: 10 * u; y: 32 * u; width: 24 * u; height: 8 * u; radius: 4 * u; color: M.onGood }
+                            Rectangle { x: 26 * u; y: 2 * u; width: 8 * u; height: 38 * u; radius: 4 * u; color: paint.overGood }
+                            Rectangle { x: 10 * u; y: 32 * u; width: 24 * u; height: 8 * u; radius: 4 * u; color: paint.overGood }
                         }
-                        Text { visible: dlg.failed; anchors.centerIn: parent; text: "!"; color: M.onDanger; font.pixelSize: 54 * u; font.bold: true }
+                        Text { visible: dlg.failed; anchors.centerIn: parent; text: "!"; color: paint.overDanger; font.pixelSize: 54 * u; font.bold: true }
                     }
                 }
 
                 Column {
                     width: parent.width - badge.width - 24 * u; spacing: 8 * u
                     anchors.verticalCenter: parent.verticalCenter
-                    Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text; font.pixelSize: 34 * u
+                    Text { width: parent.width; wrapMode: Text.WordWrap; color: paint.text; font.pixelSize: 34 * u
                            text: tr(dlg.title) }
-                    Text { width: parent.width; elide: Text.ElideRight; color: M.text2; font.pixelSize: 24 * u
+                    Text { width: parent.width; elide: Text.ElideRight; color: paint.text2; font.pixelSize: 24 * u
                            visible: dlg.running; text: tr(Phases.text(dlg.phase, dlg.done, dlg.total)) }
                 }
             }
@@ -95,18 +94,18 @@ Rectangle {
                 visible: dlg.running
                 Rectangle {
                     id: track
-                    width: parent.width - 96 * u; height: 10 * u; radius: 5 * u; color: M.line
+                    width: parent.width - 96 * u; height: 10 * u; radius: 5 * u; color: paint.line
                     anchors.verticalCenter: parent.verticalCenter; clip: true
                     Rectangle {
                         visible: dlg.total > 0
-                        height: parent.height; radius: 5 * u; color: M.primary
+                        height: parent.height; radius: 5 * u; color: paint.primary
                         width: Math.max(parent.height, parent.width * Math.min(1, dlg.total > 0 ? dlg.done / dlg.total : 0))
                         Behavior on width { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                     }
                     Rectangle {
                         id: runner
                         visible: dlg.total <= 0
-                        width: parent.width * 0.3; height: parent.height; radius: 5 * u; color: M.primary
+                        width: parent.width * 0.3; height: parent.height; radius: 5 * u; color: paint.primary
                         SequentialAnimation on x {
                             running: dlg.visible && dlg.running && dlg.total <= 0; loops: Animation.Infinite
                             NumberAnimation { from: -runner.width; to: track.width; duration: 1200; easing.type: Easing.InOutQuad }
@@ -115,12 +114,12 @@ Rectangle {
                 }
                 Text {
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    color: M.text; font.pixelSize: 26 * u
+                    color: paint.text; font.pixelSize: 26 * u
                     text: dlg.total > 0 ? Math.floor(Math.min(1, dlg.done / dlg.total) * 100) + "%" : ""
                 }
             }
             Text {
-                width: parent.width; visible: dlg.running; wrapMode: Text.WordWrap; color: M.text3; font.pixelSize: 20 * u
+                width: parent.width; visible: dlg.running; wrapMode: Text.WordWrap; color: paint.text3; font.pixelSize: 20 * u
                 text: tr(dlg.selfUpdate && dlg.phase === "handing over" ? "Homebrew closes now. Open it again in a moment."
                     : dlg.leaving ? "Homebrew closes by itself. If this stays for more than a minute, restart the unit and look whether it is gone."
                                                                     : "Keep the unit on until this is finished.")
@@ -139,7 +138,7 @@ Rectangle {
             // ---- the outcome ----
             Text {
                 width: parent.width; visible: !dlg.running; wrapMode: Text.WordWrap
-                color: dlg.failed ? M.danger : M.text2; font.pixelSize: 24 * u
+                color: dlg.failed ? paint.danger : paint.text2; font.pixelSize: 24 * u
                 text: tr(dlg.result)
             }
             StoreButton {

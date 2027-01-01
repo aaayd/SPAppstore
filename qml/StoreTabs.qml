@@ -1,6 +1,5 @@
 // SPAppstore - the switch between the two sections, in the bar along the top: a pill, with a lighter one that slides to the one that is open.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: bar
@@ -11,10 +10,10 @@ Rectangle {
     // the longer word gets more of the room
     property real first: Math.round((width - 2 * pad) * 0.43)
 
-    height: Math.round(64 * u); radius: height / 2; color: M.card
+    height: Math.round(64 * u); radius: height / 2; color: paint.card
     Rectangle {
         id: pill
-        y: bar.pad; height: bar.height - 2 * bar.pad; radius: height / 2; color: M.tonal
+        y: bar.pad; height: bar.height - 2 * bar.pad; radius: height / 2; color: paint.tonal
         x: bar.current === 0 ? bar.pad : bar.pad + bar.first
         width: bar.current === 0 ? bar.first : bar.width - 2 * bar.pad - bar.first
         Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
@@ -33,8 +32,8 @@ Rectangle {
                 anchors.centerIn: parent; spacing: 10 * u
                 opacity: part.on ? 1 : 0.68
                 Behavior on opacity { NumberAnimation { duration: 200 } }
-                Image { anchors.verticalCenter: parent.verticalCenter; width: Math.round(28 * u); height: width; smooth: true; source: M.icon(modelData.icon) }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: tr(modelData.name); color: M.onTonal; font.pixelSize: 25 * u; font.bold: part.on }
+                Image { anchors.verticalCenter: parent.verticalCenter; width: Math.round(28 * u); height: width; smooth: true; source: paint.icon(modelData.icon) }
+                Text { anchors.verticalCenter: parent.verticalCenter; text: tr(modelData.name); color: paint.overTonal; font.pixelSize: 25 * u; font.bold: part.on }
             }
             MouseArea { id: touch; anchors.fill: parent; anchors.topMargin: -10 * u; anchors.bottomMargin: -10 * u; onClicked: store.goTo(index) }
         }

@@ -4,7 +4,6 @@
 // The service is told as soon as the question is there, so that it does not come again if there is never an answer. The unit
 // and the car are only read for the report when the user wants to see it, or shares it: a no needs nothing of that.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: share
@@ -16,7 +15,7 @@ Rectangle {
     property bool asking: true                    // the question; else it was opened from the settings only to look
 
     visible: false
-    color: M.scrim
+    color: paint.scrim
     property bool again: false                    // they were shared before, with another version
     function ask() { asking = true; again = false; open = false; show(); store.request("POST", "/api/telemetry/asked", function (r) {}) }
     function askAgain() { asking = true; again = true; open = false; show() }
@@ -37,16 +36,16 @@ Rectangle {
 
     MouseArea { anchors.fill: parent }            // a touch beside the box is no answer
     Rectangle {
-        anchors.centerIn: parent; width: parent.width - 80 * u; radius: 28 * u; color: M.dialog
+        anchors.centerIn: parent; width: parent.width - 80 * u; radius: 28 * u; color: paint.dialog
         height: Math.min(parent.height - 24 * u, flick.y + body.height + 20 * u + buttons.height + 24 * u)
         Text {
             id: title
             x: 32 * u; y: (store.widget ? 14 : 28) * u; width: parent.width - 64 * u; wrapMode: Text.WordWrap
-            text: tr(share.open ? "What is sent" : share.again ? "Share car metrics again?" : "Help Us Help You"); color: M.text; font.pixelSize: 34 * u
+            text: tr(share.open ? "What is sent" : share.again ? "Share car metrics again?" : "Help Us Help You"); color: paint.text; font.pixelSize: 34 * u
         }
         Rectangle {                               // there is more than fits
             visible: flick.contentHeight > flick.height + 1
-            anchors.right: parent.right; anchors.rightMargin: 10 * u; width: 6 * u; radius: 3 * u; color: M.line
+            anchors.right: parent.right; anchors.rightMargin: 10 * u; width: 6 * u; radius: 3 * u; color: paint.line
             height: flick.height * flick.height / Math.max(1, flick.contentHeight)
             y: flick.y + (flick.height - height) * Math.max(0, Math.min(1, flick.contentY / Math.max(1, flick.contentHeight - flick.height)))
         }
@@ -58,7 +57,7 @@ Rectangle {
             Text {
                 id: body
                 objectName: "telemetryText"
-                width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: M.text2; font.pixelSize: (share.open ? 22 : 24) * u
+                width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: paint.text2; font.pixelSize: (share.open ? 22 : 24) * u
                 text: share.open ? share.lines(share.t ? share.t.report : "")
                                    + tr("\n\nThe model year is worked out in the car from the VIN. The VIN itself is never sent.\n\nWhat each line means: github.com/aaayd/SPAppstore, docs/telemetry.md")
                     : tr((share.again ? "You have shared them before, with another version of Homebrew. This sends them once more."

@@ -1,6 +1,8 @@
 {
   "name": "Shqip",
   "words": {
+    "Match the ambient light": "Ngjyra e dritës së ambientit",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew merr ngjyrën e saj. Kur është e fikur, është gjithmonë blu.",
     "Apps": "Aplikacionet",
     "Installed": "I instaluar",
     "Repositories": "Depot",

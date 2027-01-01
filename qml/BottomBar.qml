@@ -1,6 +1,5 @@
 // SPAppstore - the bar along the bottom, with Full screen. It is there only on the home screen.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: bar
@@ -11,7 +10,7 @@ Rectangle {
     property real full: visible ? 92 * u : 0
     height: Math.max(0, full - store.fold)        // it goes down out of the way with a scroll
     clip: true
-    color: M.surface
+    color: paint.surface
     StoreButton {
         u: store.u
         visible: bar.height > 1

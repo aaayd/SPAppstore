@@ -1,6 +1,5 @@
 // SPAppstore - where a search is typed, or rather asked for: the keyboard covers the screen (Keyboard.qml).
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: field
@@ -11,11 +10,11 @@ Rectangle {
     signal asked()
     signal cleared()
 
-    height: 72 * u; radius: height / 2; color: M.card
+    height: 72 * u; radius: height / 2; color: paint.card
     Image { x: 22 * u; anchors.verticalCenter: parent.verticalCenter; width: 32 * u; height: 32 * u; smooth: true; source: "icon-search.png" }
     Text { x: 66 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - (field.text !== "" ? 142 : 86) * u
            elide: Text.ElideRight; textFormat: Text.PlainText; font.pixelSize: 24 * u
-           text: field.text !== "" ? field.text : tr(field.hint); color: field.text !== "" ? M.text : M.text2 }
+           text: field.text !== "" ? field.text : tr(field.hint); color: field.text !== "" ? paint.text : paint.text2 }
     MouseArea { anchors.fill: parent; onClicked: field.asked() }
     StoreButton {
         u: field.u

@@ -1,6 +1,5 @@
 // SPAppstore - the version of an app, beside its name. It only tells: nothing happens when it is tapped.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: chip
@@ -12,7 +11,7 @@ Rectangle {
 
     visible: version !== ""
     width: words.width + 22 * u; height: 34 * u; radius: 12 * u
-    color: newer ? M.goodCard : dim ? M.dialog : M.raised
+    color: newer ? paint.goodCard : dim ? paint.dialog : paint.raised
     Text { id: words; anchors.centerIn: parent; width: Math.min(implicitWidth, chip.most - 22 * u); elide: Text.ElideRight
-           textFormat: Text.PlainText; text: chip.version; color: chip.newer ? M.onGoodCard : chip.dim ? M.text3 : M.text2; font.pixelSize: 20 * u }
+           textFormat: Text.PlainText; text: chip.version; color: chip.newer ? paint.overGoodCard : chip.dim ? paint.text3 : paint.text2; font.pixelSize: 20 * u }
 }

@@ -64,11 +64,14 @@ tests/          selftest.py and its parts, screen.py; arm_unit.py, arm_view.py, 
 
 ### The colours of the screen
 
-All are in `qml/Material.js`. When the program starts it asks the unit which colour the mood light is set to (`view/mood.cpp`, read only) and
-tells the screen before it is loaded; `Material.js` then takes the colours for it. Everything else, such as a light that follows the temperature or a unit that does not
-answer, leaves the usual ones. Green, red and yellow mean something and never change. To see one on a PC: `python tools/preview.py --demo --mood 5`.
+All are in `qml/Paint.qml`; `main.qml` has the one object that every file sees as `paint`. Its colours are properties, so the screen follows when they change.
+When the program starts it looks for the place where the unit keeps the colour of the mood light (`view/mood.cpp`, read only). It tells the screen
+that colour before it is shown, and again when it changes: it asks each second while the app is on the screen, and when it comes back to it. `Paint.qml` takes the colours
+for it from `qml/Material.js`. Everything else, such as a light that follows the temperature or a unit that does not answer, leaves the usual ones. Green, red and
+yellow mean something and never change. To see one on a PC: `python tools/preview.py --demo --mood 5`.
 
-A change of the light is seen when Homebrew is opened anew, not while it is open. After a change of the accents, run `python tools/make-icons.py`: a few icons have them too.
+The switch "Match the ambient light" in the settings leaves the usual ones, too. The service keeps it as the file `mood-off` in the data folder, and the view looks for that file itself
+before it shows anything. After a change of the accents, run `python tools/make-icons.py`: a few icons have them too.
 
 ## Build
 
@@ -264,7 +267,7 @@ updates. [updating.md](updating.md) has the steps on the unit and what is still 
 | The unit's programs: the same installs, updates, Discover, queue and USB as above, damaged files at the start, repositories that are wrong on purpose | run on an **emulated IHU 3.0 and 3.2** (`tests/arm_unit.py`), not in a car |
 | Languages: the choice, a file of the user's own, broken files; that each file in `qml/lang` is sound | **tested on a PC**: `tests/part_language.py`, `tests/screen.py`, `tools/translations.py`. Not seen in a car yet, nor what language a unit reports |
 | Screen (QML) | driven on a PC with Qt 6 (`tests/screen.py`) and, for less of it, with the unit's Qt 5.1 (`tests/screen51.py`) |
-| The colours after the car's mood light | each colour, and no answer, a crash, a number nobody knows: on the emulated units (`tests/arm_view.py`) and with Qt 5.1 (`tests/screen51.py moods`). **Not seen in a car**: 8 is purple in a 3.2; the other numbers, and reading the settings program's memory, no car has shown yet. The line `mood light` in `view.log` has both numbers |
+| The colours after the car's mood light | each colour, each change while the app is open, the switch, and no answer, a crash, a number nobody knows: on the emulated units (`tests/arm_view.py`), on a PC (`tests/screen.py`) and with Qt 5.1 (`tests/screen51.py moods`). In a 3.2 the settings program's memory was read in 7 ms, and 5 and 8 are the right colours. **Not seen in a car**: the other numbers, a change while Homebrew is open, the switch, and any of it in a 3.0. The line `mood light` in `view.log` has both numbers |
 | `SPAppstoreService.exe`, `SPAppstore.exe` for the unit | **run on one car**: opened from the tile, went online, installed and removed apps without a restart |
 
 ## Still open

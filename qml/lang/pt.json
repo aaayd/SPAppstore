@@ -1,6 +1,8 @@
 {
   "name": "Português",
   "words": {
+    "Match the ambient light": "Cor da luz ambiente",
+    "Homebrew takes on its color. When this is off, it is always blue.": "O Homebrew assume a cor dela. Quando está desligado, é sempre azul.",
     "Apps": "Apps",
     "Installed": "Instalada",
     "Repositories": "Repositórios",

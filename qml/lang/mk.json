@@ -2,6 +2,8 @@
   "name": "Македонски",
   "plural": ["(^|[^1])1$"],
   "words": {
+    "Match the ambient light": "Боја на амбиенталното светло",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew ја презема неговата боја. Кога е исклучено, секогаш е син.",
     "Apps": "Апликации",
     "Installed": "Инсталирано",
     "Repositories": "Складишта",

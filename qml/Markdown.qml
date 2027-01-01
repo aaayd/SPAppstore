@@ -2,7 +2,6 @@
 // The pictures come from the service, which knows their size before they are read: nothing moves when one comes in. Only
 // those near the part that is seen are held in memory.
 import QtQuick 2.0
-import "Material.js" as M
 
 Column {
     id: md
@@ -48,31 +47,31 @@ Column {
 
     Component { id: words
         Text { width: parent ? parent.width : 0; wrapMode: Text.Wrap; textFormat: Text.StyledText; lineHeight: 1.12
-               text: b.text; color: M.text2; font.pixelSize: 24 * md.u } }
+               text: b.text; color: paint.text2; font.pixelSize: 24 * md.u } }
     Component { id: head
         Item {
             height: said.height + (b.level < 3 ? 14 : 6) * md.u
             Text { id: said; anchors.bottom: parent.bottom; width: parent.width; wrapMode: Text.Wrap; textFormat: Text.StyledText
-                   text: b.text; color: M.text; font.bold: true; font.pixelSize: (b.level === 1 ? 34 : b.level === 2 ? 30 : 26) * md.u }
+                   text: b.text; color: paint.text; font.bold: true; font.pixelSize: (b.level === 1 ? 34 : b.level === 2 ? 30 : 26) * md.u }
         } }
     Component { id: entry                      // not "item": in the Loader above that is its own property
         Item {
             height: said.height
-            Text { id: sign; x: (4 + b.depth * 28) * md.u; textFormat: Text.PlainText; text: b.sign; color: M.primary; font.pixelSize: 24 * md.u }
+            Text { id: sign; x: (4 + b.depth * 28) * md.u; textFormat: Text.PlainText; text: b.sign; color: paint.primary; font.pixelSize: 24 * md.u }
             Text { id: said; x: sign.x + Math.max(26 * md.u, sign.width + 10 * md.u); width: parent.width - x; wrapMode: Text.Wrap; textFormat: Text.StyledText; lineHeight: 1.08
-                   text: b.text; color: M.text2; font.pixelSize: 24 * md.u }
+                   text: b.text; color: paint.text2; font.pixelSize: 24 * md.u }
         } }
     Component { id: quote
         Rectangle {
-            height: said.height + 28 * md.u; radius: 16 * md.u; color: M.infoCard
+            height: said.height + 28 * md.u; radius: 16 * md.u; color: paint.infoCard
             Text { id: said; x: 20 * md.u; y: 14 * md.u; width: parent.width - 40 * md.u; wrapMode: Text.Wrap; textFormat: Text.StyledText
-                   text: b.text; color: M.onInfoCard; font.pixelSize: 23 * md.u }
+                   text: b.text; color: paint.overInfoCard; font.pixelSize: 23 * md.u }
         } }
     Component { id: code
         Rectangle {
-            height: said.height + 28 * md.u; radius: 16 * md.u; color: M.card
+            height: said.height + 28 * md.u; radius: 16 * md.u; color: paint.card
             Text { id: said; x: 20 * md.u; y: 14 * md.u; width: parent.width - 40 * md.u; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText
-                   text: b.text; color: M.onTonal; font.pixelSize: 20 * md.u }
+                   text: b.text; color: paint.overTonal; font.pixelSize: 20 * md.u }
         } }
     Component { id: row
         Item {
@@ -85,15 +84,15 @@ Column {
                 Repeater {
                     model: across.cells
                     Text { width: (across.width - (across.cells.length - 1) * 14 * md.u) / across.cells.length; wrapMode: Text.Wrap; textFormat: Text.StyledText
-                           text: modelData; color: b.head ? M.text : M.text2; font.bold: b.head; font.pixelSize: 22 * md.u }
+                           text: modelData; color: b.head ? paint.text : paint.text2; font.bold: b.head; font.pixelSize: 22 * md.u }
                 }
             }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(1, Math.round(md.u)); color: M.line }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(1, Math.round(md.u)); color: paint.line }
         } }
     Component { id: line
-        Item { height: 9 * md.u; Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: Math.max(1, Math.round(md.u)); color: M.line } } }
+        Item { height: 9 * md.u; Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: Math.max(1, Math.round(md.u)); color: paint.line } } }
     Component { id: more
-        Text { width: parent ? parent.width : 0; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: tr("The page goes on, but is too long to be shown here."); color: M.text3; font.pixelSize: 22 * md.u } }
+        Text { width: parent ? parent.width : 0; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: tr("The page goes on, but is too long to be shown here."); color: paint.text3; font.pixelSize: 22 * md.u } }
 
     Component { id: shots
         Item {
@@ -129,9 +128,9 @@ Column {
                             height: Math.round(ready ? pic.h * part : strip.one ? 0.6 * md.shotHeight : md.shotHeight)
                             color: "transparent"
                             Rectangle {               // stands in for it, with a glow until it is there
-                                anchors.fill: parent; radius: 16 * md.u; color: M.card; visible: image.opacity < 1; opacity: 1 - image.opacity
+                                anchors.fill: parent; radius: 16 * md.u; color: paint.card; visible: image.opacity < 1; opacity: 1 - image.opacity
                                 Rectangle {
-                                    anchors.fill: parent; radius: parent.radius; color: M.raised; opacity: 0
+                                    anchors.fill: parent; radius: parent.radius; color: paint.raised; opacity: 0
                                     SequentialAnimation on opacity {
                                         running: md.visible && near && image.status !== Image.Ready && image.status !== Image.Error; loops: Animation.Infinite
                                         NumberAnimation { from: 0; to: 0.55; duration: 650; easing.type: Easing.InOutQuad }
@@ -150,15 +149,15 @@ Column {
                             Text {
                                 anchors.centerIn: parent; width: parent.width - 24 * md.u; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight
                                 visible: image.status !== Image.Ready; textFormat: Text.PlainText
-                                text: image.status === Image.Error ? (modelData.alt !== "" ? modelData.alt : tr("This picture cannot be shown")) : modelData.alt; color: M.text3; font.pixelSize: 20 * md.u
+                                text: image.status === Image.Error ? (modelData.alt !== "" ? modelData.alt : tr("This picture cannot be shown")) : modelData.alt; color: paint.text3; font.pixelSize: 20 * md.u
                             }
-                            Rectangle { anchors.fill: parent; color: M.primary; opacity: touch.pressed ? 0.12 : 0 }
+                            Rectangle { anchors.fill: parent; color: paint.primary; opacity: touch.pressed ? 0.12 : 0 }
                             MouseArea { id: touch; anchors.fill: parent; enabled: image.status === Image.Ready; onClicked: md.pictureAsked(md.there(b.list), shot.pic.url) }
                         }
                     }
                 }
             }
             Text { id: gone; visible: strip.lost !== ""; anchors.bottom: parent.bottom; width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                   text: tr("Picture not shown: " + strip.lost); color: M.text3; font.pixelSize: 20 * md.u }
+                   text: tr("Picture not shown: " + strip.lost); color: paint.text3; font.pixelSize: 20 * md.u }
         } }
 }

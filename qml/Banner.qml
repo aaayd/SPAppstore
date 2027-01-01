@@ -1,13 +1,12 @@
 // SPAppstore - fills the part of the home-screen place that lies under the unit's own banner. The unit takes the
 // touches there, so there is nothing to press. The text stands at the bottom, clear of what the unit draws on top.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: banner
     property var store                            // Store.qml: the state
     property int updates: store.updatesListed
-    color: M.surface                              // plain, one piece with the app below it
+    color: paint.surface                              // plain, one piece with the app below it
     Image {                                       // tools/make-icons.py draws it
         id: logo
         objectName: "bannerLogo"
@@ -17,9 +16,9 @@ Rectangle {
     Column {
         anchors.left: logo.right; anchors.leftMargin: 18; anchors.right: parent.right; anchors.rightMargin: 20
         anchors.verticalCenter: logo.verticalCenter; spacing: 2
-        Text { objectName: "bannerTitle"; text: "Homebrew"; color: M.text; font.pixelSize: 44; font.bold: true }
+        Text { objectName: "bannerTitle"; text: "Homebrew"; color: paint.text; font.pixelSize: 44; font.bold: true }
         Text {
-            width: parent.width; elide: Text.ElideRight; color: M.text2; font.pixelSize: 22
+            width: parent.width; elide: Text.ElideRight; color: paint.text2; font.pixelSize: 22
             text: store.tr(!store.online ? "Starting..."
                   : store.installed.length + " installed, " + store.offers.length + " available"
                     + (banner.updates > 0 ? ", " + banner.updates + (banner.updates === 1 ? " update" : " updates") : ""))

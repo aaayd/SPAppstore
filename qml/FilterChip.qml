@@ -1,6 +1,5 @@
 // SPAppstore - a filter of a list, beside its search: filled and with a tick while it is on. It does not change by itself.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: filter
@@ -13,11 +12,11 @@ Rectangle {
 
     width: name.width + (on || icon !== "" ? 78 : 48) * u; height: 72 * u; radius: height / 2; clip: true
     Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-    color: on ? M.tonal : M.card
-    Rectangle { anchors.fill: parent; radius: parent.radius; color: M.onTonal; opacity: touch.pressed ? 0.18 : 0
+    color: on ? paint.tonal : paint.card
+    Rectangle { anchors.fill: parent; radius: parent.radius; color: paint.overTonal; opacity: touch.pressed ? 0.18 : 0
                 Behavior on opacity { NumberAnimation { duration: 140 } } }
-    Image { x: 20 * u; anchors.verticalCenter: parent.verticalCenter; width: 28 * u; height: 28 * u; smooth: true; visible: filter.on || filter.icon !== ""; source: M.icon(filter.on ? "icon-tick.png" : filter.icon) }
+    Image { x: 20 * u; anchors.verticalCenter: parent.verticalCenter; width: 28 * u; height: 28 * u; smooth: true; visible: filter.on || filter.icon !== ""; source: paint.icon(filter.on ? "icon-tick.png" : filter.icon) }
     Text { id: name; x: (filter.on || filter.icon !== "" ? 54 : 24) * u; anchors.verticalCenter: parent.verticalCenter
-           textFormat: Text.PlainText; text: tr(filter.text); color: filter.on ? M.onTonal : M.text2; font.pixelSize: 24 * u }
+           textFormat: Text.PlainText; text: tr(filter.text); color: filter.on ? paint.overTonal : paint.text2; font.pixelSize: 24 * u }
     MouseArea { id: touch; anchors.fill: parent; onClicked: filter.clicked() }
 }

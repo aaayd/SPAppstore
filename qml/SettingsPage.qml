@@ -1,7 +1,6 @@
 // SPAppstore - what the user can choose, as a page of its own: opened with the gear in the header. The service keeps all of it.
 // Questions and lists that a line opens come over the page, and it is still there after them.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: settings
@@ -50,8 +49,8 @@ Rectangle {
         x: way.from ? way.between(way.from.x, 0) : 0; y: way.from ? way.between(way.from.y, 0) : 0
         width: way.from ? way.between(size, settings.width) : settings.width; height: way.from ? way.between(size, settings.height) : settings.height
         radius: way.shown < 1 ? size / 2 * (1 - way.shown) + 28 * u * Math.min(1, 6 * (1 - way.shown)) * way.shown : 0
-        color: M.surface; opacity: way.from ? 1 : way.shown
-        Rectangle { anchors.fill: parent; radius: parent.radius; color: M.card; opacity: 1 - way.shown }
+        color: paint.surface; opacity: way.from ? 1 : way.shown
+        Rectangle { anchors.fill: parent; radius: parent.radius; color: paint.card; opacity: 1 - way.shown }
     }
     Item {                                        // nothing of the page is seen beside the sheet while that grows
         x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height; clip: way.shown < 1
@@ -66,23 +65,23 @@ Rectangle {
                     icon: "icon-back.png"; label: "Close"
                     onClicked: settings.close()
                 }
-                Text { x: gear.x + gear.width + 14 * u; anchors.verticalCenter: parent.verticalCenter; text: tr("Settings"); color: M.text; font.pixelSize: (store.widget ? 32 : 38) * u }
+                Text { x: gear.x + gear.width + 14 * u; anchors.verticalCenter: parent.verticalCenter; text: tr("Settings"); color: paint.text; font.pixelSize: (store.widget ? 32 : 38) * u }
             }
             Rectangle {                                   // a choice that could not be kept says so here: the page below is out of sight
                 id: trouble
                 property bool there: store.notice !== "" && store.notice !== settings.before
                 visible: there
                 anchors.top: top.bottom
-                x: 20 * u; width: parent.width - 40 * u; height: there ? troubleText.height + 28 * u : 0; radius: 20 * u; color: M.infoCard
+                x: 20 * u; width: parent.width - 40 * u; height: there ? troubleText.height + 28 * u : 0; radius: 20 * u; color: paint.infoCard
                 Text {
                     id: troubleText
                     x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48 * u; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                    text: tr(store.notice); color: M.onInfoCard; font.pixelSize: 22 * u
+                    text: tr(store.notice); color: paint.overInfoCard; font.pixelSize: 22 * u
                 }
             }
             Rectangle {                                   // how far down
                 visible: flick.contentHeight > flick.height + 1; opacity: way.part(4)
-                anchors.right: parent.right; anchors.rightMargin: 6 * u; width: 6 * u; radius: 3 * u; color: M.line
+                anchors.right: parent.right; anchors.rightMargin: 6 * u; width: 6 * u; radius: 3 * u; color: paint.line
                 height: flick.height * flick.height / Math.max(1, flick.contentHeight)
                 y: flick.y + (flick.height - height) * Math.max(0, Math.min(1, flick.contentY / Math.max(1, flick.contentHeight - flick.height)))
             }
@@ -262,6 +261,14 @@ Rectangle {
                     SettingGroup {
                         opacity: way.part(6)
                         u: settings.u; title: "This car"
+                        SettingRow {                      // Paint.qml
+                            u: settings.u
+                            visible: settings.s.mood !== undefined
+                            title: "Match the ambient light"
+                            about: "Homebrew takes on its color. When this is off, it is always blue."
+                            on: settings.s.mood === true; active: store.online
+                            onClicked: settings.flip(on, "/api/mood?")
+                        }
                         SettingRow {                      // core/net/allow.c
                             u: settings.u
                             visible: settings.s.allowed !== undefined
@@ -354,7 +361,7 @@ Rectangle {
         objectName: "settingsGear"
         property real size: Math.round((store.widget ? 38 : 44) * u)
         property real small: way.from ? way.from.size * 0.6 : 0
-        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: M.icon("icon-settings.png")
+        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: paint.icon("icon-settings.png")
         x: way.from ? way.between(way.from.x + (way.from.size - small) / 2, 100 * u) : 100 * u
         y: way.from ? way.between(way.from.y + (way.from.size - small) / 2, (top.height - size) / 2) : (top.height - size) / 2
         rotation: way.from ? 180 * way.shown : 0; opacity: way.from ? 1 : way.shown

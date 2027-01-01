@@ -4,7 +4,6 @@
 // (core/store/page.c) when the page is opened, and made into blocks here (Markdown.js). Questions, and the choice of a
 // version or a repository, come over the page, and it is still there after them.
 import QtQuick 2.0
-import "Material.js" as M
 import "Markdown.js" as Markdown
 import "Phases.js" as Phases
 import "States.js" as States
@@ -156,9 +155,9 @@ Rectangle {
         id: sheet
         x: page.origin ? page.between(page.origin.x, 0) : 0; y: page.origin ? page.between(page.origin.y, 0) : page.between(70 * u, 0)
         width: page.origin ? page.between(page.origin.w, page.width) : page.width; height: page.origin ? page.between(page.origin.h, page.height) : page.height
-        radius: page.grown < 1 ? page.between(24 * u, 0) : 0; color: M.surface
+        radius: page.grown < 1 ? page.between(24 * u, 0) : 0; color: paint.surface
         opacity: Math.min(1, page.grown * (page.origin ? 5 : 1.6))
-        Rectangle { anchors.fill: parent; radius: parent.radius; color: M.card; visible: page.flies; opacity: 1 - page.grown }
+        Rectangle { anchors.fill: parent; radius: parent.radius; color: paint.card; visible: page.flies; opacity: 1 - page.grown }
     }
     Item {                                        // seen through the sheet, and in its place from the start: nothing is laid out anew on the way
         anchors.fill: sheet; clip: page.grown < 1
@@ -179,9 +178,9 @@ Rectangle {
                     x: 100 * u; width: parent.width - x - 20 * u - (acts.width + 14 * u) * acts.way; height: parent.height
                     opacity: page.scrolled ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 140 } }
-                    LetterIcon { id: small; u: page.u; here: page.here; landed: page.badge; under: M.surface; opacity: page.flies ? 0 : 1; size: store.widget ? 48 : 56; anchors.verticalCenter: parent.verticalCenter; picture: icon.picture; name: page.name; appId: page.appId }
+                    LetterIcon { id: small; u: page.u; here: page.here; landed: page.badge; under: paint.surface; opacity: page.flies ? 0 : 1; size: store.widget ? 48 : 56; anchors.verticalCenter: parent.verticalCenter; picture: icon.picture; name: page.name; appId: page.appId }
                     Text { anchors.left: small.right; anchors.leftMargin: 16 * u; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; textFormat: Text.PlainText
-                           text: page.name; color: M.text; font.pixelSize: 32 * u }
+                           text: page.name; color: paint.text; font.pixelSize: 32 * u }
                 }
                 Row {                                     // and the buttons, as signs, once those are out of sight
                     id: acts
@@ -203,7 +202,7 @@ Rectangle {
                     Bin { visible: page.drops; clock: store.landing; t: page.gone; width: acts.each; height: width }
                     Rectangle {
                         visible: page.cheers
-                        width: acts.each; height: width; radius: width / 2; color: M.good; scale: 0.55 + 0.45 * store.landing.pop(page.since)
+                        width: acts.each; height: width; radius: width / 2; color: paint.good; scale: 0.55 + 0.45 * store.landing.pop(page.since)
                         Image { anchors.centerIn: parent; width: Math.round(40 * u); height: width; smooth: true; source: "icon-here.png" }
                     }
                     StoreButton {
@@ -235,13 +234,13 @@ Rectangle {
                 property string text: store.notice !== "" && store.notice !== page.before ? store.notice : store.outcome && store.outcome.failed ? store.outcome.title + ". " + store.outcome.detail : ""
                 visible: text !== ""
                 anchors.top: top.bottom
-                x: 20 * u; width: parent.width - 40 * u; height: visible ? saidText.height + 28 * u : 0; radius: 20 * u; color: M.infoCard
+                x: 20 * u; width: parent.width - 40 * u; height: visible ? saidText.height + 28 * u : 0; radius: 20 * u; color: paint.infoCard
                 Text { id: saidText; x: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48 * u; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                       text: tr(said.text); color: M.onInfoCard; font.pixelSize: 22 * u }
+                       text: tr(said.text); color: paint.overInfoCard; font.pixelSize: 22 * u }
             }
             Rectangle {                                   // how far down
                 visible: flick.contentHeight > flick.height + 1
-                anchors.right: parent.right; anchors.rightMargin: 6 * u; width: 6 * u; radius: 3 * u; color: M.line
+                anchors.right: parent.right; anchors.rightMargin: 6 * u; width: 6 * u; radius: 3 * u; color: paint.line
                 height: Math.max(40 * u, flick.height * flick.height / Math.max(1, flick.contentHeight))
                 y: flick.y + (flick.height - height) * Math.max(0, Math.min(1, flick.contentY / Math.max(1, flick.contentHeight - flick.height)))
             }
@@ -257,19 +256,19 @@ Rectangle {
 
                     Item {                                // the picture, the name, who made it
                         width: parent.width; height: Math.max(icon.height, about.height)
-                        LetterIcon { id: icon; u: page.u; here: page.here; landed: page.badge; under: M.surface; opacity: page.flies ? 0 : 1; size: store.widget ? 96 : 132; picture: page.app ? store.pictureOf(page.app) : page.item ? store.pictureOf(page.item) : ""; name: page.name; appId: page.appId }
+                        LetterIcon { id: icon; u: page.u; here: page.here; landed: page.badge; under: paint.surface; opacity: page.flies ? 0 : 1; size: store.widget ? 96 : 132; picture: page.app ? store.pictureOf(page.app) : page.item ? store.pictureOf(page.item) : ""; name: page.name; appId: page.appId }
                         Column {
                             id: about
                             anchors.verticalCenter: icon.verticalCenter; x: icon.width + 24 * u; width: parent.width - x; spacing: 6 * u
                             Text { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText
-                                   text: page.name; color: M.text; font.pixelSize: (store.widget ? 32 : 38) * u; font.bold: true }
-                            Text { visible: text !== ""; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: page.app ? page.app.author : ""; color: M.primary; font.pixelSize: 24 * u }
+                                   text: page.name; color: paint.text; font.pixelSize: (store.widget ? 32 : 38) * u; font.bold: true }
+                            Text { visible: text !== ""; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: page.app ? page.app.author : ""; color: paint.primary; font.pixelSize: 24 * u }
                             Row {
                                 spacing: 12 * u
                                 VersionChip { id: chip; u: page.u; version: page.item ? page.item.version : page.app ? page.app.version : "" }
-                                Text { visible: page.update && !!page.item; anchors.verticalCenter: chip.verticalCenter; text: "\u2192"; color: M.text2; font.pixelSize: 22 * u }
+                                Text { visible: page.update && !!page.item; anchors.verticalCenter: chip.verticalCenter; text: "\u2192"; color: paint.text2; font.pixelSize: 22 * u }
                                 VersionChip { visible: page.update && !!page.item; u: page.u; version: page.app ? page.app.version : ""; newer: true }
-                                Text { visible: !!page.app; anchors.verticalCenter: chip.verticalCenter; textFormat: Text.PlainText; text: page.app ? store.sizeText(page.app.size) : ""; color: M.text2; font.pixelSize: 21 * u }
+                                Text { visible: !!page.app; anchors.verticalCenter: chip.verticalCenter; textFormat: Text.PlainText; text: page.app ? store.sizeText(page.app.size) : ""; color: paint.text2; font.pixelSize: 21 * u }
                             }
                         }
                     }
@@ -295,12 +294,12 @@ Rectangle {
                         Bin { visible: page.drops; clock: store.landing; t: page.gone; width: buttons.width - buttons.rest; height: 72 * u }
                         Rectangle {                       // and when it has just come
                             visible: page.cheers
-                            width: buttons.width - buttons.rest; height: 72 * u; radius: height / 2; color: M.good; scale: Math.min(1, 0.9 + 0.1 * store.landing.pop(page.since))
+                            width: buttons.width - buttons.rest; height: 72 * u; radius: height / 2; color: paint.good; scale: Math.min(1, 0.9 + 0.1 * store.landing.pop(page.since))
                             Image { anchors.centerIn: parent; width: Math.round(46 * u); height: width; smooth: true; source: "icon-here.png"; scale: store.landing.pop(page.since) }
                         }
                         Rectangle {                       // in its place while it is on its way
                             visible: !!page.queued
-                            width: buttons.width - buttons.rest; height: 72 * u; radius: height / 2; color: M.card
+                            width: buttons.width - buttons.rest; height: 72 * u; radius: height / 2; color: paint.card
                             ProgressRing { id: ring; u: page.u; x: 4 * u; anchors.verticalCenter: parent.verticalCenter; width: 64 * u; height: width
                                            waiting: !!page.queued && page.queued.state === "waiting"; part: store.dropped(page.queued) ? 0 : !!page.queued && !waiting ? store.loaded : -1; label: "On its way" }
                             StoreButton {
@@ -312,7 +311,7 @@ Rectangle {
                                 onClicked: store.cancel(page.queued)
                             }
                             Text { anchors.left: ring.right; anchors.leftMargin: 18 * u; anchors.right: parent.right; anchors.rightMargin: (stopButton.visible ? 80 : 20) * u; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
-                                   text: !page.queued ? "" : tr(ring.waiting ? "Waiting for its turn" : Phases.text(store.st.job.phase, store.st.job.done, store.st.job.total)); color: M.text; font.pixelSize: 24 * u }
+                                   text: !page.queued ? "" : tr(ring.waiting ? "Waiting for its turn" : Phases.text(store.st.job.phase, store.st.job.done, store.st.job.total)); color: paint.text; font.pixelSize: 24 * u }
                         }
                         StoreButton {
                             id: versionsButton
@@ -333,7 +332,7 @@ Rectangle {
                     }
                     Text {                                // why it cannot be installed, or what stands in its way
                         visible: text !== ""
-                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: M.onWarnCard; font.pixelSize: 23 * u
+                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: paint.overWarnCard; font.pixelSize: 23 * u
                         text: tr(!page.app || page.app.state === "self" ? "" : page.unsupported ? (page.app.ihu ? "It is made for IHU " + page.app.ihu + "." : "Your IHU's version could not be read.")
                               : page.app.state === "lost" ? "Already on the unit, but Homebrew has no record of it. Install it again to get updates."
                               : States.why(page.app, true))
@@ -342,11 +341,11 @@ Rectangle {
                     Changes { owner: page; list: flick; visible: page.update && page.news.length > 0 }                // before an update that is what one wants to know
                     Text {
                         visible: page.words.length === 0 && text !== ""
-                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: page.app ? page.app.summary : ""; color: M.text2; font.pixelSize: 25 * u; lineHeight: 1.12
+                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: page.app ? page.app.summary : ""; color: paint.text2; font.pixelSize: 25 * u; lineHeight: 1.12
                     }
                     Text {
                         visible: text !== ""
-                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: M.text3; font.pixelSize: 22 * u
+                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: paint.text3; font.pixelSize: 22 * u
                         text: tr(page.reading && page.words.length === 0 && page.log.length === 0 ? (page.later ? "The author's page is read after the installation." : "")
                               : !page.reading && page.trouble !== "" && page.words.length === 0 ? "The author's page could not be read: " + page.trouble : "")
                     }
@@ -370,7 +369,7 @@ Rectangle {
     }
     LetterIcon {                                  // the picture on its way from the card to its place here, or to the one in the bar
         objectName: "flyingIcon"
-        here: page.here; landed: page.badge; under: M.card
+        here: page.here; landed: page.badge; under: paint.card
         property real toX: page.scrolled ? 100 * u : flick.x
         property real toY: page.scrolled ? (top.height - small.height) / 2 : flick.y - flick.contentY
         visible: page.flies

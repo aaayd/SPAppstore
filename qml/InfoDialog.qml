@@ -1,6 +1,5 @@
 // SPAppstore - what the Store found out about this unit: opened with the "i" in the header.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: info
@@ -23,7 +22,7 @@ Rectangle {
     Unfold { id: way; page: info }
 
     MouseArea { anchors.fill: parent; onClicked: info.close() }
-    Rectangle { anchors.fill: parent; color: M.scrim; opacity: way.shown }
+    Rectangle { anchors.fill: parent; color: paint.scrim; opacity: way.shown }
     Rectangle {                                   // the button, that becomes the box
         id: box
         property real wide: info.width - 80 * u
@@ -32,19 +31,19 @@ Rectangle {
         property real topEnd: (info.height - high) / 2
         x: way.from ? way.between(way.from.x, leftEnd) : leftEnd; y: way.from ? way.between(way.from.y, topEnd) : topEnd
         width: way.from ? way.between(way.from.size, wide) : wide; height: way.from ? way.between(way.from.size, high) : high
-        radius: way.from ? way.between(way.from.size / 2, 28 * u) : 28 * u; color: M.dialog; clip: true; opacity: way.from ? 1 : way.shown
-        Rectangle { anchors.fill: parent; radius: parent.radius; color: M.card; opacity: 1 - way.shown }
+        radius: way.from ? way.between(way.from.size / 2, 28 * u) : 28 * u; color: paint.dialog; clip: true; opacity: way.from ? 1 : way.shown
+        Rectangle { anchors.fill: parent; radius: parent.radius; color: paint.card; opacity: 1 - way.shown }
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Column {
             id: body
             x: 28 * u; y: 28 * u; width: box.wide - 56 * u; spacing: 18 * u       // as wide as in the end: no word changes its line on the way
-            Text { x: 52 * u + 24 * u * (1 - way.part(0)); opacity: way.part(0); text: tr("About this unit"); color: M.text; font.pixelSize: 34 * u }
+            Text { x: 52 * u + 24 * u * (1 - way.part(0)); opacity: way.part(0); text: tr("About this unit"); color: paint.text; font.pixelSize: 34 * u }
             Repeater {
                 model: info.lines
                 Item {
                     width: body.width; height: 34 * u; opacity: way.part(1 + index)
-                    Text { text: tr(modelData[0]); color: M.text2; font.pixelSize: 24 * u }
-                    Text { x: 230 * u; width: parent.width - x; elide: Text.ElideRight; text: tr(modelData[1]); color: M.text; font.pixelSize: 24 * u }
+                    Text { text: tr(modelData[0]); color: paint.text2; font.pixelSize: 24 * u }
+                    Text { x: 230 * u; width: parent.width - x; elide: Text.ElideRight; text: tr(modelData[1]); color: paint.text; font.pixelSize: 24 * u }
                 }
             }
             StoreButton {                         // they were shared by another version than this one: once more, if the user likes to
@@ -82,7 +81,7 @@ Rectangle {
     Image {                                       // the i goes along, to its title
         property real size: Math.round(44 * u)
         property real small: way.from ? way.from.size * 0.6 : 0
-        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: M.icon("icon-info.png")
+        width: way.from ? way.between(small, size) : size; height: width; smooth: true; source: paint.icon("icon-info.png")
         x: way.from ? way.between(way.from.x + (way.from.size - small) / 2, box.leftEnd + 22 * u) : box.leftEnd + 22 * u
         y: way.from ? way.between(way.from.y + (way.from.size - small) / 2, box.topEnd + 28 * u) : box.topEnd + 28 * u
         opacity: way.from ? 1 : way.shown

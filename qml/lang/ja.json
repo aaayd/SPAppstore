@@ -2,6 +2,8 @@
  "name": "日本語",
  "join": "",
  "words": {
+  "Match the ambient light": "アンビエントライトの色に合わせる",
+  "Homebrew takes on its color. When this is off, it is always blue.": "Homebrewがライトと同じ色になります。オフのときは常に青です。",
   "Apps": "アプリ",
   "%1 of %2 files are there. While this number grows, the car is still installing: just wait. Homebrew then opens by itself.": "%2個中%1個のファイルがあります。この数が増えている間は、まだインストール中です。そのままお待ちください。完了するとHomebrewが自動的に開きます。",
   "Homebrew is not completely installed": "Homebrewのインストールが完了していません",

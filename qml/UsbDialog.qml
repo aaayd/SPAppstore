@@ -1,7 +1,6 @@
 // SPAppstore - the VBFs on a USB stick, folder by folder: what is in them, and a button to install each.
 // The service reads the stick (core/store/usb.c). While none is found this looks again every few seconds.
 import QtQuick 2.0
-import "Material.js" as M
 import "States.js" as States
 
 Rectangle {
@@ -30,7 +29,7 @@ Rectangle {
     property real askedAt: 0
 
     visible: false
-    color: M.scrim
+    color: paint.scrim
     function open() { fresh = false; visible = true; look(); before = store.notice }
     function look(where) { askedAt = usb.look; store.act("/api/usb/look" + (where ? where : "")) }
     function enter(f) { if (!usb.looking) look("?look=" + usb.look + "&open=" + f.n) }
@@ -48,12 +47,12 @@ Rectangle {
     Rectangle {
         id: box
         anchors.centerIn: parent; width: parent.width - 40 * u; height: parent.height - 40 * u
-        radius: 28 * u; color: M.dialog
+        radius: 28 * u; color: paint.dialog
         MouseArea { anchors.fill: parent }        // a touch on the box does not close it
         Text { id: title; x: 28 * u; y: 32 * u; width: parent.width - 420 * u; elide: Text.ElideRight
-               text: tr("Install from USB"); color: M.text; font.pixelSize: 34 * u }
+               text: tr("Install from USB"); color: paint.text; font.pixelSize: 34 * u }
         Text { objectName: "usbDir"; visible: dialog.dir !== ""; anchors.top: title.bottom; anchors.topMargin: 2 * u; x: 28 * u; width: parent.width - 56 * u; elide: Text.ElideLeft
-               text: dialog.dir.split("\\").join(" / "); color: M.primary; font.pixelSize: 22 * u }
+               text: dialog.dir.split("\\").join(" / "); color: paint.primary; font.pixelSize: 22 * u }
         Row {
             anchors.right: parent.right; anchors.rightMargin: 24 * u; y: 20 * u; spacing: 10 * u
             StoreButton {
@@ -81,7 +80,7 @@ Rectangle {
         Text {
             objectName: "usbSaid"
             anchors.top: title.bottom; anchors.topMargin: 44 * u; x: 28 * u; width: parent.width - 56 * u; wrapMode: Text.WordWrap
-            visible: !dialog.fresh || dialog.files.length === 0; color: M.text2; font.pixelSize: 26 * u
+            visible: !dialog.fresh || dialog.files.length === 0; color: paint.text2; font.pixelSize: 26 * u
             text: tr(!dialog.fresh ? "Reading the USB stick..."
                   : dialog.dir !== "" ? "There are no .vbf files and no folders in here."
                   : !dialog.usb.stick ? "No USB stick found. Plug one in: its .vbf files and folders are listed here after a few seconds."
@@ -93,7 +92,7 @@ Rectangle {
             visible: there
             anchors.bottom: parent.bottom; anchors.bottomMargin: 24 * u; x: 28 * u; width: parent.width - 56 * u; height: there ? troubleText.height + 16 * u : 0
             Text { id: troubleText; objectName: "usbTrouble"; y: 16 * u; width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                   text: tr(store.notice); color: M.danger; font.pixelSize: 22 * u }
+                   text: tr(store.notice); color: paint.danger; font.pixelSize: 22 * u }
         }
         ListView {
             id: list
@@ -105,23 +104,23 @@ Rectangle {
                 id: row
                 property bool folder: modelData.state === "folder"
                 property bool usable: modelData.state !== "bad" && modelData.state !== "foreign" && modelData.supported
-                width: list.width; height: (folder ? 108 : 160) * u; radius: 24 * u; color: usable ? M.card : M.cardOff
+                width: list.width; height: (folder ? 108 : 160) * u; radius: 24 * u; color: usable ? paint.card : paint.cardOff
                 MouseArea { anchors.fill: parent; enabled: row.folder; onClicked: dialog.enter(modelData) }
                 Item {                            // a drawn folder
                     visible: row.folder
                     x: 18 * u; y: 20 * u; width: 68 * u; height: 68 * u
-                    Rectangle { x: 6 * u; y: 10 * u; width: 28 * u; height: 20 * u; radius: 5 * u; color: M.primary }
-                    Rectangle { x: 6 * u; y: 18 * u; width: 56 * u; height: 40 * u; radius: 5 * u; color: M.primary }
+                    Rectangle { x: 6 * u; y: 10 * u; width: 28 * u; height: 20 * u; radius: 5 * u; color: paint.primary }
+                    Rectangle { x: 6 * u; y: 18 * u; width: 56 * u; height: 40 * u; radius: 5 * u; color: paint.primary }
                 }
                 LetterIcon { visible: !row.folder; u: dialog.u; x: 18 * u; y: 20 * u; picture: store.pictureOf(modelData); name: modelData.name; appId: modelData.id; dim: !row.usable }
                 Text { x: 102 * u; y: (row.folder ? 34 : 12) * u; width: parent.width - 306 * u; elide: Text.ElideRight
-                       text: modelData.name; color: row.usable ? M.text : M.text3; font.pixelSize: 29 * u }
+                       text: modelData.name; color: row.usable ? paint.text : paint.text3; font.pixelSize: 29 * u }
                 Text { visible: !row.folder; x: 102 * u; y: 52 * u; width: parent.width - 306 * u; elide: Text.ElideMiddle
                        text: (modelData.version !== "" ? modelData.version + "  |  " : "") + store.sizeText(modelData.size) + (modelData.name !== modelData.file ? "  |  " + modelData.file : "")
-                       color: row.usable ? M.text2 : "#6b6e6d"; font.pixelSize: 20 * u }
+                       color: row.usable ? paint.text2 : "#6b6e6d"; font.pixelSize: 20 * u }
                 Text { visible: !row.folder; x: 102 * u; y: 82 * u; width: parent.width - 306 * u; height: 70 * u; wrapMode: Text.WordWrap
                        maximumLineCount: 2; elide: Text.ElideRight
-                       text: tr(dialog.about(modelData)); color: modelData.state === "bad" ? M.danger : M.text2; font.pixelSize: 21 * u }
+                       text: tr(dialog.about(modelData)); color: modelData.state === "bad" ? paint.danger : paint.text2; font.pixelSize: 21 * u }
                 StoreButton {
                     u: dialog.u
                     anchors.right: parent.right; anchors.rightMargin: 16 * u; anchors.verticalCenter: parent.verticalCenter
@@ -134,7 +133,7 @@ Rectangle {
                 }
             }
             footer: Text { width: list.width; height: dialog.usb.more > 0 ? 60 * u : 0; visible: dialog.usb.more > 0; verticalAlignment: Text.AlignVCenter
-                           text: tr("and " + dialog.usb.more + " more, which are not shown"); color: M.text2; font.pixelSize: 21 * u }
+                           text: tr("and " + dialog.usb.more + " more, which are not shown"); color: paint.text2; font.pixelSize: 21 * u }
         }
     }
 }

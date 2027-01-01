@@ -2,7 +2,6 @@
 // All work is done by the Store service. ServiceLink.qml holds the state it gives; this file decides what follows from that and what
 // is asked of the service. The parts of the screen are in files of their own: they show the state, and call the functions here.
 import QtQuick 2.0
-import "Material.js" as M
 import "Phases.js" as Phases
 import "Search.js" as Search
 import "Words.js" as Words
@@ -10,7 +9,7 @@ import "Words.js" as Words
 Rectangle {
     id: root
     width: 768; height: 1024
-    color: M.surface
+    color: paint.surface
     clip: true
 
     property alias api: service.api
@@ -804,7 +803,7 @@ Rectangle {
     Text {
         visible: root.compact
         anchors.top: header.bottom; anchors.topMargin: 20 * u; x: 28 * u; width: parent.width - 56 * u
-        wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 26 * u
+        wrapMode: Text.WordWrap; color: paint.text2; font.pixelSize: 26 * u
         text: !root.online ? tr("Starting the Store service...")
               : root.jobText() !== "" ? root.jobText()
               : tr(root.installed.length + " app(s) installed, " + root.offers.length + " available. Open to manage.")
@@ -857,11 +856,11 @@ Rectangle {
             z: 1; y: tabs.bar; width: parent.width; height: parent.height - y; clip: true
             Rectangle {
                 property bool full: status.height > 0 || root.tab !== "repos" && appsTab.searching      // else the rows go up to the bar
-                y: -root.folded; width: parent.width; height: root.strips; color: full ? M.surface : "transparent"
+                y: -root.folded; width: parent.width; height: root.strips; color: full ? paint.surface : "transparent"
                 MouseArea { anchors.fill: parent; enabled: parent.full }        // the rows under it are not touched
                 StatusLines { id: status; store: root; y: 8 * u; x: 20 * u; width: parent.width - 40 * u }
             }
-            Rectangle { width: parent.width; height: 1; color: M.line; opacity: root.fold > 0 ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } }
+            Rectangle { width: parent.width; height: 1; color: paint.line; opacity: root.fold > 0 ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } }
         }
         // below the lists: they stay where they are when it comes, so that the next tap hits what was aimed at
         JobBanner { id: jobs; z: 1; store: root; x: 20 * u; width: parent.width - 40 * u; anchors.bottom: parent.bottom; anchors.bottomMargin: bottomBar.visible ? Math.max(bottomBar.height, Math.min(12 * u, height)) : Math.min(14 * u, height) }

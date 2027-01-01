@@ -41,6 +41,7 @@
  *   POST /api/ask?what=add|install|uninstall&on=1|0  ask before Discover adds a repository, or before an app is installed or removed, or not
  *   POST /api/auto-add?on=1|0            put the repositories that Discover finds into the list by itself, or not
  *   POST /api/details?on=1|0            tell more about each app in the state (its package's address and SHA-256, its folder), or not
+ *   POST /api/mood?on=1|0               the screen takes the colour of the car's mood light, or not
  *   POST /api/view?as=list|names|pictures  how the screen lists the apps
  *   POST /api/notify?what=all|updating|ready|apps|repos&on=1|0  the unit's notifications (store/notify.c)
  *   POST /api/notify/duration?step=0..3  how long one stays; shows one
@@ -227,6 +228,7 @@ static const char *do_telemetry_asked(asked *r) { (void)r; return telemetry_aske
 static const char *do_telemetry_again(asked *r) { (void)r; return telemetry_again(); }
 static const char *do_language(asked *r) { return language_set(r->text); }
 static const char *do_details(asked *r) { return store_details(r->a != 0); }
+static const char *do_mood(asked *r) { return store_mood(r->a != 0); }
 static const char *do_view(asked *r) { return store_view(r->text); }
 static const char *do_background(asked *r) { return background_set(r->a != 0); }
 static const char *do_background_seen(asked *r) { (void)r; background_seen(); return 0; }
@@ -278,6 +280,7 @@ static const struct { const char *path, *a, *b, *text, *missing; const char *(*r
   { "/api/notify/duration", "step", 0, 0, "Which duration?", do_duration },
   { "/api/auto-add", "on", 0, 0, 0, do_auto_add },
   { "/api/details", "on", 0, 0, 0, do_details },
+  { "/api/mood", "on", 0, 0, 0, do_mood },
   { "/api/view", 0, 0, "as", "List, names or pictures?", do_view },
   { "/api/language", 0, 0, "id", "Which language?", do_language },
   { "/api/logs/keep", "days", 0, 0, "How many days?", do_logs_keep },

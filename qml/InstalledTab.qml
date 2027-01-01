@@ -1,6 +1,5 @@
 // SPAppstore - apps under Manage, including those a previous Homebrew left behind (AppsTab.qml).
 import QtQuick 2.0
-import "Material.js" as M
 import "Search.js" as Search
 
 SwipeList {
@@ -31,9 +30,9 @@ SwipeList {
             id: row
             property bool auto: store.st && parseInt(store.st.autostart) === parseInt(slot.one.id)      // it is the one that starts with the car
             property bool leaves: store.removing !== "" && parseInt(store.removing) === parseInt(slot.one.id)       // it is being removed
-            width: slot.width; height: slot.high; radius: 24 * u; color: M.card; clip: true; opacity: 1 - store.landing.part(slot.gone, 780, 160)
-            Rectangle { visible: slot.gone >= 0; anchors.fill: parent; radius: parent.radius; color: M.red; opacity: 0.22 * Math.sin(Math.PI * store.landing.part(slot.gone, 420, 560)) }
-            Rectangle { anchors.fill: parent; radius: parent.radius; color: M.primary; opacity: touch.pressed ? 0.08 : 0
+            width: slot.width; height: slot.high; radius: 24 * u; color: paint.card; clip: true; opacity: 1 - store.landing.part(slot.gone, 780, 160)
+            Rectangle { visible: slot.gone >= 0; anchors.fill: parent; radius: parent.radius; color: paint.red; opacity: 0.22 * Math.sin(Math.PI * store.landing.part(slot.gone, 420, 560)) }
+            Rectangle { anchors.fill: parent; radius: parent.radius; color: paint.primary; opacity: touch.pressed ? 0.08 : 0
                         Behavior on opacity { NumberAnimation { duration: 140 } } }
             MouseArea { id: touch; enabled: slot.gone < 0; property string label: "Details of " + slot.one.name; anchors.fill: parent; onClicked: store.openPageFrom(slot.one.id, slot.one.name, row, face) }
             scale: touch.pressed ? 0.985 : 1      // it gives way a little under the finger
@@ -54,13 +53,13 @@ SwipeList {
                 Item {
                     width: parent.width; height: title.height
                     Text { id: title; width: Math.min(implicitWidth, parent.width - 42 * u - versionChip.width); elide: Text.ElideRight
-                           textFormat: Text.PlainText; text: slot.one.name; color: M.text; font.pixelSize: 29 * u; font.bold: true }
+                           textFormat: Text.PlainText; text: slot.one.name; color: paint.text; font.pixelSize: 29 * u; font.bold: true }
                     VersionChip { id: versionChip; u: store.u; x: title.x + title.width + 12 * u; anchors.verticalCenter: title.verticalCenter; version: slot.one.version }
                     Image { objectName: "goSign"; anchors.left: versionChip.right; anchors.leftMargin: 6 * u; anchors.verticalCenter: title.verticalCenter; width: Math.round(24 * u); height: width; smooth: true; source: "icon-go.png" }
                 }
                 Text { width: parent.width; elide: Text.ElideMiddle; textFormat: Text.PlainText
                        text: row.unsupported ? tr("Your IHU is not supported for this application") : row.lost ? tr("Install to manage this app again.")
-                             : slot.one.repoLabel ? slot.one.repoLabel : slot.one.repo; color: M.text2; font.pixelSize: 21 * u }
+                             : slot.one.repoLabel ? slot.one.repoLabel : slot.one.repo; color: paint.text2; font.pixelSize: 21 * u }
                 StoreButton {                         // not offered any more: only there to switch it off where it is on
                     u: store.u
                     visible: row.auto
@@ -69,7 +68,7 @@ SwipeList {
                     active: store.online
                     onClicked: store.act("/api/autostart?id=0")
                 }
-                Text { visible: !row.auto; width: parent.width; elide: Text.ElideRight; text: slot.one.id; color: M.text3; font.pixelSize: 20 * u }
+                Text { visible: !row.auto; width: parent.width; elide: Text.ElideRight; text: slot.one.id; color: paint.text3; font.pixelSize: 20 * u }
             }
             MouseArea { objectName: "guard"; anchors.right: parent.right; width: signs.width + 54 * u; height: parent.height }       // beside the buttons nothing opens the card
             Row {
@@ -119,7 +118,7 @@ SwipeList {
     Text {
         parent: tabList.contentItem               // where the rows would be
         visible: store.online && tabList.count === 0
-        x: tabList.rowX; width: tabList.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 26 * u
+        x: tabList.rowX; width: tabList.width; wrapMode: Text.WordWrap; color: paint.text2; font.pixelSize: 26 * u
         text: tr(store.installed.length > 0 || tabList.unrecorded.length > 0 ? "Nothing installed matches \"" + tabList.query + "\"." : "Nothing installed by the Store yet. Apps that came with the unit are not listed here and are never changed.")
     }
 }

@@ -2,6 +2,8 @@
  "name": "繁體中文",
  "join": "",
  "words": {
+  "Match the ambient light": "跟隨氛圍燈顏色",
+  "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew 會採用氛圍燈的顏色。關閉時一律為藍色。",
   "Apps": "應用程式",
   "Installed": "已安裝",
   "Repositories": "軟體庫",

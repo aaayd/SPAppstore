@@ -1,6 +1,5 @@
 // SPAppstore - what is new in an app, on its page (AppPage.qml): the newest version, or all of them.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: changes
@@ -9,7 +8,7 @@ Rectangle {
     property real u: owner.u
     property var shown: visible ? owner.news : []
 
-    width: parent ? parent.width : 0; height: column.height + 44 * u; radius: 24 * u; color: M.card; clip: folding
+    width: parent ? parent.width : 0; height: column.height + 44 * u; radius: 24 * u; color: paint.card; clip: folding
     opacity: visible ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 260 } }
     property bool folding: false                  // only a tap moves it: not what is read meanwhile
@@ -20,7 +19,7 @@ Rectangle {
         x: 24 * u; y: 22 * u; width: parent.width - 48 * u; spacing: 16 * u
         Item {
             width: parent.width; height: 40 * u
-            Text { anchors.verticalCenter: parent.verticalCenter; text: tr("What's new"); color: M.text; font.pixelSize: 30 * u; font.bold: true }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: tr("What's new"); color: paint.text; font.pixelSize: 30 * u; font.bold: true }
             StoreButton {
                 u: changes.u
                 visible: changes.owner.allChanges || changes.owner.log.length > changes.owner.news.length
@@ -34,7 +33,7 @@ Rectangle {
             Column {
                 id: one
                 width: column.width; spacing: 10 * u
-                Text { visible: text !== ""; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: modelData.title; color: M.primary; font.pixelSize: 25 * u; font.bold: true }
+                Text { visible: text !== ""; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: modelData.title; color: paint.primary; font.pixelSize: 25 * u; font.bold: true }
                 Markdown {
                     width: parent.width; u: changes.u * 0.94; api: changes.owner.store.api
                     blocks: modelData.blocks; pictures: changes.owner.pictures

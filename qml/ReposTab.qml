@@ -1,7 +1,6 @@
 // SPAppstore - the repositories: the ways to get more apps, and below them the list of those that are in use.
 // In the place on the home screen the ways are one row of buttons, so that the list has room.
 import QtQuick 2.0
-import "Material.js" as M
 
 Item {
     id: repos
@@ -28,15 +27,15 @@ Item {
                 id: discoverCard
                 property bool there: repos.canDiscover && !repos.small     // not "visible": that is false on a tab that is not shown
                 visible: there
-                width: parent.width; height: there ? (store.canAuto ? 192 : 116) * u : 0; radius: 24 * u; color: M.card
+                width: parent.width; height: there ? (store.canAuto ? 192 : 116) * u : 0; radius: 24 * u; color: paint.card
                 Rectangle {
-                    x: 20 * u; y: 24 * u; width: 68 * u; height: 68 * u; radius: 20 * u; color: M.tonal
+                    x: 20 * u; y: 24 * u; width: 68 * u; height: 68 * u; radius: 20 * u; color: paint.tonal
                     Image { anchors.centerIn: parent; width: 40 * u; height: 40 * u; smooth: true; source: "icon-search.png" }
                 }
                 Text { x: 106 * u; y: 22 * u; width: parent.width - 320 * u; elide: Text.ElideRight
-                       text: tr("Find repositories"); color: M.text; font.pixelSize: 29 * u }
+                       text: tr("Find repositories"); color: paint.text; font.pixelSize: 29 * u }
                 Text { x: 106 * u; y: 64 * u; width: parent.width - 320 * u; elide: Text.ElideRight
-                       text: tr("Public app lists on GitHub"); color: M.text2; font.pixelSize: 22 * u }
+                       text: tr("Public app lists on GitHub"); color: paint.text2; font.pixelSize: 22 * u }
                 StoreButton {
                     u: store.u
                     anchors.right: parent.right; anchors.rightMargin: 20 * u; y: 22 * u
@@ -45,9 +44,9 @@ Item {
                     active: store.online
                     onClicked: repos.discoverAsked()
                 }
-                Rectangle { visible: store.canAuto; x: 20 * u; y: 116 * u; width: parent.width - 40 * u; height: 1; color: M.line }
+                Rectangle { visible: store.canAuto; x: 20 * u; y: 116 * u; width: parent.width - 40 * u; height: 1; color: paint.line }
                 Text { visible: store.canAuto; x: 24 * u; y: 117 * u; width: parent.width - 170 * u; height: 74 * u; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
-                       text: tr(store.autoAdd && store.discover.looking ? "Looking for new repositories..." : "Add repositories automatically"); color: M.text; font.pixelSize: 24 * u }
+                       text: tr(store.autoAdd && store.discover.looking ? "Looking for new repositories..." : "Add repositories automatically"); color: paint.text; font.pixelSize: 24 * u }
                 StoreSwitch {                             // the same switch is in the settings
                     u: store.u * 1.2
                     visible: store.canAuto
@@ -91,7 +90,7 @@ Item {
                 anchors.top: repos.small ? parent.top : ways.bottom; anchors.topMargin: repos.small ? 0 : 14 * u
                 width: parent.width; height: 72 * u
                 Text { visible: !repos.small; x: 4 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 100 * u; elide: Text.ElideRight
-                       text: tr("Your repositories"); color: M.text; font.pixelSize: 27 * u }
+                       text: tr("Your repositories"); color: paint.text; font.pixelSize: 27 * u }
                 StoreButton {
                     u: store.u
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -121,11 +120,11 @@ Item {
             property bool on: repoRow.one.on !== false            // off: listed, but greyed out and without apps
             property bool choice: on && !!repoRow.one.branches && repoRow.one.branches.length > 1
             property bool failed: on && repoRow.one.error !== ""                 // what went wrong gets a line of its own
-            x: tabList.rowX; width: tabList.width; height: (choice ? (failed ? 176 : 144) : 124) * u; radius: 24 * u; color: on ? M.card : M.cardOff
+            x: tabList.rowX; width: tabList.width; height: (choice ? (failed ? 176 : 144) : 124) * u; radius: 24 * u; color: on ? paint.card : paint.cardOff
             Text { x: 24 * u; y: 12 * u; width: parent.width - 298 * u; elide: Text.ElideRight; textFormat: Text.PlainText
-                   text: repos.nameOf(repoRow.one); color: repoRow.on ? M.text : M.text3; font.pixelSize: 29 * u }
+                   text: repos.nameOf(repoRow.one); color: repoRow.on ? paint.text : paint.text3; font.pixelSize: 29 * u }
             Text { x: 24 * u; y: 51 * u; width: parent.width - 298 * u; elide: Text.ElideMiddle; textFormat: Text.PlainText
-                   text: store.repoText(repoRow.one); color: repoRow.on ? M.text2 : M.text3; font.pixelSize: 22 * u }
+                   text: store.repoText(repoRow.one); color: repoRow.on ? paint.text2 : paint.text3; font.pixelSize: 22 * u }
             Chip {                          // only where there is something to choose
                 id: chip
                 u: store.u
@@ -138,7 +137,7 @@ Item {
             Text { x: repoRow.choice && !repoRow.failed ? chip.x + chip.width + 14 * u : 24 * u; y: (!repoRow.choice ? 83 : repoRow.failed ? 137 : 96) * u
                    width: parent.width - 274 * u - x; elide: Text.ElideRight; textFormat: Text.PlainText
                    text: tr(repos.about(repoRow.one))
-                   color: !repoRow.on ? M.text3 : repoRow.failed && !repoRow.one.loaded ? M.danger : M.text2; font.pixelSize: 22 * u }
+                   color: !repoRow.on ? paint.text3 : repoRow.failed && !repoRow.one.loaded ? paint.danger : paint.text2; font.pixelSize: 22 * u }
             Row {
                 anchors.right: parent.right; anchors.rightMargin: 10 * u; y: 18 * u; spacing: 4 * u
                 StoreButton {
@@ -168,7 +167,7 @@ Item {
         Text {
             parent: tabList.contentItem
             visible: store.online && store.repos.length === 0
-            x: tabList.rowX + 4 * u; width: tabList.width - 8 * u; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 24 * u
+            x: tabList.rowX + 4 * u; width: tabList.width - 8 * u; wrapMode: Text.WordWrap; color: paint.text2; font.pixelSize: 24 * u
             text: tr("None yet. " + (repos.canDiscover ? "Discover shows public ones to choose from. " : "") + "With Add repository you type a GitHub name (user/repo) or a web address.")
         }
     }

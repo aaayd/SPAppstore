@@ -2,6 +2,8 @@
   "name": "Српски",
   "plural": ["(^|[^1])1$", "(^|[^1])[2-4]$"],
   "words": {
+    "Match the ambient light": "Боја амбијенталног светла",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew преузима његову боју. Кад је искључено, увек је плав.",
     "Apps": "Апликације",
     "Installed": "Инсталирано",
     "Repositories": "Спремишта",

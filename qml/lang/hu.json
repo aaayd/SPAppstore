@@ -1,6 +1,8 @@
 {
   "name": "Magyar",
   "words": {
+    "Match the ambient light": "A hangulatfény színe",
+    "Homebrew takes on its color. When this is off, it is always blue.": "A Homebrew átveszi a színét. Kikapcsolva mindig kék.",
     "Apps": "Alkalmazások",
     "Installed": "Telepítve",
     "Repositories": "Tárolók",

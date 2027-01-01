@@ -1,12 +1,11 @@
 // SPAppstore - an on-screen keyboard for typing a repository address, or words to search for.
 // Drawn in QML so it does not depend on any input method on the unit.
 import QtQuick 2.0
-import "Material.js" as M
 
 Rectangle {
     id: kb
     visible: false
-    color: "#f2" + M.surface.slice(1)
+    color: "#f2" + paint.surface.slice(1)
 
     property real u: 1
     property string text: ""
@@ -34,14 +33,14 @@ Rectangle {
         anchors.bottom: parent.bottom; anchors.bottomMargin: 20 * u
         x: 12 * u; width: parent.width - 24 * u; spacing: 12 * u
 
-        Text { width: parent.width; wrapMode: Text.WordWrap; color: M.text2; font.pixelSize: 24 * u
+        Text { width: parent.width; wrapMode: Text.WordWrap; color: paint.text2; font.pixelSize: 24 * u
                text: tr(kb.about) }
-        Text { visible: kb.error !== ""; width: parent.width; wrapMode: Text.WordWrap; color: M.danger; font.pixelSize: 24 * u
+        Text { visible: kb.error !== ""; width: parent.width; wrapMode: Text.WordWrap; color: paint.danger; font.pixelSize: 24 * u
                text: tr(kb.error) }
         Rectangle {
-            width: parent.width; height: 84 * u; radius: 16 * u; color: M.card; border.color: M.primary; border.width: 2
+            width: parent.width; height: 84 * u; radius: 16 * u; color: paint.card; border.color: paint.primary; border.width: 2
             Text { x: 14 * u; width: parent.width - 28 * u; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideLeft
-                   horizontalAlignment: Text.AlignLeft; text: kb.text + "|"; color: M.text; font.pixelSize: 26 * u }
+                   horizontalAlignment: Text.AlignLeft; text: kb.text + "|"; color: paint.text; font.pixelSize: 26 * u }
         }
         Row {
             visible: !kb.searching
@@ -49,8 +48,8 @@ Rectangle {
             Repeater {
                 model: ["https://", "github.com/", ".github.io/", ".com", ".org"]
                 Rectangle {
-                    width: (kb.width - 24 * u - 4 * 8 * u) / 5; height: 60 * u; radius: 16 * u; color: M.tonal
-                    Text { anchors.centerIn: parent; text: modelData; color: M.text; font.pixelSize: 20 * u }
+                    width: (kb.width - 24 * u - 4 * 8 * u) / 5; height: 60 * u; radius: 16 * u; color: paint.tonal
+                    Text { anchors.centerIn: parent; text: modelData; color: paint.text; font.pixelSize: 20 * u }
                     MouseArea { anchors.fill: parent; onClicked: kb.press(modelData) }
                 }
             }
@@ -76,7 +75,7 @@ Rectangle {
                         property real one: (kb.width - 24 * u - 9 * 6 * u) / 10
                         property string label: modelData === " " ? "Space" : modelData
                         width: modelData === " " ? 8 * one + 7 * 6 * u : modelData === "CLEAR" ? 2 * one + 6 * u : one; height: 78 * u; radius: 16 * u
-                        color: (modelData === "SHIFT" && kb.shift) ? M.tonal : M.raised
+                        color: (modelData === "SHIFT" && kb.shift) ? paint.tonal : paint.raised
                         Text { anchors.centerIn: parent; color: "white"; font.pixelSize: (text.length > 1 ? 20 : 30) * u
                                text: modelData === " " ? tr("Space") : modelData === "CLEAR" ? tr("Clear") :
                                      modelData === "DEL" ? "⌫" : modelData === "SHIFT" ? "⇧" :

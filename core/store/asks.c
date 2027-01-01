@@ -1,7 +1,8 @@
 /* asks.c - the questions that the user does not want any more: "Don't show again", and the switches in the settings.
  * Each is kept as the file <data>\\<name>-unasked. The screen asks, or not; the service only remembers it.
  * Two more choices are kept here: whether the screen can show all there is to know of an app (<data>\\details), and how it lists
- * the apps (<data>\\view): as cards, or as tiles with or without their names. */
+ * the apps (<data>\\view): as cards, or as tiles with or without their names. And that the screen does not take the colour of the
+ * car's mood light (<data>\\mood-off): the view reads that file itself, before it draws anything (view/mood.cpp). */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "store/store.h"
@@ -20,6 +21,7 @@ void asks_load(void)
   u32 i, n;
   for (i = 0; i < ASKS; i++) g_st.unasked[i] = kept_choice(g_files[i]);
   g_st.details = kept_choice("details");
+  g_st.mood_off = kept_choice("mood-off");
   data_path(path, sizeof path, "view");
   text = pl_read_all(path, &n, 16);
   for (i = 0; text && i < VIEWS; i++) if (st_eq(text, g_views[i])) g_st.view = i;
@@ -56,5 +58,13 @@ const char *store_details(int on)
   const char *why = keep_choice("details", on ? "1" : 0);
   if (why) return why;
   pl_lock(); g_st.details = on; pl_unlock();
+  return 0;
+}
+
+const char *store_mood(int on)
+{
+  const char *why = keep_choice("mood-off", on ? 0 : "1");
+  if (why) return why;
+  pl_lock(); g_st.mood_off = !on; pl_unlock();
   return 0;
 }

@@ -210,10 +210,19 @@ def screen(ihu, folder):
     finally:
         arm_unit.real_path = real
     # the colour of the car's mood light
-    def mood(said, opens=1, lacks=None):
+    def mood(said, opens=1, lacks=None, off=False, then=()):
+        """-> what the screen was told first, whether it came, the marks, the log, and what it was told after each change of the light"""
         u = unit(ihu, folder)
+        data = u.file("\\HDD3\\Qt\\0x000000C1\\data")
+
+        def light(said):
+            with open(u.file("\\mood"), "w") as f:
+                f.write(said)
         if said is not None:
-            open(u.file("\\mood"), "w").write(said)
+            light(said)
+        if off:
+            os.makedirs(data, exist_ok=True)
+            open(os.path.join(data, "mood-off"), "w").write("1")
         for name in (lacks,) if lacks else ():
             assert name in u.dlls | u.known, name
             u.dlls.discard(name)
@@ -226,18 +235,29 @@ def screen(ihu, folder):
             except Crash:
                 ended = True
                 u.processes.clear()
-        data = u.file("\\HDD3\\Qt\\0x000000C1\\data")
-        marks = [os.path.getsize(os.path.join(data, f)) for f in os.listdir(data) if f.startswith("mood-")]
-        return v.qt.get("version"), not ended and main.inside == "exec" and v.qt["sources"][-1].endswith("\\main.qml"), marks, [str(x) for x in u.log if "mood light" in str(x)]
+        props, after = v.qt["props"], []
+        first = props.get("light"), props.get("plain")
+        for said in then:
+            light(said)
+            u.run(2)
+            after.append(props["light"])
+        marks = [os.path.getsize(os.path.join(data, f)) for f in os.listdir(data) if f.startswith("mood-") and f != "mood-off"]
+        return first, not ended and main.inside == "exec" and v.qt["sources"][-1].endswith("\\main.qml"), marks, [str(x) for x in u.log if "mood light" in str(x)], after
     got = [mood("1 %d" % n) for n in range(2, 9)]
-    check("IHU %s: the screen is told the colour of the mood light before it is loaded" % ihu, [g[0] and g[0][0] for g in got] == ["mood %d" % n for n in range(2, 9)] and all("source" not in g[0][1] and g[1] and not g[2] for g in got), got)
+    check("IHU %s: the screen is told the colour of the mood light when it opens" % ihu, [g[0] for g in got] == [(n, 0) for n in range(2, 9)] and all(g[1] and not g[2] for g in got), got)
     got = [mood(x) for x in (None, "0 8", "1 0", "1 1", "1 9", "1 4294967295", "2 5", "1 8 gone", "1 8 closed", "1 8 other", "1 8 unlike", "1 8 early", "1 8 unread")]
     got += [mood("1 5", lacks=x) for x in ("toolhelp.dll", "OpenProcess", "ReadProcessMemory", "Process32Next")]
-    check("IHU %s: by temperature, numbers that nobody knows, a settings program that is another one, not there or not to be read: the usual colours" % ihu, all(g[0] is None and g[1] and not g[2] and g[3] for g in got), got)
+    check("IHU %s: by temperature, numbers that nobody knows, a settings program that is another one, not there or not to be read: the usual colours" % ihu, all(g[0] == (0, 0) and g[1] and not g[2] for g in got), got)
+    got = mood("1 8", then=("1 6", "0 6", "1 5", "1 5"))
+    check("IHU %s: while it is open it is told each change, and only those" % ihu, got[4] == [6, 0, 5, 5] and len([x for x in got[3] if "colour" in x]) == 4, got)
+    got = mood("1 8 early", then=("1 8 early", "1 8")), mood("1 8", then=("1 6 unread", "1 5"))
+    check("IHU %s: a list that comes later is found, and one that cannot be read any more leaves the colours as they are" % ihu, got[0][4] == [0, 8] and got[1][4] == [8, 8] and got[1][1], got)
+    got = mood("1 8", off=True)
+    check("IHU %s: it is told that the user does not want it" % ihu, got[0] == (8, 1) and got[1], got)
     got = mood("1 8 hang")
-    check("IHU %s: no answer: the screen comes all the same, in its usual colours" % ihu, got[0] is None and got[1] and got[2] == [1] and "no answer" in got[3][-1], got)
+    check("IHU %s: no answer: the screen comes all the same, in its usual colours" % ihu, got[0] == (0, 0) and got[1] and got[2] == [1] and "no answer" in got[3][-1], got)
     got = mood("1 8 hang", opens=3)
-    check("IHU %s: after two of those it is not asked any more" % ihu, got[0] is None and got[1] and got[2] == [2] and any("left out" in x for x in got[3]), got)
+    check("IHU %s: after two of those it is not asked any more" % ihu, got[0] == (0, 0) and got[1] and got[2] == [2] and any("left out" in x for x in got[3]), got)
     got = mood("1 8 crash", opens=2), mood("1 8 crash", opens=3)
     check("IHU %s: a unit that ends the program there does it twice, then the screen comes" % ihu, not got[0][1] and got[1][1] and got[1][2] == [2], got)
     for missing in ("iviextension.dll", "qtvictoriaif.dll", "qt5network.dll", "?networkAccessManager@QQmlEngine@@QBAPAVQNetworkAccessManager@@XZ"):

@@ -1,6 +1,8 @@
 {
   "name": "Suomi",
   "words": {
+    "Match the ambient light": "Tunnelmavalaistuksen väri",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew ottaa sen värin. Kun tämä on pois päältä, se on aina sininen.",
     "Apps": "Sovellukset",
     "Installed": "Asennettu",
     "Repositories": "Tietovarastot",

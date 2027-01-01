@@ -2,6 +2,8 @@
   "name": "Українська",
   "plural": ["(^|[^1])1$", "(^|[^1])[2-4]$"],
   "words": {
+    "Match the ambient light": "Колір як у підсвітки салону",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew набуває її кольору. Якщо вимкнено, він завжди синій.",
     "Apps": "Застосунки",
     "Installed": "Встановлено",
     "Repositories": "Репозиторії",

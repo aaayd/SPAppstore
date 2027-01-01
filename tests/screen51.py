@@ -29,6 +29,7 @@ DRIVER = """import QtQuick 2.0
 import "@QML@" as Q
 Item {
     id: w; width: @W@; height: @H@
+    Q.Paint { id: paint }
     Q.Store { id: s; anchors.fill: parent }
     property int clicks: 0
     MouseArea { anchors.fill: parent; onPressed: w.clicks++; onWheel: {} }         // this window is on somebody's desktop: what they click is not for the Store
@@ -196,18 +197,21 @@ TILES = """    property string which: ""
 """
 
 
-# The colours after the car's mood light: what view/mood.cpp says before the screen is loaded, and what the screen makes of it
+# The colours after the car's mood light: what the screen makes of each, when it changes while everything is there
 MOODS = """import QtQuick 2.0
 Item {
     id: w; width: 748; height: 856
     property string dir: "@QML@/"
     function tr(s) { return s }
+    Loader { id: made; source: w.dir + "Paint.qml" }
+    property var paint: made.item
     function check(what, ok, more) { console.log((ok ? "ok    " : "FAIL  ") + what + (ok ? "" : "  -> " + more)) }
     function each(item, f) { for (var i = 0; i < item.children.length; i++) { f(item.children[i]); each(item.children[i], f) } }
     function part(name, more) { var c = Qt.createComponent(dir + name + ".qml"); if (c.status !== Component.Ready) console.log(c.errorString()); return c.createObject(w, more) }
     Component.onCompleted: {
-        if ("@SAID@" !== "") Qt.application.version = "@SAID@"
+        paint.mood = 8                         // another one first: everything has to follow
         var s = part("Store", { "width": 748, "height": 856 }), b = part("StoreButton", { "width": 90, "height": 60, "icon": "icon-install.png" }), r = part("ProgressRing", { "width": 80, "height": 80, "part": 0.5 })
+        paint.mood = @SAID@
         var seen = [], wrong = []
         function look(i) { each(i, function (c) { if (c.source !== undefined && c.sourceSize !== undefined && String(c.source).indexOf("icon-") > 0) { var n = String(c.source).split("/").pop(); seen.push(n); if (c.status !== Image.Ready) wrong.push(n) } }) }
         look(s); look(b); look(r)
@@ -225,8 +229,9 @@ def moods(q, env):
     """-> what it printed, and how many of its checks were good"""
     text = open(os.path.join(HERE, "qml", "Material.js"), encoding="utf-8").read()
     rows = {n: re.findall(r'"(#\w+)"', row) for n, row in re.findall(r'^    "(\d)": \[(.*?)\]', text, re.S | re.M)}
-    usual = [re.search(r'^var %s = "(#\w+)"' % n, text, re.M).group(1) for n in ("surface", "primary")]
-    runs = [(s, usual, "icon-ring.png", "icon-install.png") for s in ("", "mood 1", "mood 9", "1.7.0")] + [("mood " + n, (r[0], r[10]), "icon-ring-%s.png" % n, "icon-install-mood.png") for n, r in sorted(rows.items())]
+    colours = open(os.path.join(HERE, "qml", "Paint.qml"), encoding="utf-8").read()
+    usual = [re.search(r'property string %s: "(#\w+)"' % n, colours).group(1) for n in ("surface", "primary")]
+    runs = [(s, usual, "icon-ring.png", "icon-install.png") for s in ("0", "1", "9")] + [(n, (r[0], r[10]), "icon-ring-%s.png" % n, "icon-install-mood.png") for n, r in sorted(rows.items())]
     jobs = []
     for i, (said, (surface, primary), ring, install) in enumerate(runs):
         path = os.path.join(HERE, "build", "qt51", "driver-mood-%d.qml" % i)

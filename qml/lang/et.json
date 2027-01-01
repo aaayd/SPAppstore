@@ -1,6 +1,8 @@
 {
   "name": "Eesti",
   "words": {
+    "Match the ambient light": "Meeleoluvalgustuse värv",
+    "Homebrew takes on its color. When this is off, it is always blue.": "Homebrew võtab selle värvi. Kui see on väljas, on ta alati sinine.",
     "Apps": "Rakendused",
     "Installed": "Installitud",
     "Repositories": "Hoidlad",

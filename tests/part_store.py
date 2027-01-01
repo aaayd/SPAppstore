@@ -278,6 +278,14 @@ def run(certs):
         r = save()
         check("logs: a stick that cannot be written to is reported", not r["ok"] and "cannot be written" in r["error"], r)
 
+        # --- the switch "Match the ambient light"
+        off = os.path.join(root, os.path.dirname(STORE_APP), "data", "mood-off")
+        was = state()["mood"], os.path.isfile(off)
+        api("/api/mood?on=0", post=True)
+        check("ambient light: on as shipped; off is kept in the file that the view looks for", was == (True, False) and state()["mood"] is False and os.path.isfile(off), was)
+        api("/api/mood?on=1", post=True)
+        check("ambient light: and on again", state()["mood"] is True and not os.path.isfile(off))
+
         # --- the switch "Show app details" -------------------------------------------------
         it = lambda s, where: [a for a in s[where] if int(a["id"], 16) == 0x10][0]
         s = state()
