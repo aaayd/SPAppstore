@@ -3060,6 +3060,18 @@ def main():
         store.setProperty("spoken", ["ja_JP"])
         wait(2)
         check("automatic: Japanese for ja_JP", is_in("アプリ", "リポジトリ", "管理"), texts(plane))
+        had = svc["installed"]
+        svc["installed"] = [{"id": "0x%x" % i, "name": n, "version": "1.0", "versionCode": 1, "icon": "", "repo": r, "repoLabel": r, "previous": None} for i, n, r in ((0x501, "One", "USB stick"), (0x502, "Two", "ann/apps"))]
+        wait(2)
+        tap("Manage installed apps")
+        wait(0.5)
+        check("an app from a USB stick says so in the language of the screen, and the name of a repository stays", is_in("USBメモリ", "ann/apps") and "USB stick" not in texts(plane), texts(plane))
+        picture("japanese-manage")
+        facts = [dict((f[0], f[1]) for f in QMetaObject.invokeMethod(store, "factsOf", Qt.DirectConnection, Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", None), Q_ARG("QVariant", i), Q_ARG("QVariant", False)).toVariant())["Repository"] for i in svc["installed"]]
+        check("and so does its page", facts == ["USBメモリ", "ann/apps"], facts)
+        tap("Manage installed apps")
+        svc["installed"] = had
+        wait(2)
         store.setProperty("spoken", ["ru_RU"])
         wait(2)
         check("automatic: Russian for ru_RU", is_in("Каталог", "Репозитории", "Управление"), texts(plane))
