@@ -350,6 +350,11 @@ def real_path(p, a):
     return full
 
 
+def attributes(p, t):
+    attr = k32.GetFileAttributesW(real_path(p, p.arg(0)))
+    return fail(t, last_error(), INVALID) if attr == INVALID else attr
+
+
 def create_file(p, t):
     if p.wstr(p.arg(0)) == "SYS1:":
         return p.unit.handle(p, "SYS1") if os.path.isfile(os.path.join(p.unit.root, "board")) else fail(t, 55, INVALID)
@@ -410,7 +415,7 @@ def find_first(p, t):
 def find_next(p, t):
     fd = FindData()
     if not k32.FindNextFileW(p.unit.objects[p.arg(0)][1], ctypes.byref(fd)):
-        return fail(t, 18)
+        return fail(t, last_error())
     found(p, p.arg(1), fd)
     return 1
 
@@ -1035,7 +1040,7 @@ CALLS = {
     "FlushFileBuffers": lambda p, t: last(t, k32.FlushFileBuffers(p.arg(0))), "CloseHandle": close, "FindClose": close, "FindFirstFileW": find_first, "FindNextFileW": find_next,
     "DeleteFileW": lambda p, t: last(t, k32.DeleteFileW(p.unit.root + p.wstr(p.arg(0)))), "CreateDirectoryW": lambda p, t: last(t, k32.CreateDirectoryW(p.unit.root + p.wstr(p.arg(0)), None)),
     "RemoveDirectoryW": lambda p, t: last(t, k32.RemoveDirectoryW(p.unit.root + p.wstr(p.arg(0)))), "MoveFileW": lambda p, t: last(t, k32.MoveFileW(p.unit.root + p.wstr(p.arg(0)), p.unit.root + p.wstr(p.arg(1)))),
-    "GetFileAttributesW": lambda p, t: k32.GetFileAttributesW(real_path(p, p.arg(0))), "GetDiskFreeSpaceExW": lambda p, t: [p.w32(p.arg(i), 0, 1) for i in (1, 2, 3)] and 1,
+    "GetFileAttributesW": attributes, "GetDiskFreeSpaceExW": lambda p, t: [p.w32(p.arg(i), 0, 1) for i in (1, 2, 3)] and 1,
     "CreateMutexW": create_mutex, "ReleaseMutex": release, "WaitForSingleObject": wait_one, "CreateThread": create_thread, "CreateProcessW": create_process, "TerminateProcess": end_process,
     "CreateFileMappingW": mapping, "MapViewOfFile": view, "GetSystemTime": system_time, "MultiByteToWideChar": to_wide, "WideCharToMultiByte": to_utf8, "wsprintfW": printf,
     "LoadLibraryW": load_library, "GetProcAddressW": late_function, "DeviceIoControl": device, "CeGenRandom": random_bytes, "KernelIoControl": restart,

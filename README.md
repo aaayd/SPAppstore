@@ -33,7 +33,7 @@ Check the version and press **Update**.
 > **Do not hurry: the message at the top goes away before the installation is finished.** Pull the screen down to see whether something is still
 > installing. Until nothing is, leave the stick in and the car on. If installation stops early, you may see the icon but only a circle when you open it.
 
-You need a USB stick formatted as **FAT32**, and about 20 minutes.
+You need a spare USB stick formatted as **FAT32**, with no personal files on it, and about 20 minutes.
 
 1. Use `Homebrew_v<version>.vbf` from the release you chose ([latest stable release](../../releases/latest)). Not the one that ends in `_update.vbf`, which is
    for cars that have Homebrew already, and not `Homebrew_rescue.vbf`.
@@ -50,7 +50,9 @@ You need a USB stick formatted as **FAT32**, and about 20 minutes.
 5. **Pull the screen down and wait until nothing is installing any more**, also if the message at the top is gone.
 6. Leave the USB stick in, lock the car and leave it for **10 minutes**.
 7. Unlock the car and turn it back on. Check that **Homebrew** is among your apps.
-8. Connect the car to the internet, over Wi-Fi or a phone's hotspot: Homebrew gets its list of apps from there. Then open it. Once it has come up, you can take out the USB stick.
+8. Connect the car to the internet over Wi-Fi or a phone's hotspot, then open Homebrew to get the list of apps.
+   **Wait for the unit to shut down before removing the stick.** Some releases, including 1.7.61-test,
+   can still [copy logs to the stick](docs/car-install.md#reading-back-what-happened) after the screen appears.
 
 With Python and a copy of this project, `python tools/usb-stick.py --first-install <stick> <file>` does step 2.
 It checks the contents even if the file was renamed, and stops if another VBF is in the root.
@@ -98,6 +100,8 @@ are on as shipped, and each kind has its own switch. For new repositories Discov
 stop that. [How it works](docs/technical.md#repositories)
 
 If the car says *"a newer version is installed"*, see [Installing onto a real head unit](docs/car-install.md).
+
+For logs, tap the **i**, **Logs**, **Save to USB**. If the screen will not open, [prepare a stick for automatic logs](docs/car-install.md#reading-back-what-happened).
 
 ## Build it yourself
 

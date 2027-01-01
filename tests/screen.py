@@ -135,7 +135,7 @@ class Service(http.server.BaseHTTPRequestHandler):
                 svc.update(dir="My apps\\Games" if "open=" in self.path else "")
             svc["look"] = svc.get("look", 0) + 1
         if self.path == "/api/logs/save":
-            self.answer({"ok": True, "said": "2 logs saved"} if svc.get("stick") else {"ok": False, "error": "No USB stick found."})
+            self.answer(svc.get("stick") or {"ok": False, "error": "No USB stick found."})
             return
         self.answer({"ok": True})
 
@@ -1813,10 +1813,14 @@ def main():
         tap("Save to USB")
         wait(0.3)
         check("without a USB stick it says so", named("logsSaid").property("text") == "No USB stick found.", named("logsSaid").property("text"))
-        svc["stick"] = True
-        tap("Save to USB")
-        wait(0.3)
-        check("with one the logs are saved", named("logsSaid").property("text") == "2 logs saved" and svc["posts"].count("/api/logs/save") == 2)
+        for i, (ok, message) in enumerate(((True, "You can take it out now."), (False, "Leave USB in until shutdown.")), 2):
+            text = "2 logs saved to SPAppstore-logs\\0001. " + message
+            svc["stick"] = {"ok": ok, "said" if ok else "error": text}
+            tap("Save to USB")
+            wait(0.3)
+            said = named("logsSaid")
+            check("the whole message fits: " + message, said.property("text") == text and not said.property("truncated") and diag.property("saved") == ok
+                  and svc["posts"].count("/api/logs/save") == i, said.property("text"))
         picture("logs")
         diag.setProperty("visible", False)
         tap("Repositories")

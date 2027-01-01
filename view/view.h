@@ -35,7 +35,6 @@ bool view_is_staged();                               /* this is the staged copy,
 int view_self_install();                             /* 1: this process must end */
 
 /* stick_logs.cpp */
-bool logs_to_stick(bool list);                       /* view.log and store.log, to every stick plugged in; true if there is one */
-void stick_anew();                                   /* forgets that the logs were saved to the stick and it may be taken out */
+void logs_to_stick(bool list, bool anew = false);    /* only to prepared sticks; opening Homebrew anew ends the manual pause */
 DWORD helper(void *);                                /* thread: starts the service, copies the logs to a USB stick */
 extern wchar_t g_base[260];                          /* the package folder, "\\HDD3\\Qt\\0x000000C1\\" */

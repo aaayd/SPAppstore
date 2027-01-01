@@ -1,7 +1,7 @@
 /* logs.c - saves the Store's log files to a USB stick, when asked to; and deletes old ones of all apps.
  *
- * When that is done the stick may be taken out, and the screen says so. The screen's program copies its logs to the stick too, by itself
- * (view/stick_logs.cpp): it is waited for, and <data>\\stick-saved tells it to leave the stick alone until one is plugged in anew.
+ * Wait for any automatic copy (view/stick_logs.cpp). Only say the stick can be taken out once <data>\stick-saved
+ * tells the screen to pause automatic copies on all prepared sticks.
  *
  * Every time gets a folder of its own there, SPAppstore-logs\0001 and so on, so nothing saved earlier is lost.
  *
@@ -55,10 +55,14 @@ static int save_logs(char *said, u32 cap)
     st_fmt(said, cap, "Only %u of %u logs could be saved. The USB stick may be full, or was taken out.", saved, saved + failed);
     return -1;
   }
-  st_fmt(said, cap, "%u logs saved to the USB stick, in the folder %s. You can take it out now.", saved, st_find(dir, "SPAppstore-logs"));
   pl_log("logs: %u saved", saved);
   data_path(from, sizeof from, "stick-saved");
-  pl_write_all(from, "1", 1);
+  if (pl_write_all(from, "1", 1)) {
+    pl_log("logs: could not pause automatic copies");
+    st_fmt(said, cap, "%u logs saved to %s. Leave USB in until shutdown.", saved, st_find(dir, "SPAppstore-logs"));
+    return -1;
+  }
+  st_fmt(said, cap, "%u logs saved to %s. You can take it out now.", saved, st_find(dir, "SPAppstore-logs"));
   return 0;
 }
 

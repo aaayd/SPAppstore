@@ -42,6 +42,73 @@ def unit(ihu, folder, **more):
     return Unit(ihu, root, port=ports[0], quiet=True, **more)
 
 
+def log_sticks(ihu, folder):
+    """An ordinary USB stick must stay as it was, even when the screen does not come up."""
+    was, Wait.fast = Wait.fast, 10
+    u = unit(ihu, folder)
+    try:
+        music, old, other, stick = [u.file(d) for d in ("\\UH10", "\\UH2", "\\UHU", "\\UH1")]
+        auto = "SPAppstore-auto-logs"
+        os.makedirs(music)
+        original = os.path.join(music, "SPAppstore-view.log")
+        open(original, "w").write("keep")
+        os.makedirs(os.path.join(old, "SPAppstore-logs", "0001"))
+        open(os.path.join(old, auto), "w").close()              # a file is not a folder
+        os.makedirs(os.path.join(other, auto))                  # not a stick
+        view = u.open_store()
+        u.run(20, until=lambda: any("listening on" in line for line in u.log))
+        u.run(14)                                             # the first two minutes are over
+        untouched = lambda: os.listdir(music) == ["SPAppstore-view.log"] and open(original).read() == "keep"
+        check("IHU %s: opening Homebrew leaves the music stick alone" % ihu, untouched(), os.listdir(music))
+        check("IHU %s: neither a previous save nor a file with the right name enables automatic copies" % ihu,
+              set(os.listdir(old)) == {auto, "SPAppstore-logs"} and os.listdir(other) == [auto] and not os.listdir(os.path.join(other, auto)))
+        target = os.path.join(stick, auto)
+        os.makedirs(target)
+        u.run(4)
+        logs = lambda: all(os.path.isfile(os.path.join(target, name)) and os.path.getsize(os.path.join(target, name)) > 0
+                           for name in ("SPAppstore-view.log", "SPAppstore-store.log"))
+        check("IHU %s: a second stick gets both logs in its prepared folder only" % ihu, logs() and os.listdir(stick) == [auto] and untouched(), os.listdir(stick))
+        idle = lambda: u.named["SPAppstoreStick"].owner is None
+        u.run(2, until=idle)
+        os.rename(target, target + "-off")
+        u.run(2)
+        check("IHU %s: Homebrew does not recreate the folder or write to the root" % ihu, os.listdir(stick) == [auto + "-off"] and untouched(), os.listdir(stick))
+        os.rename(stick, stick + ".off")
+        u.run(14)
+        os.makedirs(target)
+        u.run(4)
+        check("IHU %s: automatic copies resume on a newly prepared stick with the music stick still in" % ihu, logs() and untouched(), os.listdir(target))
+
+        # The service has paused copies. A failed lookup must not look like a missing mark or the last stick going away.
+        u.run(2, until=idle)
+        saved = u.file("\\HDD3\\Qt\\0x000000C1\\data\\stick-saved")
+        open(saved, "w").write("1")
+        os.remove(os.path.join(target, "SPAppstore-view.log"))
+        for call in ("GetFileAttributesW", "FindFirstFileW", "FindNextFileW"):
+            if call == "FindNextFileW":                      # even with no sticks, require a complete listing
+                for d in (music, old, stick):
+                    os.rename(d, d + "-removed")
+            real, denied = arm_unit.CALLS[call], []
+            def interrupt(p, t):
+                if p is view and (call == "FindNextFileW" or p.wstr(p.arg(0)) in ("\\*", "\\UH*") or p.wstr(p.arg(0)).endswith("\\stick-saved")):
+                    denied.append(True)
+                    return arm_unit.fail(t, 5, 0 if call == "FindNextFileW" else arm_unit.INVALID)
+                return real(p, t)
+            arm_unit.CALLS[call] = interrupt
+            try:
+                u.run(3)
+            finally:
+                arm_unit.CALLS[call] = real
+            check("IHU %s: a failed %s keeps automatic copies paused" % (ihu, call),
+                  denied and os.path.isfile(saved) and not os.path.exists(os.path.join(target, "SPAppstore-view.log")), u.log[-3:])
+        u.run(3, until=lambda: not os.path.exists(saved))
+        check("IHU %s: a complete scan with no sticks ends the pause" % ihu, not os.path.exists(saved))
+    finally:
+        for p in list(u.processes):
+            u.end(p)
+        Wait.fast = was
+
+
 def screen(ihu, folder):
     says = lambda u, t: any(t in line for line in u.log)
     u = unit(ihu, folder)
@@ -115,14 +182,19 @@ def screen(ihu, folder):
     u.run(3)
     check("IHU %s: with the recovery stick in they cannot be switched on, and the unit is given nothing" % ihu, "recovery stick" in r and len(told) == 2, (r, told))
     os.remove(u.file("\\UH1\\homebrew_recovery"))
+    check("IHU %s: no automatic logs on the recovery stick" % ihu, not os.listdir(u.file("\\UH1")), os.listdir(u.file("\\UH1")))
     os.rmdir(u.file("\\UH1"))
 
-    # the logs: copied to a stick by itself, but not any more once the screen has said that it can be taken out
+    # A manual save pauses automatic copies on both sticks, even if only one is removed.
     stick, saved = u.file("\\UH1"), u.file("\\HDD3\\Qt\\0x000000C1\\data\\stick-saved")
-    copied = lambda: os.path.exists(os.path.join(stick, "SPAppstore-view.log"))
-    os.makedirs(stick)
-    u.run(25, until=copied)
-    check("IHU %s: the logs are copied to a stick by themselves" % ihu, copied(), u.log[-3:])
+    second = u.file("\\UH2")
+    def log(d):
+        return os.path.join(d, "SPAppstore-auto-logs", "SPAppstore-view.log")
+    for d in (stick, second):
+        os.makedirs(os.path.dirname(log(d)))
+    copied = lambda: os.path.isfile(log(stick))
+    u.run(25, until=lambda: copied() and os.path.isfile(log(second)))
+    check("IHU %s: both prepared sticks get automatic logs" % ihu, copied() and os.path.isfile(log(second)), u.log[-3:])
     u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)
     u.named["SPAppstoreStick"].owner = type("copying", (), {"done": False})      # as if the screen was in the middle of a copy
     got = []
@@ -133,15 +205,60 @@ def screen(ihu, folder):
     u.named["SPAppstoreStick"].owner = None
     u.run(10, until=lambda: got)
     check("IHU %s: saving waits for a copy that is going on, and then says that the stick can be taken out" % ihu, not early and got and "You can take it out now" in got[0] and os.path.exists(saved), (early, got))
-    os.remove(os.path.join(stick, "SPAppstore-view.log"))
+    os.remove(log(stick))
+    os.remove(log(second))
     u.run(12)
-    check("IHU %s: after that nothing is copied to it any more" % ihu, not copied(), u.log[-3:])
+    check("IHU %s: after that neither stick gets automatic copies" % ihu, not copied() and not os.path.exists(log(second)), u.log[-3:])
+    os.rename(second, u.file("\\removed"))
+    u.run(12)
+    check("IHU %s: removing just one stick does not resume copies" % ihu, os.path.isfile(saved) and not copied(), u.log[-3:])
     os.rename(stick, u.file("\\taken out"))
     u.run(12, until=lambda: not os.path.exists(saved))
     os.rename(u.file("\\taken out"), stick)
     u.run(25, until=copied)
     check("IHU %s: plugged in anew they are" % ihu, copied() and not os.path.exists(saved), u.log[-3:])
     u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)          # it still has the file open, and Windows then does not delete it
+    os.mkdir(saved + ".tmp")
+    r = json.loads(post("/api/logs/save"))
+    os.rmdir(saved + ".tmp")
+    check("IHU %s: no permission to unplug if automatic copies cannot be paused" % ihu,
+          not r["ok"] and "Leave USB in until shutdown" in r["error"] and "take it out now" not in r["error"] and not os.path.exists(saved), r)
+    os.remove(log(stick))
+    u.run(15, until=copied)
+    check("IHU %s: the warning matters: automatic copies can still run" % ihu, copied(), u.log[-3:])
+    u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)
+
+    # The logs made it to the stick, but the unit could not flush the pause marker (#94).
+    folders = os.path.join(stick, "SPAppstore-logs")
+    before_save = set(os.listdir(folders))                  # the first save could have gone to the other stick
+    calls = arm_unit.CALLS
+    create, flush = calls["CreateFileW"], calls["FlushFileBuffers"]
+    pending, failed = set(), []
+    def opened(p, t):
+        marker = p.wstr(p.arg(0)).endswith("\\data\\stick-saved.tmp")
+        handle = create(p, t)
+        if marker and handle != arm_unit.INVALID:
+            pending.add((p, handle))
+        return handle
+    def flush_marker(p, t):
+        key = (p, p.arg(0))
+        if key in pending:
+            pending.remove(key)
+            failed.append(key)
+            return arm_unit.fail(t, 112)                       # ERROR_DISK_FULL
+        return flush(p, t)
+    calls["CreateFileW"], calls["FlushFileBuffers"] = opened, flush_marker
+    try:
+        r = json.loads(post("/api/logs/save"))
+    finally:
+        calls["CreateFileW"], calls["FlushFileBuffers"] = create, flush
+    added = set(os.listdir(folders)) - before_save
+    check("IHU %s: a failed flush of the pause marker leaves the save intact and warns against unplugging" % ihu,
+          len(failed) == 1 and not r["ok"] and "Leave USB in until shutdown" in r["error"] and "take it out" not in r["error"]
+          and not os.path.exists(saved) and not os.path.exists(saved + ".tmp")
+          and len(added) == 1 and all(os.path.isfile(os.path.join(folders, d, name))
+                                      for d in added for name in ("view.log", "store.log")), (r, added))
+    u.run(5, until=lambda: u.named["SPAppstoreStick"].owner is None)
     shutil.rmtree(stick)
     for i in range(40):
         change(2 + i % 3)
@@ -422,6 +539,7 @@ if __name__ == "__main__":
                 faults(tmp)
                 continue
             try:
+                log_sticks(ihu, tmp)
                 screen(ihu, tmp)
                 way_back(ihu, tmp)
             except Crash as e:

@@ -3,13 +3,13 @@
 
 wchar_t g_base[260];                               /* "\HDD3\Qt\0x000000C1\" */
 
-static void copy_log(const wchar_t *stick, const wchar_t *name)
+static void copy_log(const wchar_t *folder, const wchar_t *name)
 {
   static BYTE buf[4096];
   wchar_t from[320], to[320];
   DWORD n, put;
   wsprintfW(from, L"%sdata\\%s", g_base, name);
-  wsprintfW(to, L"\\%s\\SPAppstore-%s", stick, name);
+  wsprintfW(to, L"%s\\SPAppstore-%s", folder, name);
   HANDLE a = CreateFileW(from, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
   if (a == INVALID_HANDLE_VALUE) return;
   HANDLE b = CreateFileW(to, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
@@ -21,54 +21,71 @@ static void copy_log(const wchar_t *stick, const wchar_t *name)
   CloseHandle(a);
 }
 
-/* The service saves the logs when the user asks for it, and then the screen says that the stick can be taken out (core/store/logs.c).
- * So the two never write at the same time, and after that nothing is copied until a stick is plugged in anew. */
+/* Saving by hand waits for an automatic copy, then leaves a mark before the service releases the mutex. */
 static HANDLE stick_mutex()
 {
   static HANDLE h;
   if (!h) h = CreateMutexW(0, FALSE, L"SPAppstoreStick");      /* pl_stick_lock in core/platform/system.c */
   return h;
 }
+static bool lock_stick()
+{
+  DWORD r = WaitForSingleObject(stick_mutex(), 2000);
+  return r == WAIT_OBJECT_0 || r == 0x80 /* WAIT_ABANDONED */;
+}
 static void saved_mark(wchar_t *path) { wsprintfW(path, L"%sdata\\stick-saved", g_base); }
-static bool stick_saved() { wchar_t path[320]; saved_mark(path); return ihu_file_exists(path); }
-void stick_anew() { wchar_t path[320]; saved_mark(path); DeleteFileW(path); }
+static bool stick_saved()
+{
+  wchar_t path[320];
+  saved_mark(path);
+  /* Only a missing mark permits a copy. An unreadable one may still be protecting a stick. */
+  return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES || GetLastError() != 2 /* ERROR_FILE_NOT_FOUND */;
+}
+static void stick_anew() { wchar_t path[320]; saved_mark(path); DeleteFileW(path); }
 
-/* The unit shows a USB stick as a folder \UH<number>. With one plugged in, the Store's two log
- * files are copied to it: the only way to read them when nothing appears on the screen. */
-static bool copy_logs(bool list)
+static bool stick_name(const wchar_t *stick)
+{
+  if (stick[0] != L'U' || stick[1] != L'H' || !stick[2]) return false;
+  for (unsigned i = 2; stick[i]; i++)                       /* \UH<number>, bounded as in sticks_t */
+    if (i >= 23 || stick[i] < L'0' || stick[i] > L'9') return false;
+  return true;
+}
+
+/* A manual save pauses all sticks until they are all out. Otherwise only look for prepared
+ * sticks, so that a music stick left in does not hide a second stick arriving later. */
+enum StickScan { AnyStick, PreparedStick, CopyLogs };
+static bool scan_sticks(StickScan what, bool list = false)
 {
   WIN32_FIND_DATAW fd;
-  HANDLE h = FindFirstFileW(L"\\*", &fd);
+  wchar_t folder[64];
+  /* Only a complete listing of the root can show that every stick is out. */
+  HANDLE h = FindFirstFileW(list || what == AnyStick ? L"\\*" : L"\\UH*", &fd);
   bool found = false;
-  if (h == INVALID_HANDLE_VALUE) return false;
+  if (h == INVALID_HANDLE_VALUE) return what == AnyStick;
   do {
     if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
     if (list) ihu_log(L"[store] root folder \\%s", fd.cFileName);
-    if (fd.cFileName[0] == L'U' && fd.cFileName[1] == L'H') {
-      found = true;
-      copy_log(fd.cFileName, L"view.log"); copy_log(fd.cFileName, L"store.log"); copy_log(fd.cFileName, L"view-install.log");
-    }
+    if (!stick_name(fd.cFileName)) continue;
+    if (what == AnyStick) { found = true; break; }
+    /* Never create this folder here. SPAppstore-logs, created by a manual save, does not count. */
+    wsprintfW(folder, L"\\%s\\SPAppstore-auto-logs", fd.cFileName);
+    DWORD attr = GetFileAttributesW(folder);
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) continue;
+    found = true;
+    if (what == PreparedStick) break;
+    copy_log(folder, L"view.log"); copy_log(folder, L"store.log"); copy_log(folder, L"view-install.log");
   } while (FindNextFileW(h, &fd));
+  if (what == AnyStick && !found && GetLastError() != 18 /* ERROR_NO_MORE_FILES */) found = true;
   FindClose(h);
   return found;
 }
 
-bool logs_to_stick(bool list)
+void logs_to_stick(bool list, bool anew)
 {
-  DWORD r = WaitForSingleObject(stick_mutex(), 2000);
-  if (r != WAIT_OBJECT_0 && r != 0x80 /* WAIT_ABANDONED */) return true;      /* the service is saving to one */
-  bool found = stick_saved() || copy_logs(list);
+  if (!lock_stick()) return;
+  if (anew) stick_anew();
+  if (!stick_saved()) scan_sticks(CopyLogs, list);
   ReleaseMutex(stick_mutex());
-  return found;
-}
-
-static bool stick_there()
-{
-  WIN32_FIND_DATAW fd;
-  HANDLE h = FindFirstFileW(L"\\UH*", &fd);
-  if (h == INVALID_HANDLE_VALUE) return false;
-  FindClose(h);
-  return true;
 }
 
 DWORD helper(void *)
@@ -83,18 +100,23 @@ DWORD helper(void *)
   if (by_unit) { logs_to_stick(true); Sleep(6000); }
   service_start();
   if (!by_unit) logs_to_stick(true);
-  /* every ten seconds for two minutes, and again for two minutes whenever a stick is plugged in later */
+  /* every ten seconds for two minutes, and again when a stick prepared for logs appears */
   bool there = false;
   for (int left = 12; ; Sleep(10000)) {
     trial_look();
+    if (!lock_stick()) continue;                     /* the service may be saving a fresh mark */
     if (stick_saved()) {                             /* it may be taken out at any moment */
-      left = 0; there = true;
-      if (!stick_there()) { stick_anew(); there = false; }
-      continue;
+      left = 0;
+      there = scan_sticks(AnyStick);
+      if (!there) stick_anew();
+    } else if (left > 0) {
+      there = scan_sticks(CopyLogs);
+      left--;
+    } else {
+      bool now = scan_sticks(PreparedStick);
+      if (now && !there) left = 12;
+      there = now;
     }
-    if (left > 0) { there = logs_to_stick(false); left--; continue; }
-    bool now = stick_there();
-    if (now && !there) left = 12;
-    there = now;
+    ReleaseMutex(stick_mutex());
   }
 }
