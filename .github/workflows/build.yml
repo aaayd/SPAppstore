@@ -1,7 +1,7 @@
 # Every push is built, and published with a version of its own:
 #   main          a full release, the latest one: what the README links to and what all cars are offered. Only if all tests pass
-#   beta/<name>   a pre-release, which only cars that take their updates from this beta are offered. As soon as it is built: the
-#                 test jobs are left out, so that it can be tried in a car at once
+#   beta/<name>   a pre-release, which only cars that take their updates from this beta are offered. As soon as it is built, so
+#                 that it can be tried in a car at once. The tests run meanwhile, and its page says how they went
 # Pull requests are built and tested only. See docs/releasing.md.
 name: Build
 
@@ -120,7 +120,6 @@ jobs:
           retention-days: 3
 
   service-tests:
-    if: ${{ !startsWith(github.ref, 'refs/heads/beta/') }}
     needs: build
     runs-on: windows-latest
     timeout-minutes: 20
@@ -147,7 +146,6 @@ jobs:
 
   # the very programs that go into the car, on an emulated unit of each kind
   unit-tests:
-    if: ${{ !startsWith(github.ref, 'refs/heads/beta/') }}
     needs: build
     runs-on: windows-latest
     timeout-minutes: 25
@@ -185,7 +183,6 @@ jobs:
           exit $failed
 
   screen-tests:
-    if: ${{ !startsWith(github.ref, 'refs/heads/beta/') }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -214,15 +211,15 @@ jobs:
           retention-days: 7
 
   publish:
-    # a beta has no test jobs, and a job that was left out would leave this one out too. For main each one has to pass
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.build.result == 'success' && (startsWith(github.ref, 'refs/heads/beta/') || (needs.service-tests.result == 'success' && needs.unit-tests.result == 'success' && needs.screen-tests.result == 'success')) }}
+    # of main: each test job has to pass
+    if: ${{ github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/beta/') }}
     needs: [build, service-tests, unit-tests, screen-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency: publish-${{ github.ref }}
     permissions:
       contents: write
-    steps:
+    steps: &publish
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
@@ -235,6 +232,7 @@ jobs:
           LETTERS: ${{ needs.build.outputs.letters }}
           UPDATE: ${{ needs.build.outputs.update }}
           BETA: ${{ needs.build.outputs.beta }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           (cd files && sha256sum -c SHA256.txt)
@@ -242,7 +240,7 @@ jobs:
           mkdir now
           {
             printf '%s\n\n---\n\n' "$MESSAGE"
-            [ -z "$BETA" ] || printf 'A beta: it may not work. Published without the automatic tests.\n\n'
+            [ -z "$BETA" ] || printf 'A beta: it may not work. The automatic tests were not done yet when it was published: [how they go](%s).\n\n' "$RUN"
             guide="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md"
             printf '**First install:** put only `Homebrew_v%s.vbf` in the root of a FAT32 stick. The `_update.vbf` file cannot install Homebrew. Read the [installation steps and Gracenote warning](%s#install) first.\n\n' "$NAME" "$guide"
             printf '**Already installed, missing icon or just a circle?** [Check what happened](%s#if-something-goes-wrong) before trying another file.\n\n' "$guide"
@@ -272,3 +270,41 @@ jobs:
           else
             gh release upload "beta-$BETA" files/spappstore.json --clobber
           fi
+
+  publish-beta:
+    # the same, without waiting for the tests
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/beta/') }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: publish-${{ github.ref }}
+    permissions:
+      contents: write
+    steps: *publish
+
+  beta-tested:
+    # puts on the page of a beta how the tests went. Also after a job that failed was run again
+    if: ${{ !cancelled() && needs.publish-beta.result == 'success' }}
+    needs: [build, publish-beta, service-tests, unit-tests, screen-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Say how the tests went
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ needs.build.outputs.name }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: ${{ needs.service-tests.result }} ${{ needs.unit-tests.result }} ${{ needs.screen-tests.result }}
+        run: |
+          case "$RESULTS" in
+            "success success success") how="All automatic tests passed" ;;
+            *failure*) how="**Some automatic tests failed**" ;;
+            *) how="Not all automatic tests were run" ;;
+          esac
+          gh release view "$NAME" --json body --jq .body > before.md
+          sed "s|^A beta: it may not work\\. .*|A beta: it may not work. $how: [the tests]($RUN).|" before.md > notes.md
+          grep -qF "$how: [the tests]($RUN)." notes.md
+          gh release edit "$NAME" --notes-file notes.md
