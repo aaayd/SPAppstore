@@ -11,6 +11,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -23,12 +24,22 @@ import urllib.request
 import arm_unit
 from arm_unit import HERE, Crash, Unit, Wait
 
-results, ports = [], [48900 + os.getpid() % 40 * 20]
+# a run takes some 50 of them for each IHU. All stay below 49152: from there on Windows gives them out itself, 49664 and those after it to its own services
+results, ports = [], [43000 + os.getpid() % 40 * 100]
 
 
 def check(what, ok, more=""):
     results.append(bool(ok))
     print("%s  %s%s" % ("ok   " if ok else "FAIL ", what, "" if ok else "\n      " + str(more)), flush=True)
+
+
+def free(port):
+    with socket.socket() as s:
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
 
 
 def unit(ihu, folder, **more):
@@ -39,6 +50,8 @@ def unit(ihu, folder, **more):
     if ihu == "3.2":
         open(os.path.join(root, "board"), "w").write("5 0x00010000")           # what a 3.2 says of itself
     ports[0] += 1                                                          # those before it still have theirs
+    while not free(ports[0]):                                              # without its port the service ends, and the check waits for nothing
+        ports[0] += 1
     return Unit(ihu, root, port=ports[0], quiet=True, **more)
 
 
