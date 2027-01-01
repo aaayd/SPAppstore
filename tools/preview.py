@@ -13,6 +13,9 @@ they are programs for the head unit.
 
   --unit NAME        another stand-in unit than the usual one, build/preview/NAME: to try something from the start without
                      losing what the usual one has
+  --real-languages   download the languages from the repository on GitHub, as a car does. Without it this PC plays that
+                     repository, with the files of its checkout here (tools/dataprovider.py): a changed translation is there
+                     at once, nothing has to be published, and each download takes a few seconds so that it can be watched
   --speaks pl_PL     the unit says that this is its language. With "Automatic" Homebrew then asks, in that language, whether it
                      is to be downloaded
 
@@ -181,6 +184,62 @@ def app_page(project, repo, name):
     subprocess.check_call(harness.REPO_TOOL + ["page", repo, name, "--page", os.path.join(project, "README.md"), "--changes", os.path.join(project, "CHANGELOG.md")], **harness.QUIET)
 
 
+def languages_here():
+    """this PC as the data provider, at an address of its own: the other repositories stay those of GitHub. Each language takes
+    a moment to come, in pieces, as over a car's connection"""
+    import ssl
+    import threading
+    import http.server
+    sys.path.insert(0, os.path.join(APP, "tests"))
+    import dataprovider
+    import harness
+    folder = dataprovider.folder()
+    certs = os.path.join(APP, "build", "preview", "languages-certs")
+    if not os.path.isfile(os.path.join(certs, "good-srv.pem")) or time.time() - os.path.getmtime(os.path.join(certs, "good-srv.pem")) > 2 * 86400:      # they last three days
+        shutil.rmtree(certs, ignore_errors=True)
+        harness.make_certs(certs)
+
+    class Provider(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            path = self.translate_path(self.path)
+            if not os.path.isfile(path):
+                self.send_error(404)
+                return
+            with open(path, "rb") as f:
+                data = f.read()
+            if path.endswith("index.json"):         # the list as the files are now, also before tools/check.py was run
+                sys.path.insert(0, os.path.join(folder, "tools"))
+                import check
+                index, bad = check.read()
+                for b in bad:
+                    print("the data provider: " + b)
+                data = check.text_of(index).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            slow = 0 if path.endswith("index.json") else 3.0 / max(1, len(data) // 4096)
+            for i in range(0, len(data), 4096):
+                self.wfile.write(data[i:i + 4096])
+                time.sleep(slow)
+            self.close_connection = True
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 47152), lambda *a, **k: Provider(*a, directory=folder, **k))
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(os.path.join(certs, "good-srv.pem"), os.path.join(certs, "good-srv.key"))
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    srv.handle_error = lambda *a: None
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    with open(os.path.join(STORE, "data-provider.txt"), "w") as f:
+        f.write("# the preview: this PC plays the data provider\nhttps://localhost:47152\n")
+    with open(os.path.join(STORE, "cacert.pem"), "ab") as f, open(os.path.join(certs, "good-ca.pem"), "rb") as own_ca:
+        f.write(b"\n" + own_ca.read())
+    print("languages: from %s, played by this PC" % folder)
+
+
 def own(folder):
     """a repository in a folder of this PC as the only one there is, at an address of GitHub's"""
     global ROOT, STORE
@@ -281,7 +340,7 @@ def main():
         sys.exit("the preview needs PySide6: pip install PySide6")
 
     os.environ.setdefault("QML_XHR_ALLOW_FILE_READ", "1")   # Qt 6 asks for this before the Logs screen may read files
-    for port in (47150, 47151):                     # the made-up web servers of --demo and --repo
+    for port in (47150, 47151, 47152):              # the made-up web servers of --demo and --repo, and of the languages
         with socket.socket() as there:
             there.settimeout(0.5)
             if there.connect_ex(("127.0.0.1", port)) == 0:
@@ -299,6 +358,8 @@ def main():
         prepare(True, authority, "your/repository\n")
     else:
         prepare("--fresh" in args or bool(authority), authority)
+    if not authority and "--real-languages" not in args:
+        languages_here()
     if "--demo" in args:
         demo_installed()
     be_unit(args[args.index("--ihu") + 1] if "--ihu" in args else "3.2")
