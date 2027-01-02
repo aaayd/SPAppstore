@@ -18,7 +18,6 @@ static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errc
   pkg_info info;
 
   data_path(dir, sizeof dir, "update");
-  pl_rmtree(dir);                                     /* an older download that was never used */
   why = get_package(job, app, &info, err, errcap);
   if (why) return why;
   data_path(path, sizeof path, "tmp");
@@ -37,6 +36,7 @@ static const char *do_selfupdate(u32 job, const st_app *app, char *err, u32 errc
   }
   job_phase(job, PH_INSTALLING, 0);
   st_fmt(path, sizeof path, "%s\\app", dir);
+  pl_rmtree(dir);                                     /* an older one. Only now: of one that is in place but for a file in use, this is the rest */
   if (pl_mkdirs(dir) || pl_rename(stage_app, path)) { pl_rmtree(dir); return "The update could not be stored. Nothing was changed."; }
   st_fmt(path, sizeof path, "%s\\older", dir);          /* lets update.c and the screen's program put an older one in place */
   if ((g_version || g_st.back || info.version_code < ST_VERSION_CODE) && pl_write_all(path, app->version, st_len(app->version))) { pl_rmtree(dir); return "The version could not be stored. Nothing was changed."; }
