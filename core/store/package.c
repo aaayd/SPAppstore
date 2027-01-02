@@ -230,7 +230,7 @@ const char *get_package(u32 job, const st_app *app, pkg_info *info, char *err, u
   if (freemb >= 0 && (u32)freemb < app->size / (1024u * 1024u) * 3u + 16u) return "Not enough free space on the unit.";
 
   if (local) {
-    const char *why = read_file(job, app, pkg, err, errcap);
+    const char *why = job_past(job, PH_READING) ? read_file(job, app, pkg, err, errcap) : JOB_CANCELLED;      /* it was called off before it began */
     if (why) return why;
     goto look;
   }

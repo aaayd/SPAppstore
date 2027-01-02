@@ -221,5 +221,14 @@ def run(certs):
             had = os.listdir(kept)
             s = job("/api/uninstall?id=0x%08X" % ID)
             check(tag + "uninstalling takes the kept version with it", len(had) == 2 and os.listdir(kept) == [] and s["installed"] == [], (had, s["installed"]))
+            left = os.path.join(root, "HDD3", "Qt", "0x000000C1", "data", "tmp", "left")      # much to clear away first: that gives the time to call it off
+            os.makedirs(left)
+            for i in range(3000):
+                open(os.path.join(left, str(i)), "w").close()
+            u = look()
+            api("/api/usb/install?look=%d&n=%d" % (u["look"], entry(u, "again.vbf")["n"]), post=True)
+            took = api("/api/cancel", post=True)["ok"]
+            s = wait_job()
+            check(tag + "one that is called off before it is read is not installed", not took or (s["job"]["error"].startswith("Cancelled") and s["installed"] == []), (took, s["job"], s["installed"]))
         finally:
             svc.terminate(); svc.wait()
