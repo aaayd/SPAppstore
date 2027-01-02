@@ -44,7 +44,7 @@ static int sink_part(void *ctx, const u8 *p, u32 n)
   return 0;
 }
 
-/* n bytes at "from"; 0 ok */
+/* n bytes at "from"; 0: ok, -2: the server does not have it, -1: could not be read */
 static int fetch(const char *url, u32 from, u8 *buf, u32 n, char *err, u32 errcap)
 {
   st_sink s;
@@ -58,7 +58,7 @@ static int fetch(const char *url, u32 from, u8 *buf, u32 n, char *err, u32 errca
   rc = http_get(url, &s, err, errcap);
   if (m.n == n && (!rc || m.full)) { err[0] = 0; return 0; }
   if (!rc) st_copy(err, errcap, "the server sent less than asked for");
-  return -1;
+  return s.status >= 400 && !http_later(s.status) ? -2 : -1;
 }
 
 /* the best picture of an open zip; its bytes, or 0 */
@@ -71,7 +71,7 @@ static int pick(zip_t *z, zip_entry *best)
   return rank < NNAMES;
 }
 
-/* looks into a zip on its server. 1: *out has the picture; 0: there is none; -1: could not be read */
+/* looks into a zip on its server. 1: *out has the picture; 0: there is none; -1, -2: could not be read, see fetch */
 static int search_zip(const st_app *a, const char *tmp, u8 **out, u32 *n, char *err, u32 errcap)
 {
   u32 tlen = a->size < TAIL ? a->size : TAIL, base = a->size - tlen, i, cd = 0, cdlen = 0, from, len;
@@ -80,7 +80,7 @@ static int search_zip(const st_app *a, const char *tmp, u8 **out, u32 *n, char *
   zip_entry e;
   int rc = -1, found = 0;
   memset(&z, 0, sizeof z);
-  if (!tail || tlen < 22 || fetch(a->url, base, tail, tlen, err, errcap)) goto out;
+  if (!tail || tlen < 22 || (rc = fetch(a->url, base, tail, tlen, err, errcap)) != 0) goto out;
   for (i = tlen - 21; i-- > 0 && !found; )
     if (tail[i] == 'P' && tail[i + 1] == 'K' && tail[i + 2] == 5 && tail[i + 3] == 6) {
       memcpy(&cdlen, tail + i + 12, 4); memcpy(&cd, tail + i + 16, 4);
@@ -92,7 +92,7 @@ static int search_zip(const st_app *a, const char *tmp, u8 **out, u32 *n, char *
   z.cdlen = cdlen;
   if (!z.cd) goto out;
   if (cd >= base) memcpy(z.cd, tail + (cd - base), cdlen);
-  else if (fetch(a->url, cd, z.cd, cdlen, err, errcap)) { rc = -1; goto out; }
+  else if ((rc = fetch(a->url, cd, z.cd, cdlen, err, errcap)) != 0) goto out;
   if (!pick(&z, &e) || e.offset >= a->size) goto out;
   from = e.offset;                                    /* its header there may be longer than the one in the list */
   len = e.csize + 30 + st_len(e.name) + 1024;
@@ -102,7 +102,7 @@ static int search_zip(const st_app *a, const char *tmp, u8 **out, u32 *n, char *
   else {
     more = pl_alloc(len);
     if (!more) goto out;
-    if (fetch(a->url, from, more, len, err, errcap)) { rc = -1; goto out; }
+    if ((rc = fetch(a->url, from, more, len, err, errcap)) != 0) goto out;
     if (pl_write_all(tmp, more, len)) goto out;
   }
   z.f = pl_open(tmp, 0);
@@ -126,7 +126,7 @@ static int search_vbf(const st_app *a, const char *tmp, u8 **out, u32 *n, char *
   int rc = 0;
   if (!all) return 0;
   st_fmt(zip, sizeof zip, "%s.zip", tmp);
-  if (fetch(a->url, 0, all, a->size, err, errcap)) rc = -1;
+  if ((rc = fetch(a->url, 0, all, a->size, err, errcap)) != 0) {}
   else if (!pl_write_all(tmp, all, a->size) && !vbf_to_zip(tmp, zip, ST_PKG_MAX, 0, err, errcap) && !zip_open(&z, zip, err, errcap)) {
     if (pick(&z, &e) && !zip_extract(&z, &e, 0, out, ST_ICON_MAX, err, errcap)) { *n = e.usize; rc = 1; }
     zip_close(&z);
@@ -151,7 +151,7 @@ static int named(const st_app *a, u8 **out, u32 *n, char *err, u32 errcap)
   if (rc) {
     int large = s.status == 200 && (s.total ? s.total > s.max : s.got + 8192u > s.max);
     pl_free(m.p);
-    if (s.status == 408 || s.status == 429 || s.status >= 500) return -1;      /* the server cannot right now: another time */
+    if (http_later(s.status)) return -1;                  /* the server cannot right now: another time */
     return s.status >= 400 || large ? 0 : -1;         /* not there, or too large: look in the package. Else it broke off: another time */
   }
   *out = m.p; *n = m.n;
@@ -165,7 +165,7 @@ static int vbf_url(const char *u)
   return n > 4 && st_istarts(u + n - 4, ".vbf");
 }
 
-/* fetches the picture of one app if it is not there yet; -1: the network failed */
+/* fetches the picture of one app if it is not there yet; -1: the network failed, -2: the server answered, but does not have the package */
 static int get_icon(st_app *a)
 {
   char path[320], tmp[320], err[200] = "";
@@ -182,7 +182,7 @@ static int get_icon(st_app *a)
   if (rc >= 0) pl_write_all(path, rc ? p : (const u8 *)"", rc ? n : 0);
   pl_log("picture of %s: %s %s", a->name, rc > 0 ? "found" : rc ? "could not be fetched:" : "none", err);
   pl_free(p);
-  return rc < 0 ? -1 : 0;
+  return rc < 0 ? rc : 0;
 }
 
 static int has_bytes(const char *path)
@@ -240,8 +240,8 @@ once_more:
       while (job_waits()) pl_sleep(200);              /* what the user asks for goes first */
       if (!mine) { net_begin(); http_background(job_waits); mine = 1; }
       rc = get_icon(&list[i]);
-      if (rc && job_waits()) { i--; continue; }       /* it was stopped for a job: once more after that */
-      fails = rc ? fails + 1 : 0;
+      if (rc == -1 && job_waits()) { i--; continue; } /* it was stopped for a job: once more after that */
+      fails = rc == -1 ? fails + 1 : 0;            /* a package that is gone says that the network is there */
       icons_known(&list[i], 1);
       if (!list[i].has_icon) continue;
       pl_lock();

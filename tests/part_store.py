@@ -47,7 +47,7 @@ def run(certs):
                 zf.writestr(n, d)
         return buf.getvalue()
     manifest = open(os.path.join(hello1, "ManifestFile.ini"), "rb").read()
-    wrong_sum = dict(good, id="0x00000011", name="Wrong checksum", sha256="0" * 64)
+    wrong_sum = dict(good, id="0x00000011", name="Wrong checksum", sha256="0" * 64, summary="ab" + "\u65e5" * 80, author="a" + "\u65e5" * 30)
     escape = raw_entry(0x00000012, "Path escape", zip_of({"ManifestFile.ini": manifest.replace(
         "0x00000010".encode("utf-16-le"), "0x00000012".encode("utf-16-le")), "Hello.exe": b"x", "../../escaped.txt": b"bad"}), "escape.zip")
     wrong_id = raw_entry(0x00000013, "Wrong ID", zip_of({"ManifestFile.ini": manifest, "Hello.exe": b"x"}), "wrongid.zip")
@@ -170,6 +170,8 @@ def run(certs):
         check("index read from a chunked reply", r3["loaded"] and r3["apps"] == 6, r3)
         apps = {(a["repo"], a["name"]): a for a in s["apps"]}
         check("summary text survives JSON", apps[(0, "Hello Test")]["summary"] == 'A "quoted" summary', apps[(0, "Hello Test")])
+        a = apps[(0, "Wrong checksum")]
+        check("texts that are too long are not cut in the middle of a character", a["summary"] == "ab" + "\u65e5" * 65 and a["author"] == "a" + "\u65e5" * 15, ascii(a))
         check("factory ID shown as not ours", apps[(0, "Factory app clash")]["state"] == "foreign")
         check("the Store's own ID shown as itself", apps[(0, "Store itself")]["state"] == "self")
 

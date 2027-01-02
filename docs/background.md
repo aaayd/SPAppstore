@@ -57,7 +57,7 @@ back. Apps that came to the unit another way are left alone, and so are services
 * Only from the repository an app came from, only what is made for this IHU (whatever *Override IHU checks* says), and never in another app's place.
 * One after the other in the usual list, so Homebrew shows them when it is opened. The unit closes an app that is open while it is updated.
 * The version before is kept: *Installed* can go back to it.
-* Each version is tried once. One that failed is left to the user; a lost connection does not count.
+* Each version is tried once. One that failed is left to the user; a lost connection does not count, nor does a server that cannot answer just then.
 * Homebrew comes last, at the earliest four minutes after the start, and not while its screen is open: nobody has to have seen it for 30 seconds.
   The unit keeps the screen's program running unseen, at times for a whole drive. That does not count as open: the screen says in
   `core/net/permit.h` whether the unit shows it.

@@ -35,6 +35,7 @@ def run(certs):
     many = {"b%03d-%s" % (i, "x" * 40): None for i in range(200)}
     github("several", "main", {"main": 100, "dev": 200, "feature/new": 300, "empty": None, "odd#name": None}, more=60000)     # over 3 MB behind the branches
     github("one", "main", {"main": 100})
+    github("outage", "main", {"main": 300, "master": 100, "dev": 200})
     github("trunk-only", "trunk", {"trunk": 100, "other": None})
     github("lots", "zz", dict(many, zz=100, main=200))
     github("infolder", "main", {"main": 100, "dev": 200}, folder="car")
@@ -60,6 +61,19 @@ def run(certs):
         r = read("someuser/several")
         check("branches: found, the default one first, and the rest of a long answer is not waited for",
               r["loaded"] and r["branches"] == ["main", "dev", "empty", "feature/new"] and r["branch"] == r["defaultBranch"] == "main" and time.time() - t0 < 15, r)
+        # a refresh that waits for the network, which the pictures have, and is stopped there by an installation
+        Handler.hold.set()
+        at = len(Handler.asked)
+        pick("dev")
+        for _ in range(100):
+            if [x for x in Handler.asked[at:] if x.endswith(".zip")]:
+                break
+            time.sleep(0.05)
+        api("/api/refresh", post=True)
+        took = api("/api/install?repo=0&id=0x00000010", post=True)
+        Handler.hold.clear()
+        x = wait_job()["repos"][0]
+        check("branches: a refresh that is stopped before it began leaves them as they were", took["ok"] and x["branches"] == r["branches"] and x["defaultBranch"] == "main", (took, x))
         r, s = pick("dev")
         x = s["repos"][0]
         check("branches: another one can be looked at", r["ok"] and x["loaded"] and x["branch"] == "dev" and x["label"] == "someuser/several@dev" and
@@ -127,9 +141,29 @@ def run(certs):
         check("branches: when they cannot be read the apps are there all the same", x["loaded"] and x["apps"] == 1 and x["noBranches"] and x["error"] == "" and x["branches"] == [], x)
         x = read("localhost:%d/someuser/one/main" % WEB_PORT)
         check("branches: another host has none", x["loaded"] and x["branches"] == [] and x["branch"] == "" and not x["noBranches"], x)
+        # GitHub is out of order for a moment: that says nothing about what is there
+        saved = os.path.join(root, "HDD3", "Qt", "0x000000C1", "data", "repos.txt")
+        read("someuser/outage")
+        for code in (408, 429, 503):
+            Handler.answers["/someuser/outage/main/spappstore.json"] = code
+            x = job("/api/refresh")["repos"][0]
+            Handler.answers.clear()
+            s = job("/api/refresh")
+            check("outage: after a %d on main the repository does not move to its old master" % code, x["branch"] == "main" and str(code) in x["error"] and s["repos"][0]["loaded"] and
+                  [a["versionCode"] for a in s["apps"]] == [300] and RAW + "outage/main/" in open(saved).read(), (x, s["repos"], s["apps"]))
+        pick("dev")
+        Handler.answers["/someuser/outage/dev/spappstore.json"] = 429
+        s = job("/api/refresh")
+        x = s["repos"][0]
+        Handler.answers.clear()
+        check("outage: a branch that was chosen is not said to have no app list", x["branch"] == "dev" and "429" in x["error"] and "on this branch" not in x["error"] and
+              [a["versionCode"] for a in s["apps"]] == [200], (x, s["apps"]))
+        Handler.answers["/someuser/outage/main/spappstore.json"] = 404
+        x = read("someuser/outage")
+        Handler.answers.clear()
+        check("outage: one that really has no app list on main is still found on master", x["loaded"] and x["branch"] == "master", x)
         # a list from before 1.0.0
         svc.terminate(); svc.wait()
-        saved = os.path.join(root, "HDD3", "Qt", "0x000000C1", "data", "repos.txt")
         open(os.path.join(root, STORE_APP, "default-repos.txt"), "w").write("someuser/real\n#off someuser/sample\n")
         open(saved, "w").write(RAW + "sample/main/spappstore.json\n" + RAW + "mine/main/spappstore.json\n")
         lists = []

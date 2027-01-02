@@ -12,6 +12,7 @@ const char *keep_choice(const char *name, const char *text)
 {
   char path[300];
   data_path(path, sizeof path, name);
+  if (!text) { char fresh[320]; st_fmt(fresh, sizeof fresh, "%s.tmp", path); pl_delete(fresh); }      /* or name_back would bring it back */
   return (text ? pl_write_all(path, text, st_len(text)) : pl_exists(path) && pl_delete(path)) ? "The choice could not be saved." : 0;
 }
 int kept_choice(const char *name)
@@ -330,7 +331,8 @@ static void name_back(const char *name)
   u32 n = 0;
   data_path(path, sizeof path, name);
   st_fmt(fresh, sizeof fresh, "%s.tmp", path);
-  if (pl_exists(path) || !pl_exists(fresh)) return;
+  if (!pl_exists(fresh)) return;
+  if (pl_exists(path)) { pl_delete(fresh); return; }  /* it went before the old one was deleted: that one counts, also if it is deleted later */
   t = pl_read_all(fresh, &n, 256u * 1024u);
   if (t && n && t[0] && pl_rename(fresh, path) == 0) pl_log("%s was missing after a power cut, and is back", name);
   pl_free(t);
@@ -338,7 +340,10 @@ static void name_back(const char *name)
 
 void store_init(void)
 {
-  static const char *const KEEP[] = { "repos.txt", "installed.json", INST_COPY, "auto-repos.txt", "telemetry", "telemetry-sent", "telemetry-format", "notify-off", "language" };
+  /* not "autostart": what makes the unit start something by itself is rather lost than brought back (background.c) */
+  static const char *const KEEP[] = { "repos.txt", "installed.json", INST_COPY, "auto-repos.txt", "telemetry", "telemetry-sent", "telemetry-format", "notify-off", "notify-duration",
+    "language", "language-wanted", "language-no", "proxy.txt", "channel.txt", "build.txt", "ihu", "ihu-any", "auto-add", "add-unasked", "install-unasked", "uninstall-unasked",
+    "details", "mood-off", "view", "log-days.txt" };
   char tmp[300];
   u32 i;
   pl_mkdirs(g_st.data_dir);

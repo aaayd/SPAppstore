@@ -105,6 +105,7 @@ def run(certs):
         p, log = opened(1)
         check("pages: opened again, everything is asked for, and nothing sent that is there", ("pages/one/README.md", 304) in log and ("pages/one/shots/a.png", 304) in log and p["page"] == one and
               not [x for x in log if x[1] == 200 and x[0] not in ("pages/one/big.png", "pages/one/heavy.png", "pages/one/text.png")], log)
+        check("pages: and a picture that cannot be shown is still named as such, not waited for", not [x["ref"] for x in p["pictures"] if x["state"] == "waits"], [(x["ref"], x["state"]) for x in p["pictures"]])
         put("ann/apps/pages/one/README.md", "New ![A start](shots/a.png)")
         put("ann/apps/pages/one/shots/a.png", png(31, 21, 200))
         was = p

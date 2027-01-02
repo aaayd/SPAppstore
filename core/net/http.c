@@ -89,6 +89,17 @@ static const char *tls_error(int e)
  * and shown as they are, so whoever has to know asks here instead of looking for words */
 int http_unreachable(const char *err) { return st_starts(err, "Cannot reach"); }
 int http_lost(const char *err) { return http_unreachable(err) || st_find(err, "connection") != 0; }
+int http_later(u32 status) { return status == 408 || status == 429 || status >= 500; }
+int http_passes(const char *err)
+{
+  static const char ANSWERED[] = "The server answered ";
+  const char *p = err + sizeof ANSWERED - 1;
+  u32 status = 0;
+  if (http_lost(err) || st_starts(err, "The download stopped before")) return 1;
+  if (!st_starts(err, ANSWERED)) return 0;
+  for (; *p >= '0' && *p <= '9' && status < 1000; p++) status = status * 10 + (u32)(*p - '0');
+  return http_later(status);
+}
 
 static int is_local(const char *host);
 

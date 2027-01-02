@@ -49,6 +49,8 @@ void http_background(int (*stopped)(void));
 int http_stopped(void);
 int http_unreachable(const char *err);                /* the error says: the server was not reached at all */
 int http_lost(const char *err);                       /* the same, or the connection broke off: another try may get through */
+int http_later(u32 status);                           /* the server cannot, or does not want to, right now: that says nothing about what was asked for */
+int http_passes(const char *err);                     /* the same, or the server could not answer just then: it says nothing about what was asked for */
 void http_cancel(int (*cancelled)(void));             /* the same for what the user waits for, and can call off: with the usual patience. 0: over */
 void http_close(void);                                /* the connection that is kept for the next request to the same server */
 int http_url_ok(const char *url);                     /* https://, or http:// when testing on a PC */

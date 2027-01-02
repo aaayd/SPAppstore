@@ -385,7 +385,7 @@ static void load(void)
     rc = fetch_after(&mine, g_page.pics[k].path, ST_ICON_MAX, 0, err, sizeof err);
     if (gone()) break;
     if (rc < 0) pl_log("pages: picture %s: %s", g_page.pics[k].path, err);
-    if (rc) show_picture(k, 1);
+    if (rc || g_page.pics[k].state == WAITS) show_picture(k, 1);      /* also one that is kept, has not changed, and cannot be shown */
     lost = rc == -1;
   }
   net_back(&mine);
