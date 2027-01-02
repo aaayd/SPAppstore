@@ -66,12 +66,13 @@ def make_certs(d):
     env = dict(os.environ, MSYS_NO_PATHCONV="1")
     ext = os.path.join(d, "san.cnf")
     open(ext, "w").write("subjectAltName=DNS:localhost,DNS:github.com,DNS:raw.githubusercontent.com,DNS:release-assets.githubusercontent.com,DNS:www.gitgrep.com,DNS:api.github.com\nbasicConstraints=CA:FALSE\n")
+    # of our own, and not -addext: openssl's own openssl.cnf has basicConstraints too. Some versions write both then, and Python trusts no such authority
+    open(os.path.join(d, "ca.cnf"), "w").write("[req]\ndistinguished_name=dn\nx509_extensions=ca\n[dn]\n[ca]\nbasicConstraints=critical,CA:TRUE\nsubjectKeyIdentifier=hash\n")
     for ca in ("good", "other"):
         def run(*a):
             subprocess.check_call([ssl_exe] + list(a), cwd=d, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", ca + "-ca.key", "-out", ca + "-ca.pem",
-            "-subj", "/CN=SPAppstore test authority " + ca, "-days", "3",
-            "-addext", "basicConstraints=critical,CA:TRUE")
+            "-subj", "/CN=SPAppstore test authority " + ca, "-days", "3", "-config", "ca.cnf")
         run("req", "-newkey", "rsa:2048", "-nodes", "-keyout", ca + "-srv.key", "-out", ca + "-srv.csr", "-subj", "/CN=localhost")
         run("x509", "-req", "-in", ca + "-srv.csr", "-CA", ca + "-ca.pem", "-CAkey", ca + "-ca.key", "-CAcreateserial",
             "-out", ca + "-srv.pem", "-days", "3", "-extfile", "san.cnf")
