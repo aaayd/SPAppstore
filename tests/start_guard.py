@@ -101,8 +101,9 @@ class Car:
         """does the unit start it by itself?"""
         return re.search(r'^ServiceProcessName2\s*=\s*"Service.exe"', open(self.manifest, "rb").read().decode(self.code), re.M) is not None
 
-    def on(self, seconds=0.6):
-        """the unit is switched on: "down", "runs", "ended" or "not started\""""
+    def on(self, seconds=20):
+        """the unit is switched on: "down", "runs", "ended" or "not started". Most are over in a moment. A slow computer needs its time:
+        cut short before its fault, a start looks like one that runs, and the next ones are counted wrongly"""
         if not self.named():
             return "not started"
         with contextlib.redirect_stdout(io.StringIO()):
@@ -149,7 +150,7 @@ def main():
                   seen == (["down", "down", "ended", "not started", "not started"] if ihu == "3.0" else ["runs"] * 5), seen)
 
             car = Car(ihu, folder, guarded, "e")          # the car is switched off before a minute has passed
-            seen = [car.on()]
+            seen = [car.on(0.6)]
             car.now("g")
             seen += [car.on() for _ in range(3)]
             check(say + "switched off too early once, it goes on", seen == ["runs"] * 4 and car.named(), seen)
