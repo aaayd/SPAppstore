@@ -79,6 +79,8 @@ def run(certs):
     raw = json.load(open(os.path.join(repo, "spappstore.json"), encoding="utf-8"))
     raw["apps"].append(dict(index()["From VBF"], id="0x00000068", name="Broken", url="packages/broken.vbf", size=len(broken), sha256=hashlib.sha256(broken).hexdigest()))
     raw["apps"].append(dict(index()["Named"], id="0x00000069", name="Lost picture", icon="images/gone.png"))
+    # before all others: packages that are gone from the server
+    raw["apps"] = [dict(index()["First"], id="0x%08X" % (0x6a + i), name="Gone %d" % i, url="packages/gone-%d.zip" % i, sha256="%064x" % (i + 1)) for i in range(4)] + raw["apps"]
     json.dump(raw, open(os.path.join(repo, "spappstore.json"), "w", encoding="utf-8"))
     serve_repo(repo, WEB_PORT, certs)
 
@@ -101,12 +103,14 @@ def run(certs):
             return e.code, b""
     log = lambda: open(os.path.join(os.path.dirname(app), "data", "store.log"), errors="replace").read()
 
+    fetched = lambda: log().count("picture of ") - log().count("picture of Gone")       # those are looked for again and again
+
     try:
         state()
         add_repo("https://localhost:%d/spappstore.json" % WEB_PORT)
         job("/api/refresh")
         end = time.time() + 30
-        while time.time() < end and log().count("picture of ") < 9:
+        while time.time() < end and fetched() < 9:
             time.sleep(0.2)
         time.sleep(0.5)
         apps = {a["name"]: a for a in state()["apps"]}
@@ -115,13 +119,14 @@ def run(certs):
                                  ("Large", "large", "found in a large package"), ("From VBF", "vbf", "found in a VBF"), ("Plain VBF", "vbf", "found in one that is not packed"),
                                  ("Lost picture", "icon", "a named one that is missing: the package's own")):
             check("pictures: " + what, got[name] == P[want], (name, got[name] and got[name][:16], log()[-600:]))
+        check("pictures: packages that are gone do not keep the others from getting theirs", all(got["Gone %d" % i] is None for i in range(4)) and got["First"] == P["icon"], log()[-600:])
         check("pictures: without one the screen shows the letter", got["None"] is None)
         check("pictures: they are sent as PNG, and what is not there as 404", get(apps["First"]["icon"])[0] == "image/png" and get("/api/icon?repo=0&id=0x63")[0] == 404 and
               get("/api/icon?id=0x61")[0] == 404)
-        n = log().count("picture of ")
+        n = fetched()
         job("/api/refresh")
         time.sleep(1.5)
-        check("pictures: each is fetched once", log().count("picture of ") == n)
+        check("pictures: each is fetched once", fetched() == n)
 
         for pid, name, folder in ((0x66, "From VBF", app66), (0x67, "Plain VBF", app67)):
             s = job("/api/install?repo=0&id=0x%x" % pid)
