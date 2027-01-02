@@ -1,0 +1,52 @@
+name: Something in Homebrew does not work
+description: Homebrew opens, but something in it goes wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Is it about an app, such as Android Auto+ or CarPlay Full? Please go back and choose that app: its author looks there.
+        **No apps, or an error about the connection or a certificate?** Check that the car is online, and that its date, the year too, is right. That was the reason more than once.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: The exact message, or a photo of it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do before it happened?
+      description: Step by step, and how often it happens. Say so if an earlier version worked.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Homebrew
+      placeholder: 1.8.0
+    validations:
+      required: true
+  - type: dropdown
+    id: ihu
+    attributes:
+      label: IHU version
+      description: 'In Homebrew: the gear, then the "i" at the top right.'
+      options: ["3.0", "3.1", "3.2", "I don't know"]
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Car, model year and market
+      placeholder: XC60 T5, 2020, Europe
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and photos
+      description: |
+        Without logs we can often only guess. Plug in a USB stick, then in Homebrew: the gear, the "i" at the top right, **Logs**, **Save to USB**. Drop the files from the folder `SPAppstore-logs` here, soon after it happened.
+        Look through them first, and hide anything private in photos.
