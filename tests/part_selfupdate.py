@@ -97,6 +97,7 @@ def run(certs):
                   not os.path.exists(os.path.join(data, "update", "ready")) and api("/api/state")["version"] == old_version)
 
             # the real update, while the view program is in use
+            api("/api/allow?on=1", post=True)
             subprocess.check_call(REPO_TOOL + ["add", upd, newer, "--version", old_version + "-next"], **QUIET)
             s = job("/api/refresh")
             check(tag + "a newer Store is offered", s["update"]["available"] and s["update"]["version"] == old_version + "-next", s["update"])
@@ -120,12 +121,21 @@ def run(certs):
             check(tag + "repositories survive the update", [r["url"] for r in s["repos"]] ==
                   ["https://raw.githubusercontent.com/someuser/kept/main/spappstore.json"], s["repos"])
             held.close()
+            # the new version asks the unit's app manager once more, which there is none of: nothing of that may stay
+            kept = os.path.join(root, "HDD3", "homebrew", "Store", "keep")
+            end = time.time() + 40
+            while time.time() < end and not (os.path.exists(os.path.join(data, "finish-tried")) and api("/api/state")["job"]["kind"] == "selfupdate" and not api("/api/state")["job"]["running"]):
+                time.sleep(0.2)
+            s = api("/api/state")
+            check(tag + "the copy of the settings is gone once the unit did not take the update", s["job"]["kind"] == "selfupdate" and not s["job"]["running"] and not os.path.exists(kept), (s["job"], os.path.exists(kept)))
+            api("/api/allow?on=0", post=True)
             stop_services()
             time.sleep(0.5)
             subprocess.Popen(cmd, **QUIET)                # the next start, with the file free
             s = state()
             check(tag + "the waiting file follows at the next start", open(view, "rb").read().endswith(b"NEW") and not s["update"]["pending"] and
                   not os.path.exists(os.path.join(data, "update", "ready")), s["update"])
+            check(tag + "what was switched off after the update stays off", not s["allowed"] and not os.path.exists(os.path.join(data, "allow-internet")), s["allowed"])
             s = job("/api/refresh")
             check(tag + "the updated Store is offered nothing further", not s["update"]["available"] and s["version"] == old_version + "-next", s["update"])
         finally:
