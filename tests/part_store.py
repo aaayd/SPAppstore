@@ -237,6 +237,14 @@ def run(certs):
         mark = os.path.join(qt, "0x000000C1", "data", "allow-internet")
         ok = ok and os.path.isfile(mark) and api("/api/allow?on=0", post=True)["ok"]
         check("internet permission can be given and taken back", ok and not os.path.exists(mark) and api("/api/state")["allowed"] is False)
+        if UNIT:                                            # only there is a firewall to ask
+            stuck = os.path.join(root, "firewall-stuck")
+            api("/api/allow?on=1", post=True)
+            open(stuck, "w").close()
+            r = api("/api/allow?on=0", post=True)
+            check("when the unit cannot take the permission back now, it still ends at the next restart, as is said", not r["ok"] and "next restart" in r["error"] and not os.path.exists(mark), (r, os.path.exists(mark)))
+            os.remove(stuck)
+            api("/api/allow?on=0", post=True)
         n = len(api("/api/state")["repos"])
         add_repo("https://127.0.0.1:1/x.json")
         add_repo("https://no-such-host.invalid/x.json")

@@ -36,8 +36,8 @@ const char *allow_set(int on)
 {
   char path[300];
   marker(path, sizeof path);
+  if (!on) pl_delete(path);                           /* first: it has to end at the next restart, whatever the unit says now */
   if (apply(on)) return on ? "The unit refused the permission. Nothing was changed." : "The permission could not be taken back now. It ends at the next restart.";
-  if (on) { if (pl_write_all(path, "1", 1)) return "Allowed until the next restart; the choice could not be saved."; }
-  else pl_delete(path);
+  if (on && pl_write_all(path, "1", 1)) return "Allowed until the next restart; the choice could not be saved.";
   return 0;
 }
