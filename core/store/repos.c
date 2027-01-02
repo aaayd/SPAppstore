@@ -444,6 +444,7 @@ static void refresh_thread(void *arg)
   edits = g_edits;
   detect_ihu();
   nrepos = g_st.nrepos;
+  memcpy(repos, g_st.repos, nrepos * sizeof(st_repo));      /* also if it is stopped before the first pass: read_branches writes back what is here */
   pl_unlock();
   for (attempt = 0; attempt < 2 && !stopped(); attempt++) {
     http_background(stopped);

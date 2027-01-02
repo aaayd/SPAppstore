@@ -61,6 +61,19 @@ def run(certs):
         r = read("someuser/several")
         check("branches: found, the default one first, and the rest of a long answer is not waited for",
               r["loaded"] and r["branches"] == ["main", "dev", "empty", "feature/new"] and r["branch"] == r["defaultBranch"] == "main" and time.time() - t0 < 15, r)
+        # a refresh that waits for the network, which the pictures have, and is stopped there by an installation
+        Handler.hold.set()
+        at = len(Handler.asked)
+        pick("dev")
+        for _ in range(100):
+            if [x for x in Handler.asked[at:] if x.endswith(".zip")]:
+                break
+            time.sleep(0.05)
+        api("/api/refresh", post=True)
+        took = api("/api/install?repo=0&id=0x00000010", post=True)
+        Handler.hold.clear()
+        x = wait_job()["repos"][0]
+        check("branches: a refresh that is stopped before it began leaves them as they were", took["ok"] and x["branches"] == r["branches"] and x["defaultBranch"] == "main", (took, x))
         r, s = pick("dev")
         x = s["repos"][0]
         check("branches: another one can be looked at", r["ok"] and x["loaded"] and x["branch"] == "dev" and x["label"] == "someuser/several@dev" and
