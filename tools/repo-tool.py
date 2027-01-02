@@ -481,7 +481,7 @@ def check_package(data):
         if not infos or len(infos) >= 0xFFFF:
             raise Bad("the package is empty, or has more files than the Store can read")
         for info in infos:
-            n = info.filename
+            n = info.orig_filename                         # as it is stored: on Windows Python turns \ into /, and the Store does not
             parts = n.rstrip("/").split("/")
             if (n.startswith("/") or re.search(r'[\x00-\x1f\\:*?"<>|]', n) or
                     any(p in ("", ".", "..") or p[-1] in ". " for p in parts)):
@@ -593,7 +593,9 @@ def entry_problems(a, seen):
         errs.append('"ihu" must be a list of %s; leave it out for all' % ", ".join('"%s"' % v for v in IHU_VERSIONS))
     if pid == STORE_ID:
         notes.append("this is the Store itself: only units whose update-repo.txt names this repository are offered it")
-    if not parse_u32(a.get("versionCode", 0)):
+    if not isinstance(a.get("versionCode", 0), int) or isinstance(a.get("versionCode"), bool):
+        errs.append('"versionCode" must be a number without quotes')
+    elif not parse_u32(a.get("versionCode", 0)):
         notes.append('no "versionCode": units that have the app are never offered an update')
     for key, limit in TEXT_LIMITS.items():
         if isinstance(a.get(key), str) and len(a[key].encode("utf-8")) > limit:
@@ -659,7 +661,7 @@ def print_discoverable(index):
 def share_hint(repo):
     """the shortest thing users can type for this folder, if it is a checkout of a GitHub repository"""
     def git(*a):
-        r = subprocess.run(["git", "-C", repo] + list(a), capture_output=True, text=True)
+        r = subprocess.run(["git", "-C", repo] + list(a), capture_output=True, encoding="utf-8", errors="replace")
         return r.stdout.strip() if r.returncode == 0 else ""
     try:
         top, origin, branch = git("rev-parse", "--show-toplevel"), git("remote", "get-url", "origin"), git("rev-parse", "--abbrev-ref", "HEAD")
@@ -781,6 +783,12 @@ def cmd_add(o):
         stored = os.path.join(packages, fname)
     if o.older and (old[0].get("url") == "packages/" + fname):
         sys.exit("--older: the listed version has the same name, %s; give this one another --version" % version)
+    if o.older:
+        others = [v for v in old[0].get("versions", []) if parse_u32(v.get("versionCode", 0)) != code]
+        if any(v.get("url") == (o.url or "packages/" + fname) for v in others):
+            sys.exit("--older: another older version has the same name, %s; give this one another --version" % version)
+        if sum(parse_u32(v.get("versionCode", 0)) > code for v in others) >= MAX_OLD:
+            sys.exit("--older: %d newer ones are listed already, and the Store reads no more" % MAX_OLD)
     with open(stored, "wb") as f:
         f.write(data)
     keep = old[0] if old else {}
@@ -872,6 +880,7 @@ def cmd_page(o):
         with open(path, encoding="utf-8-sig", errors="replace") as f:
             text = f.read()
         names, used = {}, set()
+        pictures = "images" if key == "page" else "images-changes"      # of their own: both may have a picture with the same name
         for ref in page_pictures(text):
             local = os.path.normpath(os.path.join(os.path.dirname(path), urllib.parse.unquote(re.split(r"[?#]", ref)[0]).replace("/", os.sep)))
             if "://" in ref or not os.path.isfile(local):
@@ -882,9 +891,9 @@ def cmd_page(o):
                 n += 1
                 name = "%s-%d%s" % (stem, n, ext)
             used.add(name.lower())
-            os.makedirs(os.path.join(o.repo, folder, "images"), exist_ok=True)
-            shutil.copyfile(local, os.path.join(o.repo, folder, "images", name))
-            names[ref] = "images/" + name
+            os.makedirs(os.path.join(o.repo, folder, pictures), exist_ok=True)
+            shutil.copyfile(local, os.path.join(o.repo, folder, pictures, name))
+            names[ref] = pictures + "/" + name
         text = PICTURE.sub(lambda m: (m.group(1) or m.group(3)) + names.get(m.group(2) or m.group(4), m.group(2) or m.group(4)), text)
         os.makedirs(os.path.join(o.repo, folder), exist_ok=True)
         a[key] = "%s/%s" % (folder, "README.md" if key == "page" else "CHANGELOG.md")
@@ -1153,6 +1162,8 @@ def main():
     p = sub.add_parser("check"); p.add_argument("repo"); p.add_argument("--offline", action="store_true")
     p = sub.add_parser("test"); p.add_argument("repo"); p.add_argument("--keep", action="store_true")
     o = ap.parse_args()
+    for stream in (sys.stdout, sys.stderr):                # a name may have letters that the code page of Windows lacks
+        stream.reconfigure(errors="backslashreplace")
     {"init": cmd_init, "add": cmd_add, "page": cmd_page, "remove": cmd_remove, "list": cmd_list, "check": cmd_check, "test": cmd_test}[o.cmd](o)
 
 

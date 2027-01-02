@@ -35,6 +35,37 @@ def run(certs):
     check("repo tool: `remove` takes the app and its zip out", os.listdir(os.path.join(clean, "packages")) == ["0x00000010-1.0.0.zip"] and
           len(json.load(open(os.path.join(clean, "spappstore.json"), encoding="utf-8"))["apps"]) == 1)
 
+    # a zip as Compress-Archive of Windows PowerShell 5.1 makes it. Python turns the \\ into / when it writes one too
+    parts = os.path.join(WORK, "backslash.zip")
+    with zipfile.ZipFile(parts, "w") as zf:
+        for folder, _, files in os.walk(second):
+            for n in files:
+                path = os.path.join(folder, n)
+                zf.write(path, os.path.relpath(path, second).replace(os.sep, "/"))
+    data = open(parts, "rb").read()
+    open(parts, "wb").write(data.replace(b"qml/main.qml", b"qml\\main.qml"))
+    check("repo tool: `add` refuses a zip with a \\ in its names, as the Store does", subprocess.call(REPO_TOOL + ["add", clean, parts], **QUIET) != 0 and
+          len(os.listdir(os.path.join(clean, "packages"))) == 1, os.listdir(os.path.join(clean, "packages")))
+
+    # names that the code page of Windows has no letters for, in the path and for the app, with the output going to a file
+    for letters in ("gitö", "gitÁ", "git日"):
+        there = os.path.join(WORK, letters)
+        shutil.copytree(clean, there)
+        for a in (["init", "-q", "-b", "main"], ["-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "--allow-empty", "-m", "x"], ["remote", "add", "origin", "https://github.com/someuser/letters.git"]):
+            subprocess.check_call(["git", "-C", there] + a, **QUIET)
+        index_path = os.path.join(there, "spappstore.json")
+        named = json.load(open(index_path, encoding="utf-8"))
+        named["apps"][0]["name"] = "Żółw 日本"
+        json.dump(named, open(index_path, "w", encoding="utf-8"), ensure_ascii=False)
+        r = [subprocess.run(REPO_TOOL + [what, there], stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for what in ("check", "list")]
+        for folder, _, files in os.walk(os.path.join(there, ".git")):       # git's are read-only, and the next run could not delete them
+            for n in files:
+                os.chmod(os.path.join(folder, n), 0o600)
+        check("repo tool: a folder and an app with any letters (%s)" % ascii(letters), [x.returncode for x in r] == [0, 0] and b"someuser/letters" in r[0].stdout and b"/tree/" not in r[0].stdout, [x.stdout[-400:] for x in r])
+    named["apps"][0].update(name="Hello Test", versionCode="100")
+    json.dump(named, open(index_path, "w", encoding="utf-8"))
+    check("repo tool: `check` refuses a versionCode that is a text: the Store reads only a number", b"without quotes" in subprocess.run(REPO_TOOL + ["check", there], stdout=subprocess.PIPE).stdout)
+
     def raw_entry(pid, name, data, fname):
         open(os.path.join(repo, "packages", fname), "wb").write(data)
         return {"id": "0x%08X" % pid, "name": name, "version": "1", "versionCode": 1, "url": "packages/" + fname,
@@ -76,8 +107,8 @@ def run(certs):
     trust = dict(os.environ, SSL_CERT_FILE=os.path.join(certs, "good-ca.pem"))
     check("repo tool: `check` of a published repository, given as a folder address without https://",
           subprocess.call(REPO_TOOL + ["check", "localhost:%d" % CLEAN_PORT], env=trust, **QUIET) == 0)
-    check("repo tool: `check` of a published repository with bad packages fails",
-          subprocess.call(REPO_TOOL + ["check", "https://localhost:%d/spappstore.json" % WEB_PORT], env=trust, **QUIET) != 0)
+    r = subprocess.run(REPO_TOOL + ["check", "https://localhost:%d/spappstore.json" % WEB_PORT], env=trust, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    check("repo tool: `check` of a published repository with bad packages fails", r.returncode != 0 and b"would be refused" in r.stdout, r.stdout[-400:])
     spec = importlib.util.spec_from_file_location("repo_tool", os.path.join(APP, "tools", "repo-tool.py"))
     repo_tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(repo_tool)
