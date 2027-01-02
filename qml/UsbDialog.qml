@@ -114,13 +114,14 @@ Rectangle {
                 }
                 LetterIcon { visible: !row.folder; u: dialog.u; x: 18 * u; y: 20 * u; picture: store.pictureOf(modelData); name: modelData.name; appId: modelData.id; dim: !row.usable }
                 Text { x: 102 * u; y: (row.folder ? 34 : 12) * u; width: parent.width - 306 * u; elide: Text.ElideRight
-                       text: modelData.name; color: row.usable ? paint.text : paint.text3; font.pixelSize: 29 * u }
+                       textFormat: Text.PlainText; text: modelData.name; color: row.usable ? paint.text : paint.text3; font.pixelSize: 29 * u }
                 Text { visible: !row.folder; x: 102 * u; y: 52 * u; width: parent.width - 306 * u; elide: Text.ElideMiddle
+                       textFormat: Text.PlainText
                        text: (modelData.version !== "" ? modelData.version + "  |  " : "") + store.sizeText(modelData.size) + (modelData.name !== modelData.file ? "  |  " + modelData.file : "")
                        color: row.usable ? paint.text2 : "#6b6e6d"; font.pixelSize: 20 * u }
                 Text { visible: !row.folder; x: 102 * u; y: 82 * u; width: parent.width - 306 * u; height: 70 * u; wrapMode: Text.WordWrap
                        maximumLineCount: 2; elide: Text.ElideRight
-                       text: tr(dialog.about(modelData)); color: modelData.state === "bad" ? paint.danger : paint.text2; font.pixelSize: 21 * u }
+                       textFormat: Text.PlainText; text: tr(dialog.about(modelData)); color: modelData.state === "bad" ? paint.danger : paint.text2; font.pixelSize: 21 * u }
                 StoreButton {
                     u: dialog.u
                     anchors.right: parent.right; anchors.rightMargin: 16 * u; anchors.verticalCenter: parent.verticalCenter

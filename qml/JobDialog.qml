@@ -22,10 +22,12 @@ Rectangle {
     onCanCancelChanged: if (canCancel) could = true
     signal cancelAsked()
     property bool failed: false
+    property bool unknown: false            // it is over, and nobody saw how it went
     property string result: ""              // what is said when it is over
 
-    function start(what) { title = what; phase = "starting"; done = 0; total = 0; failed = false; result = ""; canCancel = false; could = false; running = true; visible = true }
-    function finish(text, isError) { result = text; failed = isError; running = false; visible = true }
+    function start(what) { title = what; phase = "starting"; done = 0; total = 0; failed = false; unknown = false; result = ""; canCancel = false; could = false; running = true; visible = true }
+    function finish(text, isError) { result = text; failed = isError; unknown = false; running = false; visible = true }
+    function lose(text) { result = text; failed = false; unknown = true; running = false; visible = true }
 
     MouseArea { anchors.fill: parent }                     // nothing behind the dialog can be touched
 
@@ -67,14 +69,15 @@ Rectangle {
                     Rectangle {
                         anchors.fill: parent; radius: width / 2
                         visible: !dlg.running
-                        color: dlg.failed ? paint.danger : paint.good
+                        color: dlg.unknown ? paint.text2 : dlg.failed ? paint.danger : paint.good
                         Item {                             // the tick: two bars
-                            visible: !dlg.failed
+                            visible: !dlg.failed && !dlg.unknown
                             anchors.centerIn: parent; width: 44 * u; height: 44 * u; rotation: 45
                             Rectangle { x: 26 * u; y: 2 * u; width: 8 * u; height: 38 * u; radius: 4 * u; color: paint.overGood }
                             Rectangle { x: 10 * u; y: 32 * u; width: 24 * u; height: 8 * u; radius: 4 * u; color: paint.overGood }
                         }
                         Text { visible: dlg.failed; anchors.centerIn: parent; text: "!"; color: paint.overDanger; font.pixelSize: 54 * u; font.bold: true }
+                        Text { visible: dlg.unknown; anchors.centerIn: parent; text: "?"; color: paint.dialog; font.pixelSize: 54 * u; font.bold: true }
                     }
                 }
 
@@ -82,7 +85,7 @@ Rectangle {
                     width: parent.width - badge.width - 24 * u; spacing: 8 * u
                     anchors.verticalCenter: parent.verticalCenter
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: paint.text; font.pixelSize: 34 * u
-                           text: tr(dlg.title) }
+                           textFormat: Text.PlainText; text: dlg.unknown ? tr(dlg.title) + ": " + tr("result not seen") : tr(dlg.title) }
                     Text { width: parent.width; elide: Text.ElideRight; color: paint.text2; font.pixelSize: 24 * u
                            visible: dlg.running; text: tr(Phases.text(dlg.phase, dlg.done, dlg.total)) }
                 }
@@ -139,7 +142,7 @@ Rectangle {
             Text {
                 width: parent.width; visible: !dlg.running; wrapMode: Text.WordWrap
                 color: dlg.failed ? paint.danger : paint.text2; font.pixelSize: 24 * u
-                text: tr(dlg.result)
+                textFormat: Text.PlainText; text: tr(dlg.result)
             }
             StoreButton {
                 u: dlg.u

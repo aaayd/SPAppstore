@@ -41,7 +41,7 @@ Item {
                 property real middle: (bar.width - views.width / 2) * (1 - views.out) + (index + 0.5) * bar.each * views.out
                 x: middle - width / 2; width: bar.each; height: views.height; opacity: now ? 1 : views.out
                 Image { anchors.centerIn: parent; width: Math.round(36 * u); height: width; smooth: true; sourceSize.width: width; sourceSize.height: width
-                        source: "icon-view-" + views.all[index][0] + ".png"; scale: sign.pressed ? 0.86 : 1
+                        source: paint.icon("icon-view-" + views.all[index][0] + ".png"); scale: sign.pressed ? 0.86 : 1
                         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } } }
                 MouseArea { id: sign; property string label: views.all[index][1]; visible: views.open; anchors.fill: parent; onClicked: views.pick(views.all[index][0]) }
             }

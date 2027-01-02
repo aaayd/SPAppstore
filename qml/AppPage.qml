@@ -84,6 +84,7 @@ Rectangle {
         offer = null; item = null
         words = []; log = []; pictures = {}; picturesKey = ""; allChanges = false; have = 0; trouble = ""; later = false
         before = store.notice
+        readRepo = -1
         renew()
         flick.contentY = 0
         visible = true
@@ -103,6 +104,7 @@ Rectangle {
     property var installed: store.installed
     onOffersChanged: if (visible) renew()
     onInstalledChanged: if (visible) renew()
+    property int readRepo: -1                     // the repository whose page is read, or was
     function renew() {
         for (var i = 0; store.offers && i < store.offers.length; i++) {
             var o = store.offers[i]
@@ -113,11 +115,16 @@ Rectangle {
             for (i = 0; now && i < store.offers.length; i++) if (store.offers[i].app === now) offer = store.offers[i]
         }
         item = app && (app.state === "conflict" || app.state === "foreign" || app.state === "lost") ? null : store.installedItem(appId)
+        if (visible && !closing && app && app.repo !== readRepo) {       // it comes from another one now, or is listed only now: that has a page of its own
+            words = []; log = []; pictures = {}; picturesKey = ""; have = 0; trouble = ""; later = false; asked = false
+            read()
+        }
     }
 
     function read() {
         var mine = ++opening
         reading = false
+        readRepo = app ? app.repo : -1
         if (!app || app.page !== true) return     // nothing there, or an older service
         reading = true
         store.request("POST", "/api/page/open?repo=" + app.repo + "&id=" + app.id, function (r) {
