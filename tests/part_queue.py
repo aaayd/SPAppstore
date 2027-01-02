@@ -105,7 +105,7 @@ def run(certs, live=False):
         s = until(lambda s: s["job"]["phase"] == "downloading" and s["job"]["done"] > 0)
         t = time.time()
         said = [s["job"]["cancel"], cancel(0x63), cancel(0x61), cancel(0x64)]
-        s = until(lambda s: states(s)[0][1] != "running")
+        s = until(lambda s: states(s)[0][1] != "running" and states(s)[1][1] != "waiting")      # the next one begins a moment after this one has ended
         t = time.time() - t
         check(tag + "one that is being downloaded can be called off, and one that still waits", said == [True, True, True, False] and t < 1.5 and [x for _, x in states(s)] == ["cancelled", "running", "cancelled"],
               (said, t, states(s)))
