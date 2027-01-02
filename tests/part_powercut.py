@@ -47,6 +47,28 @@ def run(certs):
         check("powercut: it goes before the new files have their names: the list of apps and the repositories are there", installed(s) == [("Radio", 1)] and [r["url"] for r in s["repos"]] == [url], (s["installed"], s["repos"]))
         check("powercut: and so are the user's choices", all(os.path.isfile(f(n)) and open(f(n), "rb").read() == was[n] and not os.path.exists(f(n) + ".tmp") for n in names), sorted(os.listdir(data)))
 
+        stop()
+        more = {"proxy.txt": b"1\nproxy.example\n8080", "ihu-any": b"1", "log-days.txt": b"7", "details": b"1", "mood-off": b"1", "notify-duration": b"9"}
+        for n, b in more.items():
+            open(f(n) + ".tmp", "wb").write(b)
+        open(f("autostart.tmp"), "wb").write(b"0x%08X" % ID)
+        svc = start_service(root)
+        s = state()
+        check("powercut: and the settings", s["proxy"] == {"on": True, "host": "proxy.example", "port": 8080} and s["ihuAny"] and s["logDays"] == 7 and s["details"] and not s["mood"] and
+              all(os.path.isfile(f(n)) and open(f(n), "rb").read() == b for n, b in more.items()), (s["proxy"], s["ihuAny"], s["logDays"], s["details"], s["mood"], sorted(os.listdir(data))))
+        check("powercut: but nothing starts with the unit because of it", not os.path.exists(f("autostart")), sorted(os.listdir(data)))
+        stop()
+        for n in more:
+            os.remove(f(n))
+        open(f("ihu-any"), "w").write("1")
+        open(f("ihu-any.tmp"), "w").write("1")                       # it went before the old one was deleted, and then the user switches it off
+        for _ in range(2):
+            svc = start_service(root)
+            s = state()
+            api("/api/ihu-any?on=0", post=True)
+            stop()
+        check("powercut: a choice that was taken back does not return", not s["ihuAny"] and not os.path.exists(f("ihu-any")), sorted(os.listdir(data)))
+
         # --- the list of apps has its name, but not all of its contents
         stop()
         good = open(f("installed.json"), "rb").read()
