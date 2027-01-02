@@ -3375,6 +3375,10 @@ def main():
         usb = [c for c in store.childItems() if c.property("filesKey") is not None][0]
         check("dialogs: a name from a stick is shown as it is", len(plain(usb)) >= 2 and not any(plain(usb)), plain(usb))
         usb.setProperty("visible", False)
+        store.setProperty("notice", name + " has the same ID")
+        wait(0.3)
+        check("dialogs: and in the line that says what went wrong", plain(store) and not any(plain(store)), plain(store))
+        store.setProperty("notice", "")
         QMetaObject.invokeMethod(progress, "start", Q_ARG("QVariant", "Installing " + name))
         first = plain(progress)
         QMetaObject.invokeMethod(progress, "finish", Q_ARG("QVariant", name + " is installed"), Q_ARG("QVariant", False))

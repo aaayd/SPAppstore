@@ -90,7 +90,7 @@ Rectangle {
         anchors.verticalCenter: saveButton.verticalCenter
         wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; font.pixelSize: 19 * u
         color: diag.saving ? paint.text2 : diag.saved ? paint.good : paint.danger
-        text: diag.said
+        text: diag.said; textFormat: Text.PlainText
     }
     Text {
         id: where
@@ -107,7 +107,7 @@ Rectangle {
             id: logText
             width: flick.width; wrapMode: Text.WrapAnywhere
             color: paint.text; font.pixelSize: 17 * u
-            text: diag.shown
+            text: diag.shown; textFormat: Text.PlainText
         }
     }
 }
