@@ -3304,6 +3304,7 @@ def main():
         svc.update(kind="refresh", until=time.time() + 60)
         wait(2.5)
         check("dialogs: a job whose end was missed does not leave it there for ever", progress.isVisible() and not runs() and "was not seen" in progress.property("result") and there("OK"), progress.property("result"))
+        check("dialogs: and it does not look like one that went well", {"Installing A: result not seen", "?"} <= set(texts(progress)) and not progress.property("failed"), texts(progress))
         progress.setProperty("visible", False)
         wait(1)
         check("dialogs: and it does not come back", not progress.isVisible())

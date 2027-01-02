@@ -219,7 +219,7 @@ Rectangle {
         // The end of its job was not seen: the service has begun the next one already, a look at the repositories mostly. Twice, as an
         // answer may still be from before the job
         if (!progress.visible || !progress.running || !followed || shown) unseen = 0
-        else if (++unseen > 1) progress.finish("This is over, but how it went was not seen. Look under Manage.", false)
+        else if (++unseen > 1) progress.lose("This is over, but how it went was not seen. Look under Manage.")
         if (s.job.running) {
             seenJob = true
             if (s.job.kind === "update" || s.job.kind === "uninstall") outcome = null
