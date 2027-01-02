@@ -24,7 +24,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, QEventLoop, QObject, QPoint, QPointF, QRectF, Qt, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QWheelEvent  # noqa: E402
-from PySide6.QtQml import QQmlProperty  # noqa: E402
+from PySide6.QtQml import QQmlExpression, QQmlProperty  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 import shiboken6  # noqa: E402
@@ -38,7 +38,7 @@ QML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 svc = {"looks": 0, "states": [], "offline": False, "until": 0, "version": "1", "posts": [], "installed": True, "kind": "refresh", "can": "3.2", "any": False, "branch": "main", "repos": True,
        "discover": {"looking": False, "checked": 0, "total": 0, "skipped": 0, "error": "", "found": []}}
 results = []
-PARTS = ("usb", "retry", "discover", "info", "versions", "lists", "apps", "queue", "share", "page", "fold", "short", "tiles", "language", "room")
+PARTS = ("usb", "retry", "discover", "info", "versions", "lists", "apps", "queue", "share", "page", "fold", "short", "tiles", "language", "room", "dialogs")
 part = sys.argv[2] if len(sys.argv) > 2 else ""
 PORT = 47110 + (PARTS.index(part) + 1 if part else 0)     # 47110 is where the screen looks by itself
 
@@ -140,6 +140,9 @@ class Service(http.server.BaseHTTPRequestHandler):
             if "read" in svc:                       # as the service: that the connection is back shows only when it reads again
                 svc["read"] = svc["offline"]
             svc.update(kind="refresh", until=time.time() + svc.get("long", 0.4))
+        if self.path.startswith("/api/usb/install") and "install-takes" in svc:      # the answer comes late, and a refresh runs until then
+            time.sleep(svc["install-takes"])
+            svc.update(kind="install", until=time.time() + 60)
         if self.path == "/api/leave":
             svc.update(kind="leave", phase="removing", until=time.time() + 60)
         if self.path.startswith("/api/uninstall"):
@@ -3283,6 +3286,103 @@ def main():
         wait(2)
 
     # ---- the words of the other languages, on the pages with little room for them
+    def dialog_checks():
+        """what a dialog does when something else comes in between"""
+        call = lambda name, *more: QMetaObject.invokeMethod(store, name, *[Q_ARG("QVariant", x) for x in more])
+        progress = [c for c in store.childItems() if c.property("selfUpdate") is not None][0]
+        runs = lambda: progress.isVisible() and progress.property("running")
+        keep = {k: svc.get(k) for k in ("apps", "installed", "repos", "newest")}
+
+        # ---- the end of a job is not seen, as the service looks at the repositories again right after it
+        svc.update({"kind": "refresh", "until": time.time() + 60, "install-takes": 2.5})
+        wait(1)
+        call("actShown", "/api/usb/install?look=1&n=0", "Installing A")
+        wait(2)
+        check("dialogs: one that waits for its job stays, whatever runs until then", runs())
+        wait(2)
+        check("dialogs: and follows it", runs() and svc["kind"] == "install")
+        svc.update(kind="refresh", until=time.time() + 60)
+        wait(2.5)
+        check("dialogs: a job whose end was missed does not leave it there for ever", progress.isVisible() and not runs() and "was not seen" in progress.property("result") and there("OK"), progress.property("result"))
+        progress.setProperty("visible", False)
+        wait(1)
+        check("dialogs: and it does not come back", not progress.isVisible())
+        del svc["install-takes"]
+        svc["until"] = 0
+        wait(2)
+
+        # ---- an app's page, when another repository's entry takes the place of the one that was being read
+        repo = lambda i, url, label: {"index": i, "on": True, "apps": 1, "loaded": True, "url": url, "label": label, "name": label, "branch": "main", "defaultBranch": "main", "noBranches": False, "branches": ["main"], "error": ""}
+        app = lambda i, state: dict(repo=i, size=1, conflict="", icon="", id="0x00000077", name="Paged", author="Ann", version="3.0", versionCode=30, state=state, installedVersion="", supported=True, madeFor=True, ihu="", page=True, summary="In short.", versions=[])
+        svc.update(newest=True, repos=[repo(0, "u", "ann/apps"), repo(1, "v", "bob/apps")], apps=[app(0, "available"), app(1, "available")], installed=[],
+                   page={"repo": 0, "id": "0x00000077", "rev": 5, "loading": True, "waits": True, "error": "", "page": "", "changes": "", "pictures": []})
+        wait(2)
+        tap("Apps")
+        call("openPage", "0x00000077", "Paged")
+        wait(1)
+        n = len(svc["posts"])
+        svc.update(apps=[app(0, "installed"), app(1, "installed")], installed=[{"id": "0x00000077", "name": "Paged", "version": "3.0", "versionCode": 30, "icon": "", "repo": "v", "repoLabel": "bob/apps", "previous": None}],
+                   page=dict(svc["page"], repo=1, rev=6, loading=False, waits=False, page="Written by Bob."))
+        wait(3)
+        check("dialogs: the page of an app reads that of the repository it now comes from", [p for p in svc["posts"][n:] if "/page/open" in p] == ["/api/page/open?repo=1&id=0x00000077"] and
+              "Written by Bob." in texts(named("appPage")) and not named("appPage").property("reading"), (svc["posts"][n:], texts(named("appPage"))))
+        tap("Close")
+        svc.update(keep)
+        wait(2)
+
+        # ---- a beta was chosen, and the user is asked something else when it has been read
+        svc.update(long=3, newest=False, channels=["carplay"])
+        call("pickChannel", "carplay")
+        wait(0.5)
+        tap("Installed")
+        tap("Uninstall")
+        wait(4)
+        check("dialogs: a question that is being read is not replaced by another", "Uninstall A?" in texts(plane) and "Install Homebrew 9?" not in texts(plane), texts(plane))
+        tap("Cancel")
+        wait(2.5)
+        check("dialogs: the other one comes after it", "Install Homebrew 9?" in texts(plane), texts(plane))
+        if there("Cancel"):
+            tap("Cancel")
+        del svc["long"]
+        svc.update(channel="", channels=[], newest=keep["newest"])
+        wait(2)
+
+        # ---- the two questions of the first start
+        pack = {"id": "fi", "code": "fi", "name": "Suomi", "english": "Finnish", "size": 60000, "here": False}
+        svc.update(languages=[], language="", packs={"can": True, "read": True, "loading": False, "ask": True, "getting": "", "failed": "", "error": "", "listError": "", "list": [pack]})
+        svc["telemetry"] = {"preview": False, "asked": False, "on": False, "state": "", "before": False, "again": False, "report": ""}
+        store.setProperty("spoken", ["fi_FI"])
+        store.setProperty("shareAsked", False)
+        store.setProperty("offerLooked", False)
+        wait(4)
+        check("dialogs: the question about the car metrics waits until that about the language is answered", named("languageOffer") is not None and named("telemetryPage") is None and "/api/telemetry/asked" not in svc["posts"], svc["posts"][-3:])
+        [c for c in store.childItems() if c.objectName() == "languageOffer"][0].setProperty("visible", False)
+        wait(2)
+        check("dialogs: and comes then", named("telemetryPage") is not None)
+        tap("No thanks")
+        store.setProperty("spoken", ["en_GB"])
+        svc.update(language="en", packs=None, telemetry=None)
+        wait(2)
+
+        # ---- names are no markup
+        name = "Radio <b>x</b>"
+        plain = lambda item: [QQmlExpression(view.rootContext(), i, "textFormat + 0").evaluate()[0] for i in all_texts(item) if name in i.property("text")]
+        svc.update(plugged=True, folders=[], files=[{"n": 0, "id": "0x00000060", "size": 2000000, "versionCode": 2, "self": False, "supported": True, "state": "available", "file": name + ".vbf", "name": name,
+                                                     "version": "2", "problem": "", "conflict": "", "installedVersion": "", "icon": ""}])
+        tap("Repositories")
+        tap("Install from USB")
+        wait(2)
+        usb = [c for c in store.childItems() if c.property("filesKey") is not None][0]
+        check("dialogs: a name from a stick is shown as it is", len(plain(usb)) >= 2 and not any(plain(usb)), plain(usb))
+        usb.setProperty("visible", False)
+        QMetaObject.invokeMethod(progress, "start", Q_ARG("QVariant", "Installing " + name))
+        first = plain(progress)
+        QMetaObject.invokeMethod(progress, "finish", Q_ARG("QVariant", name + " is installed"), Q_ARG("QVariant", False))
+        check("dialogs: and so it is while it is installed, and after that", len(first) == 1 and len(plain(progress)) == 2 and not any(plain(progress)), (first, plain(progress)))
+        progress.setProperty("visible", False)
+        svc.update(plugged=False, files=[])
+        wait(1)
+
     def no_room(item):
         """the texts in this that are cut off, stick out of it, or touch the text or the button beside them"""
         out, beside = [], []
@@ -3410,8 +3510,8 @@ def main():
                 print("        %s  (%s)" % (t, ", ".join(pages)))
         check("English has room on each page", not found["en"], found["en"])
 
-    checks = dict(zip(PARTS, (usb_checks, retry_checks, discover_checks, info_checks, version_checks, list_checks, app_checks, queue_checks, share_checks, page_checks, fold_checks, lambda: fold_checks(True), tile_checks, language_checks, room_checks)))
-    for i, name in enumerate([part] if part else ("info", "usb", "discover", "apps", "versions", "lists", "queue", "share", "page", "fold", "short", "tiles", "language", "retry")):
+    checks = dict(zip(PARTS, (usb_checks, retry_checks, discover_checks, info_checks, version_checks, list_checks, app_checks, queue_checks, share_checks, page_checks, fold_checks, lambda: fold_checks(True), tile_checks, language_checks, room_checks, dialog_checks)))
+    for i, name in enumerate([part] if part else ("info", "usb", "discover", "apps", "versions", "lists", "queue", "share", "page", "fold", "short", "tiles", "language", "dialogs", "retry")):
         if i:
             store.setProperty("trusted", {})         # and is asked at the first app of a repository again
             svc["posts"].clear()                     # each part counts what it asked for itself

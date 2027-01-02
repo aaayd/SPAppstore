@@ -82,7 +82,7 @@ Rectangle {
                     width: parent.width - badge.width - 24 * u; spacing: 8 * u
                     anchors.verticalCenter: parent.verticalCenter
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: paint.text; font.pixelSize: 34 * u
-                           text: tr(dlg.title) }
+                           textFormat: Text.PlainText; text: tr(dlg.title) }
                     Text { width: parent.width; elide: Text.ElideRight; color: paint.text2; font.pixelSize: 24 * u
                            visible: dlg.running; text: tr(Phases.text(dlg.phase, dlg.done, dlg.total)) }
                 }
@@ -139,7 +139,7 @@ Rectangle {
             Text {
                 width: parent.width; visible: !dlg.running; wrapMode: Text.WordWrap
                 color: dlg.failed ? paint.danger : paint.text2; font.pixelSize: 24 * u
-                text: tr(dlg.result)
+                textFormat: Text.PlainText; text: tr(dlg.result)
             }
             StoreButton {
                 u: dlg.u

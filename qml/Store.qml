@@ -216,10 +216,15 @@ Rectangle {
         }
         var shown = s.job.kind !== "refresh" && s.job.kind !== "" && s.job.kind !== "update" && s.job.kind !== "test"      // jobs that get the dialog
                     && (s.job.kind !== "uninstall" || (!s.job.running && s.job.error !== ""))      // a removal only if it went wrong
+        // The end of its job was not seen: the service has begun the next one already, a look at the repositories mostly. Twice, as an
+        // answer may still be from before the job
+        if (!progress.visible || !progress.running || !followed || shown) unseen = 0
+        else if (++unseen > 1) progress.finish("This is over, but how it went was not seen. Look under Manage.", false)
         if (s.job.running) {
             seenJob = true
             if (s.job.kind === "update" || s.job.kind === "uninstall") outcome = null
             if (shown) {
+                followed = true
                 if (!progress.visible || !progress.running) progress.start(jobTitle(s.job))
                 else progress.title = jobTitle(s.job)
                 progress.selfUpdate = s.job.kind === "selfupdate"
@@ -248,7 +253,7 @@ Rectangle {
                 "detail": s.job.live ? "No restart is needed." : "It disappears after the next restart of the unit." }
         }
         if (first && s.stayed) tell("Homebrew is still here", "The unit was asked to remove it and did not. Restart the unit and try again.")
-        if (channelLook && !s.job.running) { channelLook = false; offerChannel(s) }
+        if (channelLook && !s.job.running && !confirm.visible && !progress.visible) { channelLook = false; offerChannel(s) }
         // the service is another version than a moment ago: an update of the Store went in
         if (seenVersion !== "" && s.version !== seenVersion) {
             var now = "Homebrew is now version " + s.version + ". It closes once more to finish: open it again then."
@@ -289,7 +294,8 @@ Rectangle {
     function offerShare() {
         if (shareAsked || !telemetry || telemetry.asked || !online || !onScreen || compact || looking || busy || refresh.next !== "none" || lookedAt === 0) return
         if (progress.visible || confirm.visible || settings.visible || info.visible || appPage.visible || warningPanel.visible || usbList.visible || discoverList.visible || keyboard.visible || searchKeys.visible
-            || sourceChoice.visible || branchChoice.visible || versionChoice.visible || logs.visible) return
+            || sourceChoice.visible || branchChoice.visible || versionChoice.visible || logs.visible || logDays.visible || pictures.visible
+            || languages.visible || languageOffer.visible) return
         shareAsked = true
         share.ask()
     }
@@ -357,13 +363,15 @@ Rectangle {
     }
 
     // Starts a job that is followed in the dialog: installing in another way than one after the other, updating the Store.
+    property bool followed: false                 // the service has taken the job that the dialog is about
+    property int unseen: 0
     function actShown(path, title) {
-        notice = ""
+        notice = ""; followed = false
         progress.start(title)
         request("POST", path, function (r) {
             if (!r) progress.finish("The Store service did not answer.", true)
             else if (!r.ok) progress.finish(r.error, true)
-            else seenJob = true                   // a quick job may be over before the next look at the service
+            else seenJob = followed = true        // a quick job may be over before the next look at the service
             poll()
         })
     }

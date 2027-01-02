@@ -127,6 +127,7 @@ void auto_add(void)
 {
   char full[140], url[300];
   u32 i, n = 0, left = 0;
+  int seen;
   for (;;) {
     wait_job();
     pl_lock();
@@ -148,6 +149,8 @@ void auto_add(void)
   if (left) pl_log("%u more were found, but the list is full", left);
   for (i = 0; n && i < TRIES && unread() && !g_st.quit; i++) {      /* what the user does takes the place of a refresh: then once more */
     wait_job();
+    pl_lock(); seen = g_st.job.kind == JOB_NONE || g_st.job.kind == JOB_REFRESH; pl_unlock();
+    if (!seen) pl_sleep(1500);                        /* time for the screen to read how it went */
     store_start_refresh(0);
     wait_job();
   }
