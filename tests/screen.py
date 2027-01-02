@@ -247,6 +247,8 @@ def mood_checks():
     known = re.findall(r"property string (\w+): ", open(os.path.join(here, "Paint.qml"), encoding="utf-8").read())
     used = {n for f in os.listdir(here) if f.endswith(".qml") for n in re.findall(r"\bpaint\.(\w+)", open(os.path.join(here, f), encoding="utf-8").read())} - {"icon", "tone", "mood"}
     check("and the screen has each of these colours", len(names) == 16 and set(names) <= set(known) and used <= set(known), (names, used - set(known)))
+    plain = [f for f in os.listdir(here) if f.endswith(".qml") and 'source: "icon-view-' in open(os.path.join(here, f), encoding="utf-8").read()]
+    check("and the signs of the three views are asked for as they go with the light", not plain, plain)
 
     def light(c):
         parts = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -3327,6 +3329,16 @@ def main():
         wait(3)
         check("dialogs: the page of an app reads that of the repository it now comes from", [p for p in svc["posts"][n:] if "/page/open" in p] == ["/api/page/open?repo=1&id=0x00000077"] and
               "Written by Bob." in texts(named("appPage")) and not named("appPage").property("reading"), (svc["posts"][n:], texts(named("appPage"))))
+        tap("Close")
+        svc.update(apps=[])                              # and one that is opened before any repository lists it
+        wait(2)
+        call("openPage", "0x00000077", "Paged")
+        wait(1)
+        n = len(svc["posts"])
+        svc.update(apps=[app(1, "installed")], page=dict(svc["page"], rev=7, page="Written later."))
+        wait(3)
+        check("dialogs: and that of an app which is listed only after its page was opened", [p for p in svc["posts"][n:] if "/page/open" in p] == ["/api/page/open?repo=1&id=0x00000077"] and
+              "Written later." in texts(named("appPage")), (svc["posts"][n:], texts(named("appPage"))))
         tap("Close")
         svc.update(keep)
         wait(2)

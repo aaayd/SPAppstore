@@ -22,7 +22,7 @@ Rectangle {
         fade.stop(); fade.to = 1; fade.start()
         list.positionViewAtIndex(from, ListView.Beginning)
     }
-    function close() { fade.stop(); fade.to = 0; fade.start() }
+    function close() { fade.stop(); fade.to = 0; if (shown === 0) shown = 0.01; fade.start() }      // else nothing would change, and it would stay, unseen and over everything
     property real shown: 0
     NumberAnimation { id: fade; target: view; property: "shown"; duration: 170; easing.type: Easing.OutQuad }
     onShownChanged: if (shown === 0 && fade.to === 0) { visible = false; pictures = [] }

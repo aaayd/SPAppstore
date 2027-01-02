@@ -115,7 +115,7 @@ Rectangle {
             for (i = 0; now && i < store.offers.length; i++) if (store.offers[i].app === now) offer = store.offers[i]
         }
         item = app && (app.state === "conflict" || app.state === "foreign" || app.state === "lost") ? null : store.installedItem(appId)
-        if (visible && !closing && readRepo >= 0 && app && app.repo !== readRepo) {       // it comes from another one now: that has a page of its own
+        if (visible && !closing && app && app.repo !== readRepo) {       // it comes from another one now, or is listed only now: that has a page of its own
             words = []; log = []; pictures = {}; picturesKey = ""; have = 0; trouble = ""; later = false; asked = false
             read()
         }
