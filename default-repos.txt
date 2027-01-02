@@ -3,4 +3,5 @@
 # user/repo, or a web address such as example.org/apps (see docs/repositories.md).
 # Other lines starting with # are ignored. One after "#off " is in the list but switched off.
 aaayd/SPAppstore-Repo
+ZsomborRajki/OnlyCarPlay
 #off aaayd/SPAppstore-SampleRepo
