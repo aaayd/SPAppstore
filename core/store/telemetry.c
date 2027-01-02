@@ -267,7 +267,7 @@ void telemetry_after_refresh(int online)
   int go = 0;
   pl_lock();
   g_online = online ? pl_ticks() | 1u : 0;
-  if (g_wanted) {
+  if (g_wanted && !background_runs()) {                /* a round's refresh is not the screen's, also if one of the screen's could not begin before it */
     g_wanted = 0;
     if (online) go = begin();
     else g_waiting = wish();

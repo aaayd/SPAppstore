@@ -203,6 +203,33 @@ def run(certs, part="background"):
             s = until(lambda s: version(s, C) == "2.0" and not s["background"]["running"])
             check("a unit that wakes up updates too", version(s, C) == "2.0", s["background"])
             os.remove(os.path.join(root, "slept"))
+            # ---- the report about the hardware never goes out in a round, also when the screen's refresh before it could not begin
+            posts = []
+            def do_post(self):
+                posts.append(self.path)
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"{}")
+            Handler.do_POST = do_post
+            stop()
+            open(os.path.join(data, "telemetry"), "w").write("1")
+            start(True, "--telemetry", "https://localhost:%d/v1/report" % WEB_PORT)
+            until(bg(running=False))
+            job("/api/uninstall?id=0x%x" % C)
+            Handler.hold.set()
+            api("/api/install?repo=0&id=0x%x" % C, post=True)
+            asked = api("/api/refresh", post=True)
+            Handler.hold.clear()
+            wait_job()
+            none = list(posts)
+            open(os.path.join(root, "slept"), "w").close()
+            n = len([x for x in Handler.asked if x.endswith("spappstore.json")])
+            until(lambda s: len([x for x in Handler.asked if x.endswith("spappstore.json")]) > n and not s["job"]["running"] and not s["background"]["running"])      # the round has read the repositories
+            time.sleep(2)
+            os.remove(os.path.join(root, "slept"))
+            in_round = list(posts)
+            job("/api/refresh")
+            time.sleep(1.5)
+            check("the hardware report waits for the screen's next refresh", not asked["ok"] and none == [] and in_round == [] and posts == ["/v1/report"], (asked, none, in_round, posts))
         else:
             start()
             s = until(lambda s: version(s, C) == "2.0" and not s["background"]["running"])
