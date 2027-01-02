@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Android Auto+
+    url: https://github.com/aaayd/SensusAndroidAutoPlus/issues
+    about: Faults, questions and ideas, also about wireless adapters
+  - name: CarPlay Full
+    url: https://github.com/nis057489/Sensus_Fullscreen_Carplay/issues
+    about: Faults, questions and ideas. Also if it says that it does not know your car's CarPlay program
+  - name: Another app, or the list of apps
+    url: https://github.com/aaayd/SPAppstore-Repo/issues
+    about: If the app has no page of its own for faults
+  - name: A security problem
+    url: https://github.com/aaayd/SPAppstore/security/advisories/new
+    about: Please report it here, where only the maintainers see it

@@ -1,0 +1,56 @@
+name: Homebrew does not install or open
+description: The car refuses the file, the icon is missing, or there is only a circle
+title: "Install: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Most of these have a known answer: please look at [If something goes wrong](https://github.com/aaayd/SPAppstore#if-something-goes-wrong) first.
+        **Does the unit keep restarting?** Go to [A unit that keeps restarting](https://github.com/aaayd/SPAppstore/blob/main/docs/car-install.md#a-unit-that-keeps-restarting) now.
+        Please do not uninstall Homebrew to try again: the car does not take the same file a second time.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: The exact message, or a photo of it. What did you see after you pulled the screen down, and for how long did you wait?
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: Full name of the file on the stick
+      description: There must be only one .vbf, in the root of the stick. Its size in bytes helps too.
+      placeholder: Homebrew_v1.8.0.vbf
+    validations:
+      required: true
+  - type: dropdown
+    id: computer
+    attributes:
+      label: What did you copy it with?
+      description: A Mac puts a hidden file beside it, which the car takes for a broken one. Step 2 of the README removes it.
+      options: ["Windows", "Mac, and I ran dot_clean afterwards", "Mac, without dot_clean", "Linux", "Something else"]
+    validations:
+      required: true
+  - type: dropdown
+    id: before
+    attributes:
+      label: Was Homebrew on this car before?
+      options: ["No, this is the first try", "No, but I tried before", "Yes, it is there now", "Yes, but it was uninstalled"]
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Car, model year and market
+      placeholder: XC60 T5, 2020, Europe
+    validations:
+      required: true
+  - type: dropdown
+    id: ihu
+    attributes:
+      label: IHU version
+      description: If you know it.
+      options: ["3.0", "3.1", "3.2", "I don't know"]
+    validations:
+      required: true

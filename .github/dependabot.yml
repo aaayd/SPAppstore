@@ -1,0 +1,11 @@
+# The actions in the workflows are fixed to a commit. This offers the newer ones, once a month and in one pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: beta/test      # a push to main reaches everybody's car
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

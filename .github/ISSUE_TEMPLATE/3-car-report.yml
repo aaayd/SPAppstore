@@ -1,0 +1,33 @@
+name: It works in my car
+description: Tell others which car and version work. That is how we know what is safe to try
+title: "Works: "
+body:
+  - type: input
+    id: car
+    attributes:
+      label: Car, model year and market
+      placeholder: XC60 T5, 2020, Europe
+    validations:
+      required: true
+  - type: dropdown
+    id: ihu
+    attributes:
+      label: IHU version
+      description: 'In Homebrew: the gear, then the "i" at the top right.'
+      options: ["3.0", "3.1", "3.2", "I don't know"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Homebrew
+      placeholder: 1.8.0
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What did you try, and what did you not?
+      description: Installing, updating, which apps, the phone and how it is connected, the driver display, the reversing camera.
+    validations:
+      required: true
