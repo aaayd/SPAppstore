@@ -136,21 +136,29 @@ class Process:
     def whole_loads(self, base, end, table, length):
         """ldrd r0, r6, [r0, #56]: a turn can end between its two halves. The emulator then does all of it once more, with an address that the
         first half has overwritten; a processor puts the address back. So behind the program there are two loads for each of these, the one of
-        the address last, and a jump there and back. Looked for only in the functions that the program lists (.pdata)."""
+        the address last, and a jump there and back. Looked for only in the functions that the program lists (.pdata), and not in the constants among their code: the
+        address 0006e950 of a text looks like such a load."""
         code, there = lambda a: struct.unpack("<H", self.uc.mem_read(base + a, 2))[0], b""
         jump = lambda a, to: (lambda d: struct.pack("<HH", 0xF000 | (d >> 31 & 1) << 10 | d >> 12 & 0x3FF,
                                                     0x9000 | (~(d >> 23 ^ d >> 31) & 1) << 13 | (~(d >> 22 ^ d >> 31) & 1) << 11 | d >> 1 & 0x7FF))((to - a - 4) & INVALID)
         for i in range(length // 8):
             at, how = struct.unpack("<II", self.uc.mem_read(base + table + 8 * i, 8))
             at, n = at & ~1, 2 * (how >> 2 & 0x7FF if how & 3 else self.u32(base + how) & 0x3FFFF)
-            stop, it = at + n, 0                                             # it: how many more belong to an IT block
+            stop, it, constants = at + n, 0, set()                           # it: how many more belong to an IT block
             while at < stop:
+                if at in constants:
+                    at += 4
+                    continue
                 a = code(at)
+                if a >> 11 == 9:                                             # ldr r1, [pc, #264]: what is there is no code
+                    constants.add((at + 4 & ~3) + (a & 0xFF) * 4)
                 if a < 0xE800:
                     it = 4 - (a & -a & 15).bit_length() + 1 if a & 0xFF00 == 0xBF00 and a & 15 else max(it - 1, 0)
                     at += 2
                     continue
                 b = code(at + 2)
+                if a == 0xF8DF:
+                    constants.add((at + 4 & ~3) + (b & 0xFFF))
                 if a & 0xFF50 == 0xE950 and a & 0x20 == 0 and a & 15 == b >> 12 and not it:
                     rn, second, off = a & 15, b >> 8 & 15, (b & 0xFF) * 4 * (1 if a & 0x80 else -1)
                     load = lambda r, o: struct.pack("<HH", *((0xF8D0 | rn, r << 12 | o) if o >= 0 else (0xF850 | rn, r << 12 | 0xC00 | -o)))

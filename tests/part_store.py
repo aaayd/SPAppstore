@@ -273,6 +273,31 @@ def run(certs):
         check("logs: a second time gets a folder of its own", r["ok"] and sorted(os.listdir(d)) == ["0001", "0002"], r)
         if view:
             view.close()
+
+        def put(name, text="x"):
+            os.makedirs(os.path.dirname(os.path.join(shared, name)), exist_ok=True)
+            open(os.path.join(shared, name), "w").write(text)
+        for name in ("Doom/view.log", "Doom/notes.txt", "Doom/more/deep.log", "loose.log", "Homebrew/old.log", "AAProdigy/view.1.log", "AAProdigy/service.log"):
+            put(name, name)
+        busy = open(os.path.join(shared, "AAProdigy", "view.log"), "w")                 # its app is running
+        busy.write("a finger at 503,126"); busy.flush()
+        there = lambda n: sorted(os.path.relpath(os.path.join(a, f), os.path.join(d, n)).replace(os.sep, "/") for a, _, fs in os.walk(os.path.join(d, n)) for f in fs)
+        own = there("0002")
+        r = save()
+        others = ["AAProdigy/service.log", "AAProdigy/view.1.log", "AAProdigy/view.log", "Doom/view.log"]
+        check("logs: those of the other apps go with them, also of one that is running, and nothing else", r["ok"] and there("0003") == sorted(own + others) and
+              r["said"].startswith("%d logs" % (len(own) + 4)) and "Read them before" in r["said"] and read("0003", "AAProdigy", "view.log") == "a finger at 503,126" and
+              read("0003", "AAProdigy", "view.1.log") == "AAProdigy/view.1.log", (r, there("0003")))
+        busy.close()
+        for a in range(4):
+            for k in range(10):
+                put("App%d/view%s.log" % (a, ".%d" % k if k else ""))
+        r = save()
+        got = [f for f in there("0004") if f.startswith("App")]
+        check("logs: of many the newest, no more than 24 files", r["ok"] and len(there("0004")) == len(own) + 24 and all("App%d/view%s.log" % (a, k) in got for a in range(4) for k in ("", ".1", ".2", ".3")) and
+              not any(f.endswith((".6.log", ".7.log", ".8.log", ".9.log")) for f in got), got)
+        for a in range(4):
+            shutil.rmtree(os.path.join(shared, "App%d" % a))
         shutil.rmtree(d)
         open(d, "w").close()                                                            # in the way of the folder
         r = save()

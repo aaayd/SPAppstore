@@ -38,6 +38,7 @@ QML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 svc = {"looks": 0, "states": [], "offline": False, "until": 0, "version": "1", "posts": [], "installed": True, "kind": "refresh", "can": "3.2", "any": False, "branch": "main", "repos": True,
        "discover": {"looking": False, "checked": 0, "total": 0, "skipped": 0, "error": "", "found": []}}
 results = []
+LOGS_SAVED = "28 logs saved to the USB stick, in the folder SPAppstore-logs\\0001. You can take it out now. Read them before you share them."
 PARTS = ("usb", "retry", "discover", "info", "versions", "lists", "apps", "queue", "share", "page", "fold", "short", "tiles", "language", "room")
 part = sys.argv[2] if len(sys.argv) > 2 else ""
 PORT = 47110 + (PARTS.index(part) + 1 if part else 0)     # 47110 is where the screen looks by itself
@@ -170,7 +171,7 @@ class Service(http.server.BaseHTTPRequestHandler):
                 svc.update(dir="My apps\\Games" if "open=" in self.path else "")
             svc["look"] = svc.get("look", 0) + 1
         if self.path == "/api/logs/save":
-            self.answer({"ok": True, "said": "2 logs saved"} if svc.get("stick") else {"ok": False, "error": "No USB stick found."})
+            self.answer({"ok": True, "said": LOGS_SAVED} if svc.get("stick") else {"ok": False, "error": "No USB stick found."})
             return
         self.answer({"ok": True})
 
@@ -1893,7 +1894,7 @@ def main():
         svc["stick"] = True
         tap("Save to USB")
         wait(0.3)
-        check("with one the logs are saved", named("logsSaid").property("text") == "2 logs saved" and svc["posts"].count("/api/logs/save") == 2)
+        check("with one the logs are saved", named("logsSaid").property("text") == LOGS_SAVED and not named("logsSaid").property("truncated") and svc["posts"].count("/api/logs/save") == 2)
         picture("logs")
         diag.setProperty("visible", False)
         tap("Repositories")

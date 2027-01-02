@@ -335,7 +335,8 @@ stick's root as `SPAppstore-store.log` and `SPAppstore-view.log`, and also under
 any `\UH*` folder it finds). To see what a unit did:
 
 With the app running there is a button for it (since 0.1.12): the gear, the "i" at the top right of the settings, **Logs**, **Save to USB**. Each time goes
-into a new folder on the stick, `SPAppstore-logs\0001` and so on. When it says that you can take the stick out, nothing more is
+into a new folder on the stick, `SPAppstore-logs\0001` and so on. The logs of the other apps go with them, such as
+`AAProdigy\view.log` of Android Auto+, the newest 24 files. Read them before you share them. When it says that you can take the stick out, nothing more is
 written to it until one is plugged in again or Homebrew is opened anew. When the screen does not come up:
 
 1. Put the stick back in the car and let the app run once.
