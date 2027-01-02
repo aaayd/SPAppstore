@@ -82,6 +82,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     asked = []                                          # every path that was asked for
     log = []                                            # and of those: (number of the connection, host, path, status)
     conns = 0
+    answers = {}                                        # {path: status}: what it answers there instead
     hold = threading.Event()                            # while it is set, packages do not come: an update stays where it is
     hold_part = ".zip"                                  # or what has this in its address
 
@@ -101,6 +102,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         Handler.asked.append(self.path)
         while Handler.hold.is_set() and Handler.hold_part in self.path:
             time.sleep(0.02)
+        if self.path in Handler.answers:
+            self.send_response(Handler.answers[self.path])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         status = os.path.join(self.directory, "api", "status")       # the search, out of order: "429 120" = with Retry-After
         if "/flaky/" in self.path or (self.path.startswith("/api/search") and os.path.isfile(status)):
             code, *after = open(status).read().split() if "/flaky/" not in self.path else ["500"]
@@ -168,7 +174,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         part = re.fullmatch(r"bytes=(\d+)-(\d+)", self.headers.get("Range", ""))
         path = self.translate_path(self.path)
-        if part and os.path.getsize(path) > 1000000:        # parts of large files, as GitHub sends them; of others all comes
+        if part and os.path.isfile(path) and os.path.getsize(path) > 1000000:        # parts of large files, as GitHub sends them; of others all comes
             data = open(path, "rb").read()[int(part.group(1)):int(part.group(2)) + 1]
             self.send_response(206)
             self.send_header("Content-Length", str(len(data)))

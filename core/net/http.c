@@ -89,6 +89,7 @@ static const char *tls_error(int e)
  * and shown as they are, so whoever has to know asks here instead of looking for words */
 int http_unreachable(const char *err) { return st_starts(err, "Cannot reach"); }
 int http_lost(const char *err) { return http_unreachable(err) || st_find(err, "connection") != 0; }
+int http_later(u32 status) { return status == 408 || status == 429 || status >= 500; }
 
 static int is_local(const char *host);
 

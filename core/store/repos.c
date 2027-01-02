@@ -185,7 +185,7 @@ static int hex64(const char *s, char *out)
 
 /* downloads and parses one address: 0 = an index (root is set), 1 = the server
  * answered but there is no index there, 2 = it is still the one that the server called "etag", -1 = the server
- * could not be asked. What it calls this one goes into "tag" */
+ * could not be asked, or cannot answer right now. What it calls this one goes into "tag" */
 static int fetch_index(const char *url, const char *etag, st_buf *body, js_arena *arena, js_node **root, char *tag, char *err, u32 errcap)
 {
   st_sink sink;
@@ -193,7 +193,7 @@ static int fetch_index(const char *url, const char *etag, st_buf *body, js_arena
   sb_init(body);
   memset(&sink, 0, sizeof sink);
   sink.data = sink_mem; sink.ctx = body; sink.max = ST_INDEX_MAX; sink.etag = etag;
-  if (http_get(url, &sink, err, errcap)) return (sink.status && sink.status != 200) ? 1 : -1;
+  if (http_get(url, &sink, err, errcap)) return sink.status && sink.status != 200 && !http_later(sink.status) ? 1 : -1;
   if (sink.status == 304) return 2;
   st_copy(tag, sizeof sink.tag, sink.tag);
   *root = body->p ? js_parse(body->p, body->len, arena) : 0;
