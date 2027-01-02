@@ -1038,7 +1038,7 @@ CALLS = {
     "LoadLibraryW": load_library, "GetProcAddressW": late_function, "DeviceIoControl": device, "CeGenRandom": random_bytes, "KernelIoControl": restart,
     "WSAStartup": nothing, "WSAGetLastError": lambda p, t: p.sock_error, "socket": new_socket, "connect": connect, "bind": bind, "listen": lambda p, t: sock(p, p.arg(0)).listen(p.arg(1)), "accept": accept,
     "send": send, "recv": receive, "closesocket": close_socket, "select": select_, "ioctlsocket": nothing, "getsockopt": sock_option, "gethostbyname": by_name,
-    "FwpmEngineOpen0": lambda p, t: p.w32(p.arg(4), 77), "FwpmEngineClose0": nothing, "FwpmSubLayerAdd0": nothing, "FwpmFilterAdd0": nothing,
+    "FwpmEngineOpen0": lambda p, t: p.w32(p.arg(4), 77), "FwpmEngineClose0": lambda p, t: int(os.path.exists(p.unit.file("\\firewall-stuck"))), "FwpmSubLayerAdd0": nothing, "FwpmFilterAdd0": nothing,
     "OpenProcess": open_process, "ReadProcessMemory": read_process, "CreateToolhelp32Snapshot": programs, "Process32First": next_program, "Process32Next": next_program, "CloseToolhelp32Snapshot": no_programs,
     "??0NString@@QAA@PB_W@Z": nstring, "??0QVariant@@QAA@H@Z": qt_variant}
 STARTS = [

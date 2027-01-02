@@ -90,6 +90,8 @@ def run(certs):
         check("language: one is chosen, and downloaded for that", choose("pl") and until(lambda: state()["language"] == "pl") and open(kept).read() == "pl" and
               json.load(open(os.path.join(loaded, "pl.json"), encoding="utf-8")) == on_web("pl") and offered()["pl"] and packs()["getting"] == "" and packs()["failed"] == "", packs())
         check("language: its words come as they are in the file", words("pl") == on_web("pl") and [l["name"] for l in state()["languages"]] == ["Polski"])
+        r = post("/api/language/get?id=a%22b")
+        check("language: a name that is none is refused, and the state can still be read", not r["ok"] and state()["languagePacks"]["getting"] == "", r)
         check("language: one is downloaded, and the choice stays", post("/api/language/get?id=zh-Hans")["ok"] and until(lambda: offered()["zh-Hans"]) and state()["language"] == "pl" and words("zh-Hans") == on_web("zh-Hans"))
         before = len(Handler.asked)
         check("language: one that is here is chosen at once, and not downloaded again", choose("zh-Hans") and state()["language"] == "zh-Hans" and len(Handler.asked) == before, Handler.asked[before:])

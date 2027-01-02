@@ -267,5 +267,23 @@ def run(certs):
         if not results[-1]:
             print(open(told, encoding="utf-8").read()[-600:] + "\n" + "".join(open(os.path.join(data, "store.log"), encoding="utf-8", errors="replace").readlines()[-60:]))
         check("notify: with no mark left that would switch them off", state()["notify"]["all"] and not os.path.exists(step), state()["notify"])
+
+        # ---- switched off while one is on its way to the unit, which takes about two seconds
+        stop_services()
+        time.sleep(0.4)
+        subprocess.Popen([os.path.join(app, "SPAppstoreService.exe"), "--root", root, "--port", str(API_PORT), "--web", str(WEB_PORT)], **QUIET)
+        state()
+        n = len(lines())
+        api("/api/notify/duration?step=1", post=True)
+        end = time.time() + 15
+        while time.time() < end and not any(l[1] for l in lines()[n:]):
+            time.sleep(0.02)
+        shown = lines()[n:]
+        switch("all", 0)
+        end = time.time() + 15
+        while time.time() < end and not any(not l[1] for l in lines()[n + len(shown):]):
+            time.sleep(0.1)
+        gone = lines()[n + len(shown):]
+        check("notify: one that is just being shown goes too when they are switched off", len(shown) == 1 and [(l[0], l[1]) for l in gone] == [(shown[0][0], "")], (shown, gone))
     finally:
         stop_services()

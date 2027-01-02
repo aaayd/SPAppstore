@@ -216,10 +216,13 @@ int arbiter_install_self(const char *staged, u32 version)
 {
   char zip[300];
   const char *dir[2];
+  int rc;
   dir[0] = g_st.data_dir; dir[1] = HANDOFF_DIR "\\keep";
   zip_path(zip, sizeof zip, ST_STORE_ID);
   pl_rmtree(dir[1]);
   if (pl_mkdirs(HANDOFF_DIR "\\qta") || pl_mkdirs(dir[1]) || pack_app(zip, g_st.app_dir, staged)) { pl_log("arbiter: the Store's own package could not be made"); return ARB_REFUSED; }
   pl_list(dir[0], keep_one, dir);
-  return arbiter_install(ST_STORE_ID, zip, version);
+  rc = arbiter_install(ST_STORE_ID, zip, version);
+  if (rc == ARB_REFUSED) pl_rmtree(dir[1]);           /* nothing was swapped. At the next start it would bring back what was switched off, and so deleted, since */
+  return rc;
 }

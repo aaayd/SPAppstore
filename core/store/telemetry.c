@@ -216,12 +216,15 @@ static void send_thread(void *arg)
 {
   char err[200], path[300];
   u32 t;
-  int screen = permit_screen();
+  int screen = permit_screen(), made;
   (void)arg;
   for (t = pl_ticks(); g_reading && pl_ticks() - t < 2 * CAR_WAIT_MS; ) pl_sleep(50);
   g_given_way = 0;
   memset(&g_sink, 0, sizeof g_sink);
-  if (make_report() && !give_way() && !put_number("telemetry-tried", ST_VERSION_CODE)) {      /* before it is sent: it must not go out twice */
+  pl_lock(); g_reading = 1; pl_unlock();              /* or a look at it meanwhile would read the car a second time, and find it busy */
+  made = make_report();
+  g_reading = 0;
+  if (made && !give_way() && !put_number("telemetry-tried", ST_VERSION_CODE)) {      /* before it is sent: it must not go out twice */
     g_sink.data = nothing; g_sink.max = 4096;
     g_sink.post = g_report; g_sink.post_len = st_len(g_report);
     err[0] = 0;
@@ -267,7 +270,7 @@ void telemetry_after_refresh(int online)
   int go = 0;
   pl_lock();
   g_online = online ? pl_ticks() | 1u : 0;
-  if (g_wanted) {
+  if (g_wanted && !background_runs()) {                /* a round's refresh is not the screen's, also if one of the screen's could not begin before it */
     g_wanted = 0;
     if (online) go = begin();
     else g_waiting = wish();

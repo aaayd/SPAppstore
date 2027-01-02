@@ -511,7 +511,7 @@ const char *language_get(const char *id, int choose)
   int at;
   pl_lock();
   at = id_ok(id) ? find(id) : -1;
-  if (at < 0 && !g_base[0]) why = "There is no such language.";
+  if (!id_ok(id) || (at < 0 && !g_base[0])) why = "There is no such language.";
   else if (at >= 0 && !g_lang[at].offered && g_lang[at].here == NOT_HERE) why = "There is no such language.";
   else if (g_todo.id[0] && !st_eq(g_todo.id, id)) why = "Another language is being downloaded.";
   else {

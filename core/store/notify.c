@@ -210,9 +210,11 @@ static void post(u32 kind, u32 tag, const char *title, const char *text, const c
 static void away(u32 tag, int now)
 {
   note *n = &g_notes[tag];
+  int is;
   pl_lock();
+  is = n->put || n->shown;                            /* put: it may be on its way to the unit already. If not, the thread drops this */
   if (now) { n->put = 0; n->shown_at = pl_ticks() - LEAST_MS; }
-  if (n->put || n->shown) { n->take = 1; if (now) n->order = ++g_order; start(); }
+  if (is) { n->take = 1; if (now) n->order = ++g_order; start(); }
   pl_unlock();
 }
 

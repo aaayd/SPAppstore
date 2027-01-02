@@ -97,6 +97,7 @@ def run(certs):
                   not os.path.exists(os.path.join(data, "update", "ready")) and api("/api/state")["version"] == old_version)
 
             # the real update, while the view program is in use
+            api("/api/allow?on=1", post=True)
             subprocess.check_call(REPO_TOOL + ["add", upd, newer, "--version", old_version + "-next"], **QUIET)
             s = job("/api/refresh")
             check(tag + "a newer Store is offered", s["update"]["available"] and s["update"]["version"] == old_version + "-next", s["update"])
@@ -119,13 +120,31 @@ def run(certs):
                   held.read().endswith(b"old") and s["update"]["pending"] and s["restartNeeded"], s["update"])
             check(tag + "repositories survive the update", [r["url"] for r in s["repos"]] ==
                   ["https://raw.githubusercontent.com/someuser/kept/main/spappstore.json"], s["repos"])
+            # the new version asks the unit's app manager once more, which there is none of: nothing of that may stay
+            kept = os.path.join(root, "HDD3", "homebrew", "Store", "keep")
+            end = time.time() + 40
+            while time.time() < end and not (os.path.exists(os.path.join(data, "finish-tried")) and api("/api/state")["job"]["kind"] == "selfupdate" and not api("/api/state")["job"]["running"]):
+                time.sleep(0.2)
+            s = api("/api/state")
+            check(tag + "the copy of the settings is gone once the unit did not take the update", s["job"]["kind"] == "selfupdate" and not s["job"]["running"] and not os.path.exists(kept), (s["job"], os.path.exists(kept)))
+            # another update that comes to nothing: what still waits of this one has to stay
+            whole = open(index_path, encoding="utf-8").read()
+            index = json.loads(whole)
+            index["apps"][0]["versionCode"] = code + 2000
+            json.dump(index, open(index_path, "w", encoding="utf-8"))
+            job("/api/refresh")
+            err = job("/api/selfupdate")["job"]["error"]
+            open(index_path, "w", encoding="utf-8").write(whole)
+            check(tag + "an update that is refused leaves the file that still waits", "not a newer version" in err and os.path.exists(os.path.join(data, "update", "ready")), (err, os.path.exists(os.path.join(data, "update"))))
             held.close()
+            api("/api/allow?on=0", post=True)
             stop_services()
             time.sleep(0.5)
             subprocess.Popen(cmd, **QUIET)                # the next start, with the file free
             s = state()
             check(tag + "the waiting file follows at the next start", open(view, "rb").read().endswith(b"NEW") and not s["update"]["pending"] and
                   not os.path.exists(os.path.join(data, "update", "ready")), s["update"])
+            check(tag + "what was switched off after the update stays off", not s["allowed"] and not os.path.exists(os.path.join(data, "allow-internet")), s["allowed"])
             s = job("/api/refresh")
             check(tag + "the updated Store is offered nothing further", not s["update"]["available"] and s["version"] == old_version + "-next", s["update"])
         finally:
