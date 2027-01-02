@@ -548,7 +548,7 @@ const char *background_before(u32 id, u32 code, const char *name)
 void background_after(u32 id, u32 code, const char *why)
 {
   g_bg.working = 0;
-  if (why && (st_eq(why, JOB_CANCELLED) || http_lost(why))) tried(id, code, -1);     /* that says nothing about the app */
+  if (why && (st_eq(why, JOB_CANCELLED) || http_passes(why))) tried(id, code, -1);     /* that says nothing about the app */
   unmark();
 }
 
@@ -602,7 +602,7 @@ static void update_self(void)
     wait_job();
     pl_lock(); bad = g_st.job.error[0] != 0; st_copy(err, sizeof err, g_st.job.error); pl_unlock();
     if (!bad) return;                                 /* this service ends now, and the new one finds the mark */
-    if (http_lost(err)) tried(ST_STORE_ID, code, -1);
+    if (http_passes(err)) tried(ST_STORE_ID, code, -1);
     pl_log("background: Homebrew was not updated: %s", err);
   } else tried(ST_STORE_ID, code, -1);
   g_bg.working = 0;
