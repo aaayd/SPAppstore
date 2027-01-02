@@ -212,6 +212,13 @@ static int assumed_main(const char *url)
 
 typedef struct { st_app old[ST_MAX_OLD]; u32 n; } old_list;
 
+/* a text of the index. One that is too long is cut, but not in the middle of a character */
+static void text_of(char *out, u32 cap, js_node *n, const char *key)
+{
+  st_copy(out, cap, js_str(n, key, ""));
+  utf8_trim(out);
+}
+
 /* what an app and each of its older versions say about their package; 0 = incomplete or not allowed */
 static int read_package(js_node *n, const char *base, st_app *a)
 {
@@ -220,7 +227,7 @@ static int read_package(js_node *n, const char *base, st_app *a)
   a->size = js_num(n, "size", 0);
   a->version_code = js_num(n, "versionCode", 0);
   a->ihu = parse_ihu(js_get(n, "ihu"));
-  st_copy(a->version, sizeof a->version, js_str(n, "version", ""));
+  text_of(a->version, sizeof a->version, n, "version");
   return url[0] && http_url_ok(a->url) && a->size && a->size <= ST_PKG_MAX && hex64(js_str(n, "sha256", ""), a->sha256);
 }
 
@@ -231,10 +238,10 @@ int index_app(js_node *n, const char *base, st_app *a)
   memset(a, 0, sizeof *a);
   if (idn && idn->type == JS_NUM) a->id = idn->num;
   else if (idn && idn->type == JS_STR) st_parse_u32(idn->str, &a->id);
-  st_copy(a->name, sizeof a->name, js_str(n, "name", ""));
+  text_of(a->name, sizeof a->name, n, "name");
   if (!read_package(n, base, a) || !a->id || !a->name[0]) return 0;
-  st_copy(a->summary, sizeof a->summary, js_str(n, "summary", ""));
-  st_copy(a->author, sizeof a->author, js_str(n, "author", ""));
+  text_of(a->summary, sizeof a->summary, n, "summary");
+  text_of(a->author, sizeof a->author, n, "author");
   if (js_str(n, "icon", "")[0]) http_resolve(base, js_str(n, "icon", ""), a->icon, sizeof a->icon);
   if (!http_url_ok(a->icon)) a->icon[0] = 0;
   page_path("", js_str(n, "page", ""), a->page, sizeof a->page);
@@ -328,7 +335,7 @@ static u32 read_index(u32 ridx, st_repo *repo, st_app *found, u32 nfound, old_li
     js_free(&arena); sb_free(&body);
     return nfound;
   }
-  st_copy(repo->name, sizeof repo->name, js_str(root, "name", ""));
+  text_of(repo->name, sizeof repo->name, root, "name");
   n = js_get(root, "apps");
   for (n = (n && n->type == JS_ARR) ? n->child : 0; n; n = n->next) {
     st_app *a;
