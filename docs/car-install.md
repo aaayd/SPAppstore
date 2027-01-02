@@ -202,8 +202,9 @@ unit then notes our version letters for a database that has not changed, and the
 [another developer](https://github.com/x119/OpenIHU/issues/9) found. It is not proven: the installation could also harm the database itself.
 
 **What helps:** Volvo's own file, `31667039` version `AA`, from its [support page](https://www.volvocars.com/uk/support/downloads/gracenote/). It is
-2 GB, and the unit takes it although its letters are lower. It removed the message in several cars. Whether Homebrew stays in the car then has not been
-reported; there is no known reason why it should not. Do not uninstall it first.
+2 GB, and the unit takes it although its letters are lower. It removed the message in several cars. Homebrew and its apps stayed in the car where that
+was checked (an IHU 3.2, #17). Do not uninstall it first. If the car refuses the file with *"a newer version is installed"* and the stick was prepared
+on a Mac, remove the [hidden `._` file](#hidden-_-file-that-fails-the-install-with-newer-version-has-been-installed-error).
 
 **Afterwards** update Homebrew and the apps inside Homebrew: that does not touch this part. Each installation from a stick that the car itself offers
 as a *Gracenote* update can bring the message back.
