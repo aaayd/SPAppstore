@@ -205,6 +205,16 @@ def tool(certs):
     text = open(os.path.join(repo, "pages", "0x00000071", "README.md"), encoding="utf-8").read()
     check("tool: page copies the texts and their pictures, two of the same name too", (listed().get("page"), listed().get("changes")) == ("pages/0x00000071/README.md", "pages/0x00000071/CHANGELOG.md") and
           "![one](images/a.png) ![two](images/a-2.png)" in text and open(os.path.join(repo, "pages", "0x00000071", "images", "a-2.png"), "rb").read() == png(6, 3), (out, text))
+    open(os.path.join(own, "docs", "CHANGELOG.md"), "w", encoding="utf-8").write("## 100\n![new](my%20shots/a.png)\n")
+    at = lambda *a: open(os.path.join(repo, "pages", "0x00000071", *a), "rb").read()
+    for _ in range(2):                                      # in one go, and one after the other
+        run("page", repo, "paged", "--changes", os.path.join(own, "docs", "CHANGELOG.md"))
+        open(os.path.join(own, "img", "a.png"), "rb").close()
+        open(os.path.join(own, "ONE.md"), "w", encoding="utf-8").write("![two](img/a.png)\n")
+        run("page", repo, "paged", "--page", os.path.join(own, "ONE.md"), "--changes", os.path.join(own, "docs", "CHANGELOG.md"))
+    pictures = [at(*re.search(r"\]\(([^)]+)", at(f).decode()).group(1).split("/")) for f in ("README.md", "CHANGELOG.md")]
+    check("tool: a picture of the changes does not take the place of one of the page with the same name", pictures == [png(6, 3), png(5, 3)], [p[16:24] for p in pictures])
+    run("page", repo, "paged", "--page", os.path.join(own, "README.md"), "--changes", os.path.join(own, "CHANGELOG.md"))
     check("tool: and says which will not be shown", "3000 x 3 pixels" in out and "https://example.com/x.png" in out, out)
     was = listed()
     run("add", repo, make_pkg(os.path.join(WORK, "app2"), 0x71, "Paged", 200))
